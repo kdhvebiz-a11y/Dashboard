@@ -79,8 +79,8 @@ function contractSheetTable(rows){
  return v10Panel('사업 분류별 계약',`${periodLabel()} · 원본 상세 시트(발전사업(A) ~ 기타(Z)) 기준 · 건수 많은 순`,`<div class="v10-table easy-types"><table><thead><tr><th>분류 (시트)</th><th></th><th>건수</th><th>건수 비중</th><th>계약 용량</th><th>용량 비중</th><th>공사금액 (VAT 제외)</th></tr></thead><tbody>${body}</tbody></table></div>`);
 }
 const contractMap=r=>r.address?'https://map.kakao.com/link/search/'+encodeURIComponent(r.address):'';
-function contractMatch(r){
- return ['business','source','consultant','owner','corporation','region'].every(k=>contractFilter[k]==='전체'||r[k]===contractFilter[k])&&(!contractFilter.query||[r.plant,r.inquiryNo,r.address,r.consultant,r.owner].join(' ').toLowerCase().includes(contractFilter.query.toLowerCase()));
+function contractMatch(r,ignore){
+ return ['business','source','consultant','owner','corporation','region'].every(k=>k===ignore||contractFilter[k]==='전체'||r[k]===contractFilter[k])&&(!contractFilter.query||[r.plant,r.inquiryNo,r.address,r.consultant,r.owner].join(' ').toLowerCase().includes(contractFilter.query.toLowerCase()));
 }
 function contractAggregate(months,{filtered=true,basis='report'}={}){
  const y=Number(DB.year);
@@ -113,6 +113,27 @@ function contractGroup(rows,key){
  const names=[...new Set(rows.map(r=>r[key]||'미지정'))];
  return names.map(name=>{const a=rows.filter(r=>(r[key]||'미지정')===name),missing=a.filter(r=>r.amount===null).length;return [key==='consultant'||key==='owner'?`<button data-fu-person="${esc(name)}" data-fu-role="${key==='owner'?'own':'cons'}">${esc(name)} · 상담 보기</button>`:esc(name),i(a.length),contractCap(a.some(r=>r.capacity!==null)?v10Sum(a,'capacity'):null),contractMoney(missing===a.length?null:v10Sum(a,'amount'))+(missing?`<br><small>금액 미기재 ${missing}건</small>`:'')];}).sort((a,b)=>Number(b[1].replaceAll(',',''))-Number(a[1].replaceAll(',','')));
 }
+// 월별 마케팅·소개 계약 비율. 원본 U열(유입)은 '소개' / '그 외'로만 적혀 있고 소개는 직영 계약에만 있다.
+// 그래서 직영 계약을 마케팅(U열 '그 외')·소개로 나눠 비율을 내고, 외주·입찰은 따로 세어 월 전체 건수와 맞춰 보여 준다. 유입 조건 칩은 무시(나누는 기준이므로), 나머지 조건은 적용.
+function contractSourceSplit(axis){
+ const y=Number(DB.year),base=CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.reportYear===y&&contractMatch(r,'source'));
+ const kind=r=>r.category==='직영'?(r.source==='소개'?'ref':r.source==='그 외'?'mk':'etc'):r.category==='외주'?'out':r.category==='입찰'?'bid':'none';
+ const tally=rows=>{const o={mk:{n:0,cap:0},ref:{n:0,cap:0},etc:{n:0,cap:0},out:{n:0,cap:0},bid:{n:0,cap:0},none:{n:0,cap:0}};rows.forEach(r=>{const k=o[kind(r)];k.n++;k.cap+=Number(r.capacity)||0;});
+  o.direct={n:o.mk.n+o.ref.n+o.etc.n,cap:o.mk.cap+o.ref.cap+o.etc.cap};o.all={n:rows.length,cap:rows.reduce((a,r)=>a+(Number(r.capacity)||0),0)};return o;};
+ const groups=axis.map(g=>({label:g.label,t:tally(base.filter(r=>g.months.includes(r.reportMonth)))}));
+ const months=[...new Set(axis.flatMap(g=>g.months))],total=tally(base.filter(r=>months.includes(r.reportMonth)));
+ if(!total.all.n)return '';
+ const showEtc=total.etc.n>0,showNone=total.none.n>0,mkColor=EASY_SRC.마케팅,refColor=EASY_SRC.소개;
+ const mw=n=>(n/1000).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'MW';
+ const share=(a,b)=>b?d1(a/b*100)+'%':'—';
+ const pair=(v,den,color)=>`<td class="ct-src-n"><b${color?` style="color:${color}"`:''}>${i(v.n)}건</b><small>${share(v.n,den.n)}</small></td><td class="ct-src-cap"><b>${v.n?mw(v.cap):'—'}</b><small>${v.n?share(v.cap,den.cap):''}</small></td>`;
+ const bar=t=>t.direct.n?`<div class="ct-split" title="직영 ${i(t.direct.n)}건 중 마케팅 ${i(t.mk.n)}건 · 소개 ${i(t.ref.n)}건"><span style="width:${(t.mk.n/t.direct.n*100).toFixed(1)}%;background:${mkColor}">${t.mk.n?share(t.mk.n,t.direct.n):''}</span><span style="width:${(t.ref.n/t.direct.n*100).toFixed(1)}%;background:${refColor}">${t.ref.n?share(t.ref.n,t.direct.n):''}</span></div>`:'<span class="easy-dim">—</span>';
+ const row=(label,t,cls='')=>`<tr class="${cls}"><th>${esc(label)}</th><td class="ct-split-cell">${bar(t)}</td>${pair(t.mk,t.direct,mkColor)}${pair(t.ref,t.direct,refColor)}${showEtc?`<td>${t.etc.n?i(t.etc.n)+'건':'<span class="easy-dim">—</span>'}</td>`:''}<td class="ct-src-sum"><b>${i(t.direct.n)}건</b><small>${t.direct.n?mw(t.direct.cap):''}</small></td><td>${t.out.n?i(t.out.n)+'건':'<span class="easy-dim">—</span>'}</td><td>${t.bid.n?i(t.bid.n)+'건':'<span class="easy-dim">—</span>'}</td>${showNone?`<td>${t.none.n?i(t.none.n)+'건':'<span class="easy-dim">—</span>'}</td>`:''}<td class="ct-src-all"><b>${i(t.all.n)}건</b></td></tr>`;
+ const head=`<thead><tr><th rowspan="2">월</th><th rowspan="2">직영 구성 (건수)</th><th colspan="2" class="ct-src-mk">마케팅</th><th colspan="2" class="ct-src-ref">소개</th>${showEtc?'<th rowspan="2">직영<br>유입 미기재</th>':''}<th rowspan="2">직영 합계</th><th rowspan="2">외주</th><th rowspan="2">입찰</th>${showNone?'<th rowspan="2">유형 미기재</th>':''}<th rowspan="2">전체</th></tr><tr><th class="ct-src-mk">건수 · 비율</th><th class="ct-src-mk">용량 · 비율</th><th class="ct-src-ref">건수 · 비율</th><th class="ct-src-ref">용량 · 비율</th></tr></thead>`;
+ const table=`<div class="v10-table ct-src-table"><table>${head}<tbody>${groups.map(g=>row(g.label,g.t)).join('')}${row('합계',total,'ct-src-total')}</tbody></table></div>`;
+ const chart=v10Line('직영 계약 유입 추세 · 마케팅 / 소개','직영 계약 건수를 마케팅(원본 유입 「그 외」)과 소개로 나눈 월별 흐름',axis,[{name:'마케팅',color:mkColor,values:groups.map(g=>g.t.mk.n)},{name:'소개',color:refColor,values:groups.map(g=>g.t.ref.n)}]);
+ return '<div class="ct-src-wrap">'+chart+v10Panel('월별 마케팅 · 소개 계약 비율',`원본 유입(U열) 기준 · 소개는 직영 계약에만 있어 직영 안에서 비율을 냅니다 · 마케팅 = 유입 「그 외」 · 비율은 직영 합계 대비 · 외주·입찰은 건수만 함께 표시${contractFilter.source!=='전체'?' · 이 표는 유입 조건을 적용하지 않습니다':''}`,table).replace('<section class="v10-panel">','<section class="v10-panel ct-src-panel">')+'</div>';
+}
 function contractView(){
  const a=contractAggregate(selMonths()),axis=easyTrendAxis(),vals=axis.map(g=>contractAggregate(g.months));
  const report=contractFilter.basis==='report';
@@ -129,6 +150,7 @@ function contractView(){
  +contractSheetTable(a.rows)
  +`<div class="v10-grid">${v10Line('계약 건수 추세',contractBasisLabel()+' 기준',axis,[{name:'계약',color:V10.colors[4],values:vals.map(x=>x.count)}])}${v10Line('계약 용량 추세','원본 계약용량 · 단위 kWp',axis,[{name:'계약 용량',color:V10.colors[3],values:vals.map(x=>x.capacity)}],'kWp')}</div>`
  +v10Line('공사금액 추세','VAT 제외 · 금액 기재분만 합산',axis,[{name:'공사금액',color:V10.colors[0],values:vals.map(x=>x.amount===null?null:x.amount/100000000)}],'억원')
+ +contractSourceSplit(axis)
  +`<div class="v10-grid">${v10Panel('미팅 담당자별 계약','원본 N열 담당자(미팅)',v10Table(['담당자','건수','용량','공사금액'],contractGroup(a.rows,'owner')))}${v10Panel('사업형태별 계약','사업별 상세 시트 기준',v10Table(['사업형태','건수','용량','공사금액'],contractGroup(a.rows,'business')))}</div>`
  +v10Panel('계약 상세와 위치',`${a.rows.length}행 · 주소 기반 지도 검색 링크이며 현장 좌표를 검증한 것은 아닙니다.`,contractTable(a.rows))
  +`<details class="easy-details"><summary>계약 원본 확인 · 확인 필요 ${issues.length}건 / 요약 대조</summary>${v10Table(['시트','행','발전소','확인 항목','원본 값'],issues)}${v10Table(['원본 파일','상세 행 수','요약표 건수','상세 용량','요약 용량','상세 공사금액','요약 공사금액'],CONTRACT_DATA.sources.map(s=>[esc(s.name),s.rows,v10Number(s.control.count),capS(s.detailCapacity),capS(s.control.capacity||0),contractMoney(s.detailAmount),contractMoney(s.control.amount??null)]))}<p>집계표의 수식 결과와 상세 원장에 차이가 있어도 원본을 수정하거나 행을 임의 삭제하지 않습니다. 파일명 날짜는 실제 계약일이나 데이터 마감일로 사용하지 않습니다.</p></details>`;

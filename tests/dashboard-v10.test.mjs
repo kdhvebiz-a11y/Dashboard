@@ -265,6 +265,11 @@ assert.equal(run(`contractAggregate([${lastMonth.month}],{basis:"date"}).count`)
 assert.ok(Math.abs(run(`contractAggregate([${lastMonth.month}],{basis:"date"}).capacity`)-lastMonth.capacity)<0.001,'latest month capacity matches the summary sheet');
 assert.ok(run("contractView().includes('카카오맵에서 위치 보기')"));
 assert.ok(Number(run('CONTRACT_DATA.issues.length'))===0||run("contractView().includes(CONTRACT_DATA.issues[0].value)"),'date issues, when present, are listed on the contract page');
+// 월별 마케팅·소개 계약 비율: 직영을 마케팅(U열 '그 외')·소개로 나누고, 직영+외주+입찰(+유형 미기재)이 전체 건수와 맞아야 한다.
+assert.ok(run("contractView().includes('월별 마케팅 · 소개 계약 비율')"),'contract page shows the marketing/referral split');
+assert.equal(run(`(()=>{const y=Number(DB.year),rows=CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.reportYear===y);const html=contractSourceSplit([{label:'연간',months:[1,2,3,4,5,6,7,8,9,10,11,12]}]);if(!rows.length)return html==='';
+ const direct=rows.filter(r=>r.category==='직영'),mk=direct.filter(r=>r.source==='그 외').length,ref=direct.filter(r=>r.source==='소개').length;
+ return html.includes('>'+mk.toLocaleString('ko-KR')+'건</b>')&&html.includes('>'+ref.toLocaleString('ko-KR')+'건</b>')&&html.includes('<td class="ct-src-all"><b>'+rows.length.toLocaleString('ko-KR')+'건</b>');})()`),true,'split counts reconcile with the ledger');
 run('v10InstallControls();easyInstall();render()');
 assert.ok(!element('#view').innerHTML.includes('화면을 그리지 못했습니다'),'startup render smoke test');
 // Validate server serialization against inline script injection and UTF-8 cache limits.
