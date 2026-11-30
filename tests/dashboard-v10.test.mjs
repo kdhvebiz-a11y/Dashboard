@@ -371,3 +371,25 @@ if(process.argv.includes('--live')){
 }
 assert.equal(run("smReportFriday('2026-10-26')"),'2026-10-23','Monday reports the previous Monday-Friday week');
 assert.equal(run("smReportFriday('2026-10-31')"),'2026-10-30','weekend reports the week that just ended');
+
+// 사업형태별 문의 (02 문의 · 상담 > 사업형태, 2026-11-30): 올해는 통계 시트 숫자 그대로, 다른 해는 문의 원장을 같은 이름으로 센다.
+assert.ok(run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='bizType')"),'사업형태 메뉴가 문의 · 상담 아래에 있다');
+assert.equal(run("easyMenuGroup('bizType')"),'inquiries');
+assert.equal(run("typeof VIEWS.bizType"),'function');
+assert.equal(run(`(()=>{
+ const keepDB=DB,keepCur=V10.current,keepPay=V10.payload,keepState=JSON.stringify(state);
+ const z=()=>({gs:0,sp:0,ug:0,ref:0,tot:0}),g=(gs,sp,ug,ref)=>({gs,sp,ug,ref,tot:gs+sp+ug+ref});
+ const names=['발전사업 (공장, 창고)','발전사업 (토지)','자가소비 (공장, 창고)','임대','분양','무응답'];
+ const month=vals=>names.map((sec,k)=>({sec,inq:vals[k]||z(),mt:z(),ctr:z()}));
+ const sectors=Array.from({length:12},(_,ix)=>({m:ix+1,rows:ix===9?month([g(64,14,0,24),g(174,13,0,20),g(14,6,0,3),g(8,1,0,3),z(),g(82,4,0,0)]):ix===10?month([g(67,15,0,20),g(122,19,0,11),g(13,3,0,3),g(18,2,0,0),g(2,1,0,0),g(49,14,0,0)]):month([]),tot:null}));
+ const rec=(cmo,type,corp,src)=>({cmo,type,corp,src,ct:src==='소개'?'소개':''});
+ const records=[rec(11,'발전사업 (토지)','그랜드썬','마케팅'),rec(11,'발전사업 (토지)','SP','마케팅'),rec(11,'발전사업 (토지)','그랜드썬','소개'),rec(11,'무응답','그랜드썬','마케팅'),rec(11,'','그랜드썬','마케팅'),rec(10,'임대','UGS','마케팅')];
+ DB={year:'2026',ledger:[],months:[],sectors,stamp:77};V10.current=DB;V10.payload={at:77,yearData:{2025:{records}}};
+ state.mode='month';state.months=[11];state.quarters=[];
+ const cur=bizYear(2026),old=bizYear(2025),nov=bizSum(cur,[11]),oldNov=bizSum(old,[11]);
+ const html=easyBizType();
+ const out=[cur.sheet,cur.last,nov.total.tot,nov.total.gs,nov.total.sp,nov.total.ref,bizPick(nov,'발전사업 (토지)'),bizF(bizShare(bizPick(nov,'발전사업 (토지)'),nov.total.tot)),bizPick(nov,'발전사업 전체'),
+  old.sheet,oldNov.total.tot,oldNov.total.gs,oldNov.total.sp,oldNov.total.ref,bizSum(old,[10]).total.ug,bizCompare(2026).year,
+  html.includes('11월 사업형태별 문의건수'),html.includes('id="bizTrendBox"'),html.includes('id="bizOneBox"'),html.includes('연도별 사업형태 비율 비교'),/<th scope="row">합계<\\/th><td>271<\\/td><td>54<\\/td><td>0<\\/td><td>34<\\/td>/.test(html)].join('|');
+ DB=keepDB;V10.current=keepCur;V10.payload=keepPay;Object.assign(state,JSON.parse(keepState));bizYear.cache={};
+ return out;})()`),'true|11|359|271|54|34|152|42.3|254|false|4|2|1|1|1|2025|true|true|true|true|true','사업형태별 문의: 시트 합계 · 비율 · 원장 분류가 맞는다');
