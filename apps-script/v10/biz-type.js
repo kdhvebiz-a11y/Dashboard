@@ -33,7 +33,10 @@ function bizYear(year){
  const sheet=!!V10.current&&year===Number(V10.current.year)&&(V10.current.sectors||[]).some(b=>b.rows.length);
  if(sheet)V10.current.sectors.forEach(b=>b.rows.forEach(r=>{const g=r.inq||bizZero();put(b.m,r.sec,{...g,tot:g.tot||g.gs+g.sp+g.ug+g.ref});}));
  else{
-  const records=V10.payload?.yearData?.[year]?.records||(typeof v10LegacyYear==='function'?v10LegacyYear(year):null)||[];
+  /* 2026-11-30: 서버 funnel(모든 연도 탭, 유지에스 U 번호 포함)이 있으면 그것을 쓴다. 없으면 예전처럼 문의 원장(유지에스 번호 빠짐). */
+  const funnel=V10.payload?.funnel?.[year];
+  if(funnel?.cells)funnel.cells.forEach(([m,t,g,inq])=>{const type=funnel.types[t];if(!type||type==='(사업형태 미기재)'||!inq)return;const p=bizZero();p[['gs','sp','ug','ref'][g]]=inq;p.tot=inq;put(m,type,p);});
+  const records=funnel?.cells?[]:V10.payload?.yearData?.[year]?.records||(typeof v10LegacyYear==='function'?v10LegacyYear(year):null)||[];
   records.forEach(r=>{const m=Number(r.cmo),type=txt(r.type);if(!(m>=1&&m<=12)||!type)return;const g=bizZero();g[bizCorpKey(r)]=1;g.tot=1;put(m,type,g);});
  }
  const sheetOrder=(V10.current?.sectors||[]).flatMap(b=>b.rows.map(r=>r.sec));
@@ -57,7 +60,11 @@ const bizRanked=sum=>[...sum.map].filter(x=>x[1].tot>0).sort((a,b)=>b[1].tot-a[1
 const BIZ_MINOR=0.5;
 const bizMany=(sum,keys)=>keys.reduce((a,k)=>a+bizPick(sum,k),0);
 function bizSplit(ranked,sums){const main=ranked.filter(type=>sums.some(s=>(bizShare(bizPick(s,type),s.total.tot)||0)>=BIZ_MINOR));return {main,minor:ranked.filter(type=>!main.includes(type))};}
-function bizYears(){return v10Years().filter(y=>bizYear(y).last>0).sort((a,b)=>a-b);}
+/* 비교 연도: 대시보드 연도 + 서버 funnel 중 지금과 같은 사업형태 분류('발전사업 (…)')로 적은 해(2024~) */
+function bizYears(){
+ const f=V10.payload?.funnel||{},extra=Object.keys(f).filter(y=>/^20\d\d$/.test(y)&&(f[y]?.types||[]).some(t=>/^발전사업 \(/.test(t))).map(Number);
+ return [...new Set([...v10Years(),...extra])].filter(y=>bizYear(y).last>0).sort((a,b)=>a-b);
+}
 /* 비교 연도: 바로 앞 해가 있으면 그 해, 없으면 자료가 있는 다른 해 */
 function bizCompare(year){
  const others=bizYears().filter(y=>y!==Number(year));if(!others.length)return null;

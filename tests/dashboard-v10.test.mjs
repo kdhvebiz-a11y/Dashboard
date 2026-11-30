@@ -393,3 +393,30 @@ assert.equal(run(`(()=>{
   html.includes('11월 사업형태별 문의건수'),html.includes('id="bizTrendBox"'),html.includes('id="bizOneBox"'),html.includes('연도별 사업형태 비율 비교'),/<th scope="row">합계<\\/th><td>271<\\/td><td>54<\\/td><td>0<\\/td><td>34<\\/td>/.test(html),html.includes('<small>152건/359건</small>'),html.includes('<small>3건/4건</small>'),html.includes('2026년 연간 사업형태별 문의건수')].join('|');
  DB=keepDB;V10.current=keepCur;V10.payload=keepPay;Object.assign(state,JSON.parse(keepState));bizYear.cache={};
  return out;})()`),'true|11|359|271|54|34|152|42.3|254|false|4|2|1|1|1|2025|true|true|true|true|true|true|true|true','사업형태별 문의: 시트 합계 · 비율 · 원장 분류가 맞는다');
+
+// 법인별 문의미팅계약 (2026-11-30): 서버가 모든 연도 탭을 머리글로 열을 찾아 「월 × 사업형태 × 법인」 문의·미팅·계약으로 센다.
+assert.ok(run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='corpFunnel'&&x[1]==='법인별 문의미팅계약')"),'법인별 문의미팅계약 메뉴');
+assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
+{
+ const sctx=vm.createContext({});vm.runInContext(server,sctx);
+ const year=rows=>{sctx.rows=rows;return JSON.parse(vm.runInContext('JSON.stringify(funnelYearV10(rows))',sctx));};
+ const modern=year([['','','해당 작성형식'],['그랜드썬\nUGS','진행 최종','유입\n유형','이름','주소','제안서\n작성자','컨설팅\n담당자','필드영업\n담당자','제안서\n작성날짜','미팅날짜','용량'],
+  ['10-0101','소개 (계약)','발전사업 (토지)','a','b','','','','','2026/10/03(금)',''],
+  ['sp10-0102','진행','발전사업 (토지)','a','','','','','','',''],
+  ['U10-0103','계약','무응답','a','','','','','','2026/10/05(일)',''],
+  ['10-0104','미계약','','a','','','','','','2026/10/06',''],
+  ['10-0105','','','','','','','','','',''],
+  ['11-0101','계약 취소','발전사업 (토지)','x','','','','','','','']]);
+ assert.deepEqual(modern.types,['발전사업 (토지)','무응답','(사업형태 미기재)']);
+ assert.deepEqual(modern.cells,[[10,0,3,1,1,1],[10,0,1,1,0,0],[10,1,2,1,1,1],[10,2,0,1,1,0],[11,0,0,1,0,0]],'소개 · SP · 유지에스(U 번호) · 미계약/계약 취소 · 번호만 있는 줄');
+ assert.deepEqual(modern.has,{status:true,type:true,meet:'date',sp:true,ug:true,ref:true});
+ const old=year([['','진행\n최종','유입\n유형','문자','이름','주소','컨설팅','미팅자','모듈'],['01-0201','계약','소개','','n','','c','m',''],['01-0202','종료','발전사업 건물 미팅가능한 건','','n','','','',''],['U01-0203','보류','태양광 단순 문의','','n','','','m','']]);
+ assert.deepEqual(old.cells,[[1,0,3,1,1,1],[1,1,0,1,0,0],[1,2,2,1,1,0]],'2022~2023 양식: 유입 유형 소개 = 소개, 미팅자 기재 = 미팅');
+ assert.equal(old.has.meet,'flag');
+ const y2018=year([['그랜드썬\n기술단','','','이름','e-mail','지역'],['03-0101','','','x','','강원']]);
+ assert.deepEqual([y2018.has.status,y2018.has.type,y2018.has.meet,y2018.rows],[false,false,'',1]);
+ assert.equal(run(`(()=>{const keep=V10.payload;V10.payload={at:9,funnel:{2025:${JSON.stringify(modern)},2018:${JSON.stringify(y2018)}}};cfState.year=2025;cfState.month=0;
+  const s=cfSum(cfSource().years[2025],[10]),html=easyCorpFunnel();V10.payload=keep;
+  return [s.all.join('/'),s.groups.map(g=>g.join('/')).join(' '),html.includes('2025년 연간 (10~11월) 사업형태별 문의 · 미팅 · 계약'),html.includes('data-cf-year="2018"'),html.includes('연도별 법인 문의 · 미팅 · 계약')].join('|');})()`),
+  '4/3/2|1/1/0 1/0/0 1/1/1 1/1/1|true|true|true','법인별 문의미팅계약 화면 집계');
+}

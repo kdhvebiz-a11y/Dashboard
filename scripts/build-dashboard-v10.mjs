@@ -34,7 +34,7 @@ if(!minutesTemplate.startsWith('0M8R4KGxGuE'))throw new Error('sales-minutes-tem
 const minutesTemplateUrl=minutesTemplate.replace(/\+/g,'-').replace(/\//g,'_');
 if(/[+/]/.test(minutesTemplateUrl))throw new Error('template base64url still contains + or /');
 const salesMeeting=(await read('sales-meeting.js')).replace('__SALES_MINUTES_HWP_B64__',minutesTemplateUrl);
-const extension=(await read('dashboard.js')).replace('v10Boot();','')+'\n'+await read('source-audit.js')+'\n'+await read('easy-ui.js')+'\n'+await read('biz-type.js')+'\n'+await read('hwp-fill.js')+'\n'+salesMeeting+'\n'+contracts+'\n'+await read('followup.js')+'\n'+await read('weekly.js')+'\nv10Boot();';
+const extension=(await read('dashboard.js')).replace('v10Boot();','')+'\n'+await read('source-audit.js')+'\n'+await read('easy-ui.js')+'\n'+await read('biz-type.js')+'\n'+await read('corp-funnel.js')+'\n'+await read('hwp-fill.js')+'\n'+salesMeeting+'\n'+contracts+'\n'+await read('followup.js')+'\n'+await read('weekly.js')+'\nv10Boot();';
 // Apps Script strips JS comments before serving, and its scanner can lose track of quotes around nested template literals,
 // so a "//" inside a string may be cut off as if it were a comment (this broke contractMap's Kakao link and the whole page).
 // Writing every "https://" as "https:\/\/" in the v10 scripts keeps the same value but never looks like a comment.
@@ -92,7 +92,7 @@ server=server.replace("'gsdash_v9'","'gsdash_v10'").replace('var CHUNK     = 900
 server=server.replace('var CACHE_SEC = 21600','var CACHE_SEC = 7200');
 server=server.replace('[  5,   0,   3,  14]','[  1,   0,   1,  14]');
 server=server.replace('var out = { at: new Date().toISOString() };','var out = { at: new Date().toISOString(), version: 10 };');
-server=server.replace('    return out;\n  } catch (err)',"    var v10Book = SpreadsheetApp.openById(SHEET_ID);\n    out.yearData = collectYearDataV10(v10Book);\n    out.meeting26Rows = collectMeetingRowsV10(v10Book);\n    return out;\n  } catch (err)");
+server=server.replace('    return out;\n  } catch (err)',"    var v10Book = SpreadsheetApp.openById(SHEET_ID);\n    out.yearData = collectYearDataV10(v10Book);\n    out.meeting26Rows = collectMeetingRowsV10(v10Book);\n    out.funnel = collectFunnelV10(v10Book);\n    return out;\n  } catch (err)");
 // Large year ledgers make HtmlService template evaluation very slow when embedded.
 // Render the shell immediately, then use the existing google.script.run loader.
 server=server.replace('var warm = fresh ? null : readCache();','var warm = null;');

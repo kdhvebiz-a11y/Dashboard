@@ -52,3 +52,78 @@ function collectMeetingRowsV10(ss) {
     return [];
   }
 }
+
+/* v10 (2026-11-30): 「법인별 문의미팅계약」 — 모든 연도 탭(2018~)을 「문의 접수월 × 사업형태 × 법인」으로 세어 숫자만 넘긴다(고객 정보 없음).
+   탭마다 열 배치가 달라(2018~2023 옛 양식) 위 3행 머리글 글자로 열을 찾는다:
+   '진행'·'진행 최종' = 상태, '유입 유형'·'유형' = 사업형태, '미팅날짜' = 미팅일, '미팅자'·'미팅' = 미팅 기재(미팅날짜 칸이 없는 해).
+   법인: 상담번호 앞 SP = SP, U·UGS = 유지에스(위 collectYearDataV10은 U 번호를 읽지 않음), 그 외 그랜드썬.
+   상태(또는 유입 유형)에 '소개'가 있으면 소개 — 통계 시트 사업형태별 표와 같은 4칸(그랜드썬·SP·유지에스·소개).
+   미팅 = 미팅날짜(없는 해는 미팅자/미팅 칸)가 적힌 문의, 계약 = 상태에 '계약'(미계약·계약 취소/예정/검토/전 제외).
+   2026 통계 시트 BO~CH 블록과 같은 규칙(11-30 대조: 10월 미팅 37/7/0/19 · 계약 3/0/0/6 일치).
+   반환: {연도: {types:[사업형태], cells:[[월, 사업형태 번호, 법인 0~3, 문의, 미팅, 계약]], rows, has:{status,type,meet,sp,ug,ref}}} */
+function collectFunnelV10(ss) {
+  var out = {};
+  try {
+    ss.getSheets().forEach(function(sh) {
+      var name = sh.getName();
+      if (!/^20\d{2}$/.test(name) || Number(name) < 2018) return;
+      var last = sh.getLastRow();
+      if (last < 2) return;
+      out[name] = funnelYearV10(sh.getRange(1, 1, last, Math.min(sh.getMaxColumns(), 12)).getDisplayValues());
+    });
+  } catch (err) {
+    out.error = String(err && err.message || err);
+  }
+  return out;
+}
+
+function funnelYearV10(rows) {
+  var norm = function(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); };
+  var col = {status: -1, type: -1, date: -1, meet: []};
+  for (var r = 0; r < Math.min(3, rows.length); r++) {
+    for (var k = 0; k < rows[r].length; k++) {
+      var h = norm(rows[r][k]);
+      if ((h === '진행' || h === '진행최종') && col.status < 0) col.status = k;
+      else if ((h === '유입유형' || h === '유형') && col.type < 0) col.type = k;
+      else if (h === '미팅날짜' && col.date < 0) col.date = k;
+      else if ((h === '미팅자' || h === '미팅') && col.meet.indexOf(k) < 0) col.meet.push(k);
+    }
+  }
+  var idRx = /^(sp|ugs|u)?[- ]?(\d{1,2})-(\d{2})\d+/i;
+  var dateRx = /(20\d{2})[.\/-](\d{1,2})[.\/-](\d{1,2})/;
+  var notContract = /미계약|계약\s*(취소|예정|검토)|계약\s*전/;
+  var types = [], tix = {}, map = {}, n = {rows: 0, typed: 0, sp: 0, ug: 0, ref: 0};
+  rows.forEach(function(v) {
+    var m = String(v[0] || '').trim().match(idRx);
+    if (!m) return;
+    var any = false;
+    for (var c = 1; c < v.length; c++) if (String(v[c] || '').trim()) { any = true; break; }
+    if (!any) return; // 번호만 미리 적어 둔 빈 줄
+    var month = Number(m[2]);
+    if (month < 1 || month > 12) return;
+    var status = col.status >= 0 ? String(v[col.status] || '').trim() : '';
+    var type = col.type >= 0 ? String(v[col.type] || '').replace(/\s+/g, ' ').trim() : '';
+    var pre = String(m[1] || '').toLowerCase();
+    var g = /소개/.test(status) || /^소개/.test(type) ? 3 : pre === 'sp' ? 1 : pre ? 2 : 0;
+    if (/^소개/.test(type)) type = ''; // 2022~2023 '유입 유형'의 '소개'는 사업형태가 아니라 유입 경로
+    if (type) n.typed++;
+    var label = type || '(사업형태 미기재)';
+    if (!(label in tix)) { tix[label] = types.length; types.push(label); }
+    var meet = 0;
+    if (col.date >= 0) meet = dateRx.test(String(v[col.date] || '')) ? 1 : 0;
+    else col.meet.forEach(function(k2) { if (String(v[k2] || '').trim()) meet = 1; });
+    var ctr = col.status >= 0 && /계약/.test(status) && !notContract.test(status) ? 1 : 0;
+    var key = month + '|' + tix[label] + '|' + g;
+    var cell = map[key] || (map[key] = [month, tix[label], g, 0, 0, 0]);
+    cell[3]++; cell[4] += meet; cell[5] += ctr;
+    n.rows++;
+    if (g === 1) n.sp++;
+    if (g === 2) n.ug++;
+    if (g === 3) n.ref++;
+  });
+  var cells = [];
+  for (var key in map) cells.push(map[key]);
+  return {types: types, cells: cells, rows: n.rows,
+    has: {status: col.status >= 0, type: col.type >= 0 && n.typed > 0, meet: col.date >= 0 ? 'date' : col.meet.length ? 'flag' : '',
+      sp: n.sp > 0, ug: n.ug > 0, ref: n.ref > 0}};
+}

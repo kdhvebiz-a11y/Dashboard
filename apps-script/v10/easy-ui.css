@@ -502,3 +502,41 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 .biz-ybars div{display:grid;gap:3px}.biz-ybars i{display:block;height:8px;border-radius:3px;min-width:2px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 @media (max-width:1100px){.biz-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.biz-tools,.biz-chips{display:none}}
+
+/* 법인별 문의미팅계약 */
+.cf-controls{display:grid;gap:8px;margin:0 0 12px}
+.cf-controls .biz-chips{margin:0}
+.cf-controls .biz-chips button::before{display:none}
+.cf-controls .biz-chips button{font-size:15px;padding:7px 15px}
+.cf-controls .biz-chips button:disabled{opacity:.35;cursor:default}
+.cf-scope{margin:0 0 14px;font-size:14px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.cf-scope>b{margin-right:4px;color:var(--ink)}
+.cf-scope span{border:1px solid var(--border);border-radius:6px;padding:3px 9px;background:var(--surface)}
+.cf-scope span.ok{border-color:#9fd3bd;background:#e8f6ef;color:#0b6a4b}
+.cf-scope span.part{border-color:#f0d9a8;background:#fff8e8;color:#7a5a12}
+.cf-scope span.no{border-color:#e6c3c3;background:#fbefef;color:#9b3a3a}
+.cf-period{margin:4px 0 10px;font-size:21px;font-weight:800;color:var(--ink);scroll-margin-top:90px}
+.cf-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 16px}
+.cf-card{border:1px solid var(--border);border-top:4px solid var(--metric);border-radius:10px;background:var(--surface);padding:13px 15px;min-width:0}
+.cf-card>span{display:block;font-size:15.5px;font-weight:800;color:var(--metric);margin-bottom:4px}
+.cf-card strong{display:block;font-size:30px;font-weight:800;line-height:1.15;color:var(--ink)}
+.cf-card strong em{font-style:normal;font-size:14px;font-weight:650;color:var(--muted);margin-left:4px}
+.cf-steps{margin-top:9px;display:grid;gap:5px;border-top:1px solid var(--grid);padding-top:8px}
+.cf-steps p{margin:0;font-size:16px;font-weight:700;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cf-steps b{display:inline-block;min-width:32px;font-size:13px;font-weight:650;color:var(--ink2)}
+.cf-steps small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.main .cf-table table{min-width:0!important;table-layout:auto}
+.main .cf-table :is(th,td){padding:7px 5px!important;font-size:14.5px;line-height:1.3}
+.main .cf-table thead th{font-size:13px}
+.cf-table th.cf-gh{background:var(--tint);color:var(--c);font-size:15px!important;font-weight:800;border-left:2px solid #c3cfdf}
+.cf-table th.cf-sub{font-size:12.5px!important;font-weight:650;color:var(--ink2)}
+.cf-table th.cf-first,.cf-table td.cf-i{border-left:2px solid #c3cfdf}
+.cf-table td.cf-i{font-weight:750}
+.cf-table td.cf-c b{color:#0e7a55;font-weight:800}
+.cf-table td.cf-rate{color:var(--ink2);font-size:13.5px!important;white-space:nowrap}
+.main .cf-table tbody th{text-align:left!important;white-space:nowrap;font-weight:650;min-width:150px}
+.cf-table tbody th small{display:block;font-size:11.5px;font-weight:500;color:#9b3a3a;white-space:nowrap}
+.cf-table tr.cf-total :is(th,td){border-top:2px solid #9ab2cf;background:#eaf1fb;font-weight:750}
+.cf-table tr.cf-on :is(th,td){background:#fff3cf}
+.cf-pick{border:0;background:none;font:inherit;font-weight:700;color:#1d4fa8;cursor:pointer;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
+@media print{.cf-controls{display:none}}
