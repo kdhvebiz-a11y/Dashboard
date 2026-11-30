@@ -390,6 +390,6 @@ assert.equal(run(`(()=>{
  const html=easyBizType();
  const out=[cur.sheet,cur.last,nov.total.tot,nov.total.gs,nov.total.sp,nov.total.ref,bizPick(nov,'발전사업 (토지)'),bizF(bizShare(bizPick(nov,'발전사업 (토지)'),nov.total.tot)),bizPick(nov,'발전사업 전체'),
   old.sheet,oldNov.total.tot,oldNov.total.gs,oldNov.total.sp,oldNov.total.ref,bizSum(old,[10]).total.ug,bizCompare(2026).year,
-  html.includes('11월 사업형태별 문의건수'),html.includes('id="bizTrendBox"'),html.includes('id="bizOneBox"'),html.includes('연도별 사업형태 비율 비교'),/<th scope="row">합계<\\/th><td>271<\\/td><td>54<\\/td><td>0<\\/td><td>34<\\/td>/.test(html),html.includes('<small>152건/359건</small>'),html.includes('<small>3건/4건</small>')].join('|');
+  html.includes('11월 사업형태별 문의건수'),html.includes('id="bizTrendBox"'),html.includes('id="bizOneBox"'),html.includes('연도별 사업형태 비율 비교'),/<th scope="row">합계<\\/th><td>271<\\/td><td>54<\\/td><td>0<\\/td><td>34<\\/td>/.test(html),html.includes('<small>152건/359건</small>'),html.includes('<small>3건/4건</small>'),html.includes('2026년 연간 사업형태별 문의건수')].join('|');
  DB=keepDB;V10.current=keepCur;V10.payload=keepPay;Object.assign(state,JSON.parse(keepState));bizYear.cache={};
- return out;})()`),'true|11|359|271|54|34|152|42.3|254|false|4|2|1|1|1|2025|true|true|true|true|true|true|true','사업형태별 문의: 시트 합계 · 비율 · 원장 분류가 맞는다');
+ return out;})()`),'true|11|359|271|54|34|152|42.3|254|false|4|2|1|1|1|2025|true|true|true|true|true|true|true|true','사업형태별 문의: 시트 합계 · 비율 · 원장 분류가 맞는다');

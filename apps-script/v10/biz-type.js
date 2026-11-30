@@ -110,9 +110,10 @@ function bizGroupBar(sum){
  return `<div class="biz-group"><div class="ct-split biz-split">${seg.map(([name,n,color])=>`<span style="width:${(n/total*100).toFixed(2)}%;background:${color}">${n/total>=0.08?`${esc(name.split(' (')[0])} ${bizF(n/total*100)}%`:''}</span>`).join('')}</div><p class="biz-group-legend">${seg.map(([name,n,color])=>`<span><i style="background:${color}"></i>${esc(name)} <b>${i(n)}건</b> ${bizF(n/total*100)}%</span>`).join('')}</p></div>`;
 }
 /* 선택 기간 표 — 통계 시트와 같은 모양(그랜드썬 · SP · 유지에스 · 소개 · 전체 합계 · 비율) */
-function bizPeriodTable(data,ms,sum){
+/* title · note를 주면 같은 모양으로 다른 기간(연간 누계)을 그린다 */
+function bizPeriodTable(data,ms,sum,title=`${periodLabel()} 사업형태별 문의건수`,note=''){
  const total=sum.total.tot,rows=data.order.map(type=>[type,sum.map.get(type)||bizZero()]).filter(x=>x[1].tot>0);
- if(!rows.length)return v10Panel(`${periodLabel()} 사업형태별 문의건수`,data.source,v10Empty('선택한 기간에 집계된 사업형태별 문의가 없습니다.'));
+ if(!rows.length)return v10Panel(title,data.source+note,v10Empty('선택한 기간에 집계된 사업형태별 문의가 없습니다.'));
  const hidden=data.order.length-rows.length,rank=bizRanked(sum),max=Math.max(...rows.map(x=>x[1].tot));
  const n=v=>v?i(v):'<span class="easy-dim">—</span>';
  const body=rows.map(([type,g])=>{
@@ -120,7 +121,7 @@ function bizPeriodTable(data,ms,sum){
   return `<tr><th scope="row">${r<=3?`<span class="easy-rank easy-rank-${r}">${r}위</span>`:''}${esc(type)}</th><td>${n(g.gs)}</td><td>${n(g.sp)}</td><td>${n(g.ug)}</td><td>${n(g.ref)}</td><td class="biz-tot"><b>${i(g.tot)}</b></td><td class="biz-share"><div class="biz-bar"><i style="width:${(g.tot/max*100).toFixed(1)}%;background:${bizColor(type,data.order.indexOf(type))}"></i></div><b>${bizF(s)}%</b></td></tr>`;
  }).join('');
  const t=sum.total;
- return v10Panel(`${periodLabel()} 사업형태별 문의건수`,`${data.source} · 비율 = 전체 합계 ${i(total)}건 대비${hidden?` · 0건인 사업형태 ${hidden}개는 숨김`:''}`,
+ return v10Panel(title,`${data.source}${note} · 비율 = 전체 합계 ${i(total)}건 대비${hidden?` · 0건인 사업형태 ${hidden}개는 숨김`:''}`,
   bizGroupBar(sum)+`<div class="v10-table biz-table"><table><thead><tr><th>사업형태</th><th>그랜드썬</th><th>SP</th><th>유지에스</th><th>소개</th><th>전체 합계</th><th>비율</th></tr></thead><tbody>${body}<tr class="biz-total"><th scope="row">합계</th><td>${i(t.gs)}</td><td>${i(t.sp)}</td><td>${i(t.ug)}</td><td>${i(t.ref)}</td><td class="biz-tot"><b>${i(t.tot)}</b></td><td class="biz-share"><b>100%</b></td></tr></tbody></table></div>`);
 }
 /* 월별 추이 차트: 사업형태를 눌러 켜고 끈다 (기본 = 기간 합계 상위 4개) */
@@ -188,7 +189,9 @@ function easyBizType(){
  const lead=easyLead('어떤 사업형태 문의가 많이 들어오나요?','사업형태별 문의 건수와 비율을 월별 · 연도별로 봅니다. 비율은 그 기간 사업형태별 문의 합계를 100%로 계산합니다.','문의 접수월 기준');
  if(!data.last)return lead+v10Panel('사업형태별 문의','',v10Empty(`${DB.year}년 사업형태별 문의 자료가 없습니다.`));
  const scope=v10Scoped()?'<p class="biz-scope">위쪽 필터(담당자 · 유입 · 법인 등)는 이 화면에 적용되지 않습니다. 부서 전체 문의 기준입니다.</p>':'';
- return lead+scope+bizKpis(data,ms,sum)+bizInsight(data)+bizPeriodTable(data,ms,sum)+`<div id="bizTrendBox" class="biz-box">${bizTrend(data)}</div>`+bizMonthTable(data)+`<div id="bizOneBox" class="biz-box">${bizOne(data)}</div>`+bizYearTable(data);
+ /* 연간 표: 선택한 달 표 바로 아래에 같은 모양으로 그 해 누계(올해는 이번 달까지) */
+ const yearMonths=bizDataMonths(data),annual=yearMonths.length?bizPeriodTable(data,yearMonths,bizSum(data,yearMonths),`${data.year}년 연간 사업형태별 문의건수`,` · ${bizRange(yearMonths)} 누계`):'';
+ return lead+scope+bizKpis(data,ms,sum)+bizInsight(data)+bizPeriodTable(data,ms,sum)+annual+`<div id="bizTrendBox" class="biz-box">${bizTrend(data)}</div>`+bizMonthTable(data)+`<div id="bizOneBox" class="biz-box">${bizOne(data)}</div>`+bizYearTable(data);
 }
 if(!SECTIONS.some(s=>s.k==='bizType'))SECTIONS.push({k:'bizType',t:'사업형태별 문의',g:'분석',basis:'cohort'});
 Object.assign(VIEWS,{bizType:easyBizType});
