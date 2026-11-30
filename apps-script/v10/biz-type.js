@@ -159,10 +159,11 @@ function bizOne(data){
  const chips=`<div class="biz-chips biz-one-chips" role="group" aria-label="비교할 사업형태">${options.map(k=>`<button type="button" class="${k===key?'on':''}" data-biz-one="${esc(k)}" style="--chip:${bizColor(k,options.indexOf(k))}">${esc(k)}</button>`).join('')}</div>`;
  const chart=v10Line(`「${key}」 월별 비율 · 연도 비교`,`그 달 사업형태별 문의 합계 대비 비율(%) · ${pair.map(d=>`${d.year}년 ${d.sheet?'통계 시트':'문의 원장'}`).join(' / ')} · 두 해 모두 자료가 있는 달만 그립니다`,axis,series,'%',{noLabels:false,fmt:bizF}).replace('</p>','</p>'+chips);
  const common=BIZ_MONTHS.filter(m=>pair.every(d=>bizHas(d,m))),sums=pair.map(d=>bizSum(d,common));
- const cell=v=>!v.total?'<td><span class="easy-dim">—</span></td>':`<td><b>${bizF(v.n/v.total*100)}%</b><small>${i(v.n)}건</small></td>`;
+ /* 칸 아랫줄 = 그 사업형태 건수/그 달 전체 문의(사업형태별 문의 합계 = 비율의 분모) — 예: 138건/496건 */
+ const cell=v=>!v.total?'<td><span class="easy-dim">—</span></td>':`<td><b>${bizF(v.n/v.total*100)}%</b><small>${i(v.n)}건/${i(v.total)}건</small></td>`;
  const rows=pair.map((d,ix)=>`<tr><td><i class="easy-key" style="background:${d===data?color:'#9aa5b1'}"></i>${d.year}년</td>${per[ix].map(cell).join('')}${cell({n:bizPick(sums[ix],key),total:sums[ix].total.tot}).replace('<td','<td class="biz-sum"')}</tr>`).join('');
- const diff=pair.length>1?`<tr class="biz-diff"><td>증감 (${pair[1].year} − ${pair[0].year})</td>${BIZ_MONTHS.map((_,k)=>`<td>${per[0][k].total&&per[1][k].total?bizDelta(per[1][k].n/per[1][k].total*100,per[0][k].n/per[0][k].total*100):'<span class="easy-dim">—</span>'}</td>`).join('')}<td class="biz-sum">${sums[0].total.tot&&sums[1].total.tot?bizDelta(bizShare(bizPick(sums[1],key),sums[1].total.tot),bizShare(bizPick(sums[0],key),sums[0].total.tot)):'<span class="easy-dim">—</span>'}</td></tr>`:'';
- return chart+v10Panel(`「${key}」 월별 · 연도별 비율표`,`칸마다 비율(굵게)과 건수 · 마지막 칸은 같은 기간(${bizRange(common)||'—'}) 누계 · 증감 단위 p = 비율 차이(퍼센트포인트)`,
+ const diff=pair.length>1?`<tr class="biz-diff"><td>증감 (p)</td>${BIZ_MONTHS.map((_,k)=>`<td>${per[0][k].total&&per[1][k].total?bizDelta(per[1][k].n/per[1][k].total*100,per[0][k].n/per[0][k].total*100):'<span class="easy-dim">—</span>'}</td>`).join('')}<td class="biz-sum">${sums[0].total.tot&&sums[1].total.tot?bizDelta(bizShare(bizPick(sums[1],key),sums[1].total.tot),bizShare(bizPick(sums[0],key),sums[0].total.tot)):'<span class="easy-dim">—</span>'}</td></tr>`:'';
+ return chart+v10Panel(`「${key}」 월별 · 연도별 비율표`,`칸마다 비율(굵게)과 「그 사업형태 건수/그 달 전체 문의」 · 마지막 칸은 같은 기간(${bizRange(common)||'—'}) 누계${pair.length>1?` · 증감 = ${pair[1].year}년 − ${pair[0].year}년 비율 차이(p = 퍼센트포인트)`:''}`,
   `<div class="easy-chart-table easy-plain-table easy-wide biz-month biz-one"><div class="tblwrap"><table><thead><tr><th>연도</th>${BIZ_MONTHS.map(m=>`<th>${m}월</th>`).join('')}<th>같은 기간 누계</th></tr></thead><tbody>${rows}${diff}</tbody></table></div></div>`);
 }
 /* 연도별 비교표: 자료가 있는 모든 해를 같은 기간으로 맞춰 사업형태별 건수 · 비율 · 증감 */
