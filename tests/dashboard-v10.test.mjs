@@ -420,3 +420,20 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   return [s.all.join('/'),s.groups.map(g=>g.join('/')).join(' '),html.includes('2025년 연간 (10~11월) 사업형태별 문의 · 미팅 · 계약'),html.includes('data-cf-year="2018"'),html.includes('연도별 법인 문의 · 미팅 · 계약'),html.includes('어디 문의에 집중할까'),html.includes('UGS(유지에스)'),html.includes('사업형태 × 법인 미팅률 · 계약률'),html.includes('3<small title="미팅률">60.0%</small>'),html.includes('<span class="cf-sh">(20.0%)</span>')].join('|');})()`),
   '4/3/2|1/1/0 1/0/0 1/1/1 1/1/1|true|true|true|true|true|true|true|true','법인별 문의미팅계약 화면 집계');
 }
+
+// 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 02 문의 · 상담 화면에 버튼, 문서 조립기의 XML이 짝이 맞는지.
+assert.ok(html.includes('id=\'easyHwpxDownload\'')||html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 다운로드 버튼');
+assert.ok(!/https?:\/\//.test(html.slice(html.indexOf('HWPX_SKELETON='),html.indexOf('HWPX_SKELETON=')+60000)),'뼈대 XML의 주소도 // 가 가려져 있어야 함');
+{
+ const xmlBalanced=s=>{const st=[];for(const m of s.matchAll(/<(\/?)([A-Za-z][\w:.-]*)[^>]*?(\/?)>/g)){if(m[0].startsWith('<?'))continue;if(m[3])continue;if(m[1]){if(st.pop()!==m[2])return false;}else st.push(m[2]);}return st.length===0;};
+ const out=JSON.parse(run(`(()=>{const d=hxDoc();d.p('제목 <특수> & "따옴표"');d.blank();
+  d.table([[{lines:[{t:'구분'}],cs:1,rs:2,kind:'head',align:'center'},{lines:[{t:'2026년'}],cs:2,rs:1,kind:'head',align:'center'}],[{lines:[{t:'건수'}],cs:1,rs:1,kind:'head'},{lines:[{t:'비율'}],cs:1,rs:1,kind:'head'}],[{lines:[{t:'토지',b:true}],cs:1,rs:1,kind:'',align:'left'},{lines:[{t:'152건'},{t:'33.6%'}],cs:1,rs:1,kind:''},{lines:[{t:'33.6%'}],cs:1,rs:1,kind:''}]]);
+  const sec=d.section('문의 · 상담 — 사업형태'),head=hxHeader();
+  return JSON.stringify({sec,head,cnt:[/charProperties itemCnt="(\\d+)"/.exec(head)[1],/paraProperties itemCnt="(\\d+)"/.exec(head)[1],/borderFills itemCnt="(\\d+)"/.exec(head)[1]]});})()`));
+ assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
+ assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
+ assert.deepEqual(out.cnt,['17','23','6'],'글자 모양 7+10 · 문단 모양 20+3 · 테두리 2+4');
+ assert.ok(out.sec.includes('landscape="NARROWLY"'),'가로 A4');
+ assert.ok(out.sec.includes('제목 &lt;특수&gt; &amp; &quot;따옴표&quot;'),'XML 특수문자 처리');
+ assert.ok(/rowCnt="3" colCnt="3"/.test(out.sec)&&out.sec.includes('<hp:cellSpan colSpan="1" rowSpan="2"/>')&&out.sec.includes('<hp:cellAddr colAddr="2" rowAddr="1"/>'),'병합 셀 주소');
+}

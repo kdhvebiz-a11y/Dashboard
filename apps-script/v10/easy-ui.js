@@ -652,6 +652,7 @@ renderNav=function(){
  const selected=EASY_MENU.find(x=>x.k===active);
  $('#sectTitle').textContent=selected?.label||sectOf(state.sect).t;
  $('#easyPresentationPdf')?.classList.toggle('hide',state.sect!=='presentation');
+ $('#easyHwpxDownload')?.classList.toggle('hide',easyMenuGroup(state.sect)!=='inquiries');
  if($('#easySubtitle'))$('#easySubtitle').textContent=selected?.sub||'선택 조건의 상세 자료';
 };
 function easyFilterCount(){return ['owner','cons','type','src','corp','region'].filter(k=>state[k]&&state[k]!=='전체').length+(state.query?1:0);}
@@ -717,6 +718,8 @@ function easyInstall(){
  const title=$('#sectTitle'),titleGroup=document.createElement('div');title.replaceWith(titleGroup);
  const titleRow=document.createElement('div');titleRow.className='easy-title-row';titleGroup.appendChild(titleRow);titleRow.appendChild(title);
  const pdfButton=document.createElement('button');pdfButton.id='easyPresentationPdf';pdfButton.type='button';pdfButton.className='btn primary easy-pdf-download hide';pdfButton.dataset.v10Action='presentationPdf';pdfButton.textContent='PDF 다운로드';pdfButton.title='현재 실적발표를 PDF로 저장';titleRow.appendChild(pdfButton);
+ /* 2026-12-01: 02 문의 · 상담 각 화면 → 한글 회의자료(hwpx-export.js) */
+ const hwpxButton=document.createElement('button');hwpxButton.id='easyHwpxDownload';hwpxButton.type='button';hwpxButton.className='btn primary easy-pdf-download easy-hwpx-download hide';hwpxButton.textContent='한글 다운로드';hwpxButton.title='지금 화면을 회의자료용 한글 문서(.hwpx)로 저장';titleRow.appendChild(hwpxButton);
  const subtitle=document.createElement('p');subtitle.id='easySubtitle';titleGroup.appendChild(subtitle);
  const version=document.createElement('div');version.className='easy-version';version.textContent='실무 · 보고 통합 / v10.2 · 원본 대조';document.querySelector('.rail').appendChild(version);
  $('#easyCustomToggle').addEventListener('click',()=>{const open=custom.classList.toggle('hide')===false;$('#easyCustomToggle').setAttribute('aria-expanded',String(open));if(open&&state.mode==='all')state.mode='month';render();});
