@@ -719,7 +719,7 @@ function easyInstall(){
  const titleRow=document.createElement('div');titleRow.className='easy-title-row';titleGroup.appendChild(titleRow);titleRow.appendChild(title);
  const pdfButton=document.createElement('button');pdfButton.id='easyPresentationPdf';pdfButton.type='button';pdfButton.className='btn primary easy-pdf-download hide';pdfButton.dataset.v10Action='presentationPdf';pdfButton.textContent='PDF 다운로드';pdfButton.title='현재 실적발표를 PDF로 저장';titleRow.appendChild(pdfButton);
  /* 2026-12-01: 문의 · 미팅 전환 · 사업형태 · 법인별 문의미팅계약 → 한글 회의자료(hwpx-export.js, 2쪽 이내) */
- const hwpxButton=document.createElement('button');hwpxButton.id='easyHwpxDownload';hwpxButton.type='button';hwpxButton.className='btn primary easy-pdf-download easy-hwpx-download hide';hwpxButton.textContent='한글 파일 내려받기';hwpxButton.title='지금 화면을 회의자료용 한글 문서(.hwpx, 인쇄 2쪽 이내)로 저장';
+ const hwpxButton=document.createElement('button');hwpxButton.id='easyHwpxDownload';hwpxButton.type='button';hwpxButton.className='btn primary easy-pdf-download easy-hwpx-download hide';hwpxButton.textContent='📄 완성된 한글 파일 내려받기';hwpxButton.title='지금 화면을 회의자료용 한글 문서(.hwpx, 인쇄 2쪽 이내)로 저장';
  /* 2026-12-01: 화면 오른쪽 위 「시트 연결」 바로 왼쪽에 둔다 */
  const statusChip=document.getElementById('statusChip');if(statusChip&&typeof statusChip.before==='function')statusChip.before(hwpxButton);else titleRow.appendChild(hwpxButton);
  const subtitle=document.createElement('p');subtitle.id='easySubtitle';titleGroup.appendChild(subtitle);

@@ -589,4 +589,5 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 @media (max-width:1100px){.biz-one-grid{grid-template-columns:1fr}}
 @media print{.biz-one-grid{grid-template-columns:1fr}.biz-one-side{display:none}}
 /* 한글 파일 내려받기 버튼: 오른쪽 위 「시트 연결」 옆 (2026-12-01) */
-.topbar .easy-hwpx-download{margin-right:10px;min-height:38px;padding:8px 16px}
+.topbar .easy-hwpx-download{margin-right:10px;min-height:40px;padding:10px 16px;font-size:15px;font-weight:800;background:#1849a9;color:#fff;border-color:#1849a9}
+.topbar .easy-hwpx-download:hover{background:#2364d2;border-color:#2364d2}
