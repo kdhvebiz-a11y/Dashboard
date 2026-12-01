@@ -90,7 +90,12 @@ export async function main(){
  const html=await readFile(new URL('index.html',base),'utf8'),server=await readFile(new URL('대시보드.gs',base),'utf8');
  const checkHealth=async release=>{
   for(let n=0;n<6;n++){
-   try{const r=await fetch(WEB_URL+'?health=1&release='+release+'&check='+n,{signal:AbortSignal.timeout(25000)});if(r.ok){const d=await r.json();if(d.ok===true&&d.release===release)return true;}}catch{}
+   try{const r=await fetch(WEB_URL+'?health=1&release='+release+'&check='+n,{signal:AbortSignal.timeout(25000)});if(r.ok){const d=await r.json();if(d.ok===true&&d.release===release){
+     // health 응답만으로는 부족하다: 2026-12-02 에 health 는 통과했는데 index 템플릿 오류(SyntaxError)로 화면 전체가 안 열렸다.
+     // 실제 화면을 받아 이번 릴리스 표식(dashboard-release 메타의 커밋 번호)이 들어 있는지까지 확인하고, 없으면 실패 → 자동 되돌리기.
+     const page=await fetch(WEB_URL+'?check=page'+n,{signal:AbortSignal.timeout(60000)});
+     if(page.ok&&(await page.text()).includes(release))return true;
+    }}}catch{}
    if(n<5)await new Promise(r=>setTimeout(r,5000));
   }
   return false;
