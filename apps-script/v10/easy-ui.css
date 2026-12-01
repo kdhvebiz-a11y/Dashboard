@@ -534,9 +534,39 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 .cf-table td.cf-i{font-weight:750}
 .cf-table td.cf-c b{color:#0e7a55;font-weight:800}
 .cf-table td.cf-rate{color:var(--ink2);font-size:13.5px!important;white-space:nowrap}
-.main .cf-table tbody th{text-align:left!important;white-space:nowrap;font-weight:650;min-width:150px}
-.cf-table tbody th small{display:block;font-size:11.5px;font-weight:500;color:#9b3a3a;white-space:nowrap}
+.main .cf-table tbody th{text-align:left!important;white-space:nowrap;font-weight:650;width:1%}
+.cf-table tbody th small{display:block;font-size:11.5px;font-weight:500;color:#9b3a3a;white-space:normal;line-height:1.25}
 .cf-table tr.cf-total :is(th,td){border-top:2px solid #9ab2cf;background:#eaf1fb;font-weight:750}
 .cf-table tr.cf-on :is(th,td){background:#fff3cf}
 .cf-pick{border:0;background:none;font:inherit;font-weight:700;color:#1d4fa8;cursor:pointer;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
 @media print{.cf-controls{display:none}}
+
+/* 법인별 문의미팅계약 — 미팅률 · 계약률, 집중 분석 */
+.cf-rate-table td.cf-rc{min-width:112px;line-height:1.35;border-left:2px solid #c3cfdf}
+.cf-rate-table thead th.cf-gh{border-left:2px solid #c3cfdf}
+.cf-rate-table td.cf-rc b{display:block;font-size:15px;font-weight:800;color:#0b5a3f}
+.cf-rate-table td.cf-rc span{display:block;font-size:13px;color:var(--ink2)}
+.cf-rate-table td.cf-rc small{display:block;font-size:11.5px;color:var(--muted)}
+.cf-rate-table td.cf-few{opacity:.45}
+.cf-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin:12px 0 10px;font-size:13.5px;color:var(--ink2)}
+.cf-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cf-legend b{color:var(--ink);margin-right:3px}
+.cf-badge{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--b);color:#fff;font-size:12.5px;font-weight:750;white-space:nowrap;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.cf-focus-table td small,.main .cf-focus-table tbody th small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.main .cf-focus-table tbody th small{font-size:13px;color:var(--ink2);font-weight:600}
+.cf-focus-table td.cf-rank{font-weight:800;color:var(--ink2);width:44px}
+.cf-focus-table td b{font-weight:800}
+.main .cf-focus-table td.cf-bar-cell{min-width:250px;white-space:nowrap;text-align:left!important}
+.cf-bar{display:inline-block;vertical-align:middle;width:calc(100% - 140px);min-width:80px;height:14px;border-radius:4px;background:#e9edf3;overflow:hidden;margin-right:8px}
+.cf-bar i{display:block;height:100%;border-radius:4px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.cf-bar-cell b{font-size:15px}
+.main .cf-focus-table td.cf-bar-cell small{display:inline;margin-left:6px}
+/* 건수 표: 미팅 · 계약 아래 % (2026-11-30) */
+.cf-count-table td.cf-m small,.cf-count-table td.cf-c small{display:block;font-size:11.5px;font-weight:650;line-height:1.2;margin-top:1px;color:var(--ink2)}
+.cf-count-table td{white-space:nowrap}
+.cf-count-table .cf-sh{margin-left:2px;font-size:10px;font-weight:600;color:var(--muted);letter-spacing:-.03em}
+.cf-count-table td.cf-c small{color:#0e7a55}
+.cf-count-table th.cf-sub small{display:block;font-size:10.5px;font-weight:500;color:var(--muted)}
+.main .cf-count-table :is(th,td){padding:5px 3px!important}
+.main .cf-count-table td{font-size:13.5px}
+.main .cf-count-table tbody th{font-size:13.5px}

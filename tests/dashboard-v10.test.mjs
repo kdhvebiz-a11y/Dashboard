@@ -417,6 +417,6 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
  assert.deepEqual([y2018.has.status,y2018.has.type,y2018.has.meet,y2018.rows],[false,false,'',1]);
  assert.equal(run(`(()=>{const keep=V10.payload;V10.payload={at:9,funnel:{2025:${JSON.stringify(modern)},2018:${JSON.stringify(y2018)}}};cfState.year=2025;cfState.month=0;
   const s=cfSum(cfSource().years[2025],[10]),html=easyCorpFunnel();V10.payload=keep;
-  return [s.all.join('/'),s.groups.map(g=>g.join('/')).join(' '),html.includes('2025년 연간 (10~11월) 사업형태별 문의 · 미팅 · 계약'),html.includes('data-cf-year="2018"'),html.includes('연도별 법인 문의 · 미팅 · 계약')].join('|');})()`),
-  '4/3/2|1/1/0 1/0/0 1/1/1 1/1/1|true|true|true','법인별 문의미팅계약 화면 집계');
+  return [s.all.join('/'),s.groups.map(g=>g.join('/')).join(' '),html.includes('2025년 연간 (10~11월) 사업형태별 문의 · 미팅 · 계약'),html.includes('data-cf-year="2018"'),html.includes('연도별 법인 문의 · 미팅 · 계약'),html.includes('어디 문의에 집중할까'),html.includes('UGS(유지에스)'),html.includes('사업형태 × 법인 미팅률 · 계약률'),html.includes('3<small title="미팅률">60.0%</small>'),html.includes('<span class="cf-sh">(20.0%)</span>')].join('|');})()`),
+  '4/3/2|1/1/0 1/0/0 1/1/1 1/1/1|true|true|true|true|true|true|true|true','법인별 문의미팅계약 화면 집계');
 }
