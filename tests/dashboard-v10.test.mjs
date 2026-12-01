@@ -434,19 +434,38 @@ assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxRep
   const rows=[[hxCell('구분',{kind:'head',rs:2}),hxCell('2026년',{kind:'head',cs:2}),hxCell('비율 비교',{kind:'head',rs:2})],[hxCell('건수',{kind:'head'}),hxCell('비율',{kind:'head'})],
    [hxCell({t:'토지',b:true},{align:'left'}),hxCell(['152건','33.6%']),hxCell('33.6%'),hxCell([])],[hxCell('합계',{kind:'total'}),hxCell('453'),hxCell('100%'),hxCell([])]];
   const dropped=hxDropEmptyColumns(rows.map(r=>r.map(c=>({...c}))),2);
-  const blocks=[{type:'h2',text:'사업형태별 문의건수'},{type:'note',text:'설명 <특수> & "따옴표"'},{type:'li',head:'요약',text:'토지 33.6%'},{type:'table',rows:dropped,note:''}];
-  const page=hxPage('portrait'),r=hxRender(blocks,page,'문의 · 상담 | 사업형태 — 2026년 11월','기준');
+  const blocks=[{type:'h2',text:'사업형태별 문의건수'},{type:'note',text:'설명 <특수> & "따옴표"'},{type:'li',head:'요약',text:'토지 33.6%'},{type:'table',rows:dropped,note:''},
+   {type:'table',note:'',rows:[[hxCell('사업형태',{kind:'head'}),hxCell('2026년',{kind:'head',bg:'#DD4444'}),hxCell('증감',{kind:'head'})],[hxCell('토지',{align:'left'}),hxCell(['152건','33.6%'],{bg:'#CCDDEE'}),hxCell('▲ 11.4p')],[hxCell('임대',{align:'left'}),hxCell([{t:'20건',c:'#117755'}]),hxCell('▼ 4.4p')]]}];
+  const page=hxPage('portrait');hxStyleReset();const r=hxRender(blocks,page,'문의 · 상담 | 사업형태 — 2026년 11월','기준'),head=hxHeader();
   const big=Array.from({length:12},()=>({type:'table',note:'',rows:[[hxCell('구분',{kind:'head'}),...Array.from({length:12},(_,k)=>hxCell(k+1+'월',{kind:'head'}))],...Array.from({length:16},()=>[hxCell('발전사업 (공장, 창고)',{align:'left'}),...Array.from({length:12},()=>hxCell(['138건','27.8%']))])]}));
-  return JSON.stringify({sec:r.section,head:hxHeader(0.8),cols:dropped.map(r=>r.map(c=>c.cs).join(',')).join('/'),small:hxFitScale(blocks,page),bigScale:hxFitScale(big,page),plan:(p=>[p.scale,p.hidden,p.blocks.every(b=>b.rows.length<=18)].join('|'))(hxPlan(big.map(b=>({...b,head:1,total:0,hidden:0,trim:true})),{orient:'portrait'})),
-   cnt:[/charProperties itemCnt="(\\d+)"/.exec(hxHeader(1))[1],/paraProperties itemCnt="(\\d+)"/.exec(hxHeader(1))[1],/borderFills itemCnt="(\\d+)"/.exec(hxHeader(1))[1]],h08:/<hh:charPr id="9" height="(\\d+)"/.exec(hxHeader(0.8))[1]});})()`));
+  // 줄 빼기: 합계 열이 있으면 값이 작은 줄부터, 연도 표는 오래된 해부터
+  const sumT={type:'table',head:1,total:1,hidden:0,trim:true,note:'',rows:[[hxCell('사업형태',{kind:'head'}),hxCell('전체 합계',{kind:'head'})],[hxCell('공장'),hxCell('102')],[hxCell('축사'),hxCell('11')],[hxCell('토지'),hxCell('1,152')],[hxCell('합계',{kind:'total'}),hxCell('1,265',{kind:'total'})]]};hxTrim(sumT);
+  const yearT={type:'table',head:1,total:0,hidden:0,trim:true,top:true,note:'',rows:[[hxCell('연도',{kind:'head'}),hxCell('문의',{kind:'head'})],[hxCell('2024년'),hxCell('1')],[hxCell('2025년'),hxCell('2')],[hxCell('2026년'),hxCell('3')]]};hxTrim(yearT);
+  const wide=hxCompactWide([[hxCell('사업형태',{kind:'head'}),...Array.from({length:12},(_,k)=>hxCell(k%3===0?['문의','(비중)']:['미팅','(비중) · 미팅률'],{kind:'head'}))],[hxCell('토지'),...Array.from({length:12},(_,k)=>hxCell(k%3===0?'1,530(85.7%)':['1(25.0%)','0.1%']))]]);
+  const used=k=>[...new Set([...r.section.matchAll(new RegExp(k+'IDRef="([0-9]+)"','g'))].map(m=>Number(m[1])))];
+  const ids=tag=>[...head.matchAll(new RegExp('<hh:'+tag+' id="([0-9]+)"','g'))].map(m=>Number(m[1]));
+  const charOf=t=>{const m=new RegExp('charPrIDRef="([0-9]+)"><hp:t>'+t).exec(r.section);return m?new RegExp('<hh:charPr id="'+m[1]+'" height="([0-9]+)" textColor="([^"]+)"').exec(head).slice(1).join(' '):'';};
+  return JSON.stringify({sec:r.section,head,cols:dropped.map(r=>r.map(c=>c.cs).join(',')).join('/'),small:hxFitScale(blocks,page),bigScale:hxFitScale(big,page),plan:(p=>[p.scale,p.hidden,p.blocks.every(b=>b.rows.length-1>=HX_MIN_ROWS&&b.rows.length<=18)].join('|'))(hxPlan(big.map(b=>({...b,head:1,total:0,hidden:0,trim:true})),{orient:'portrait'})),
+   missing:[used('charPr').filter(x=>!ids('charPr').includes(x)),used('borderFill').filter(x=>!ids('borderFill').includes(x))],
+   cnt:[Number(/charProperties itemCnt="(\\d+)"/.exec(head)[1])-ids('charPr').length,Number(/borderFills itemCnt="(\\d+)"/.exec(head)[1])-ids('borderFill').length,/paraProperties itemCnt="(\\d+)"/.exec(head)[1]],
+   minPt:Math.min(...[...head.matchAll(/<hh:charPr id="(\\d+)" height="(\\d+)"/g)].filter(m=>Number(m[1])>=HX_BASE.char).map(m=>Number(m[2]))),
+   fills:[...head.matchAll(/faceColor="(#[0-9A-F]{6})"/g)].map(m=>m[1]).sort().join(','),
+   ink:[charOf('구분'),charOf('▲ 11.4p'),charOf('▼ 4.4p'),charOf('20건'),charOf('33.6%'),charOf('합계')],
+   trim:[sumT.rows.map(r=>r[0].lines[0].t).join(','),sumT.note,yearT.rows.map(r=>r[0].lines[0].t).join(','),yearT.note],
+   wide:[wide[0][1].lines.map(l=>l.t).join('/'),wide[0][2].lines.map(l=>l.t).join('/'),wide[1][1].lines.map(l=>l.t).join('/'),wide[1][2].lines.map(l=>l.t).join('/')]});})()`));
  assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
  assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
- assert.deepEqual(out.cnt,['15','24','6'],'글자 모양 7+8 · 문단 모양 20+4 · 테두리 2+4');
+ assert.deepEqual(out.missing,[[],[]],'본문이 쓰는 글자 모양 · 칸 바탕은 모두 header.xml 에 있다');
+ assert.deepEqual(out.cnt,[0,0,'24'],'itemCnt 가 실제 개수와 같다 · 문단 모양 20+4');
  assert.equal(out.cols,'1,2/1,1/1,1,1/1,1,1','본문이 빈 「비율 비교」 열은 빠진다');
- assert.equal(out.small,1,'짧은 문서는 글자를 줄이지 않는다');
- assert.ok(out.bigScale<1,'길면 글자 배율을 줄여 2쪽에 맞춘다');
- assert.ok(/^0\.8\|[1-9]\d*\|true$/.test(out.plan),'가장 작은 배율로도 넘치면 긴 표부터 줄을 뺀다: '+out.plan);
- assert.equal(out.h08,'680','배율 0.8 → 표 글자 8.5pt×0.8');
+ assert.equal(out.minPt,1000,'덧붙인 글자 모양은 모두 10pt 이상(인쇄해서 읽히게)');
+ assert.deepEqual([out.small,out.bigScale],[1,1],'문서가 길어도 글자는 줄이지 않는다');
+ assert.ok(/^1\|[1-9]\d*\|true$/.test(out.plan),'2쪽을 넘으면 긴 표부터 줄을 뺀다(표마다 5줄은 남긴다): '+out.plan);
+ assert.equal(out.fills,'#1F4E8C,#CCDDEE,#DCE8F7,#DD4444','머리글 남색 · 화면의 진한 머리글 색 · 칸 바탕 · 합계 줄');
+ assert.equal(run("[hxHeadFill(''),hxHeadFill('#EEEEFF'),hxHeadFill('#99AABB'),hxHeadFill('#119977')].join()"),'#1F4E8C,#1F4E8C,#75828F,#119977','머리글 바탕: 옅으면 남색, 밝은 회색은 어둡게, 진한 색은 그대로');
+ assert.deepEqual(out.ink,['1000 #FFFFFF','1000 #C62828','1000 #1558B0','1000 #117755','1000 #333333','1000 #000000'],'머리글 흰 글씨 · ▲ 빨강 · ▼ 파랑 · 화면 글자색 · 둘째 줄 · 합계');
+ assert.deepEqual(out.trim,['사업형태,공장,토지,합계','건수가 많은 2줄만 넣었습니다 — 그 밖 1줄은 대시보드에서 확인','연도,2025년,2026년','최근 2개 연도만 넣었습니다 — 그 앞 1개 연도는 대시보드에서 확인'],'줄 빼기: 작은 값부터 · 연도는 오래된 해부터');
+ assert.deepEqual(out.wide,['문의/(비중)','미팅/미팅률','1,530/(85.7%)','1/0.1%'],'넓은 표: 문의 = 건수/(비중), 미팅 · 계약 = 건수/비율');
  assert.ok(out.sec.includes('landscape="WIDELY"')&&out.sec.includes('header="0" footer="0"'),'세로 A4 · 머리말 없음');
  assert.ok(out.sec.includes('설명 &lt;특수&gt; &amp; &quot;따옴표&quot;'),'XML 특수문자 처리');
  assert.ok(/rowCnt="4" colCnt="3"/.test(out.sec)&&out.sec.includes('<hp:cellSpan colSpan="1" rowSpan="2"/>'),'병합 셀');
