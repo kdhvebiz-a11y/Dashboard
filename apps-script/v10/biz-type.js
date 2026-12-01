@@ -170,7 +170,9 @@ function bizOne(data){
  const color=bizColor(key,options.indexOf(key));
  const series=pair.map((d,ix)=>({name:`${d.year}년`,color:bizYearColor(d.year),values:per[ix].map(v=>v.total?bizShare(v.n,v.total):null)}));
  const chips=`<div class="biz-chips biz-one-chips" role="group" aria-label="비교할 사업형태">${options.map(k=>`<button type="button" class="${k===key?'on':''}" data-biz-one="${esc(k)}" style="--chip:${bizColor(k,options.indexOf(k))}">${esc(k)}</button>`).join('')}</div>`;
- const chart=v10Line(`「${key}」 월별 비율 · 연도 비교`,`그 달 사업형태별 문의 합계 대비 비율(%) · ${pair.map(d=>`${d.year}년 ${d.sheet?'통계 시트':'문의 원장'}`).join(' / ')} · 두 해 모두 자료가 있는 달만 그립니다`,axis,series,'%',{noLabels:false,fmt:bizF}).replace('</p>','</p>'+chips);
+ const chart=v10Line(`「${key}」 월별 비율 · 연도 비교`,`그 달 사업형태별 문의 합계 대비 비율(%) · ${pair.map(d=>`${d.year}년 ${d.sheet?'통계 시트':'문의 원장'}`).join(' / ')} · 두 해 모두 자료가 있는 달만 그립니다`,axis,series,'%',{noLabels:false,fmt:bizF,height:215})
+  /* 2026-12-01: 선택 버튼은 그래프 왼쪽에 2열로, 그래프는 조금 작게 → 아래 비율표까지 한 화면에 */
+  .replace('</p>','</p><div class="biz-one-grid"><div class="biz-one-side">'+chips+'</div><div class="biz-one-chart">').replace(/<\/section>$/,'</div></div></section>');
  const common=BIZ_MONTHS.filter(m=>pair.every(d=>bizHas(d,m))),sums=pair.map(d=>bizSum(d,common));
  /* 칸 아랫줄 = 그 사업형태 건수/그 달 전체 문의(사업형태별 문의 합계 = 비율의 분모) — 예: 138건/496건 */
  const cell=v=>!v.total?'<td><span class="easy-dim">—</span></td>':`<td><b>${i(v.n)}건<span class="biz-of">/${i(v.total)}건</span></b><small>${bizF(v.n/v.total*100)}%</small></td>`; // 2026-12-01: 건수 위, 비율 아래
