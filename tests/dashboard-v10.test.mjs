@@ -421,19 +421,30 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   '4/3/2|1/1/0 1/0/0 1/1/1 1/1/1|true|true|true|true|true|true|true|true','법인별 문의미팅계약 화면 집계');
 }
 
-// 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 02 문의 · 상담 화면에 버튼, 문서 조립기의 XML이 짝이 맞는지.
-assert.ok(html.includes('id=\'easyHwpxDownload\'')||html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 다운로드 버튼');
+// 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.
+assert.ok(html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 파일 내려받기 버튼');
 assert.ok(!/https?:\/\//.test(html.slice(html.indexOf('HWPX_SKELETON='),html.indexOf('HWPX_SKELETON=')+60000)),'뼈대 XML의 주소도 // 가 가려져 있어야 함');
+assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxReportOf('bizType')?.name,hxReportOf('corpFunnel')?.orient,hxReportOf('region')].join('|')"),'문의 · 미팅 전환|문의 · 미팅 전환|사업형태|landscape|');
 {
  const xmlBalanced=s=>{const st=[];for(const m of s.matchAll(/<(\/?)([A-Za-z][\w:.-]*)[^>]*?(\/?)>/g)){if(m[0].startsWith('<?'))continue;if(m[3])continue;if(m[1]){if(st.pop()!==m[2])return false;}else st.push(m[2]);}return st.length===0;};
- const out=JSON.parse(run(`(()=>{const d=hxDoc();d.p('제목 <특수> & "따옴표"');d.blank();
-  d.table([[{lines:[{t:'구분'}],cs:1,rs:2,kind:'head',align:'center'},{lines:[{t:'2026년'}],cs:2,rs:1,kind:'head',align:'center'}],[{lines:[{t:'건수'}],cs:1,rs:1,kind:'head'},{lines:[{t:'비율'}],cs:1,rs:1,kind:'head'}],[{lines:[{t:'토지',b:true}],cs:1,rs:1,kind:'',align:'left'},{lines:[{t:'152건'},{t:'33.6%'}],cs:1,rs:1,kind:''},{lines:[{t:'33.6%'}],cs:1,rs:1,kind:''}]]);
-  const sec=d.section('문의 · 상담 — 사업형태'),head=hxHeader();
-  return JSON.stringify({sec,head,cnt:[/charProperties itemCnt="(\\d+)"/.exec(head)[1],/paraProperties itemCnt="(\\d+)"/.exec(head)[1],/borderFills itemCnt="(\\d+)"/.exec(head)[1]]});})()`));
+ const out=JSON.parse(run(`(()=>{
+  const rows=[[hxCell('구분',{kind:'head',rs:2}),hxCell('2026년',{kind:'head',cs:2}),hxCell('비율 비교',{kind:'head',rs:2})],[hxCell('건수',{kind:'head'}),hxCell('비율',{kind:'head'})],
+   [hxCell({t:'토지',b:true},{align:'left'}),hxCell(['152건','33.6%']),hxCell('33.6%'),hxCell([])],[hxCell('합계',{kind:'total'}),hxCell('453'),hxCell('100%'),hxCell([])]];
+  const dropped=hxDropEmptyColumns(rows.map(r=>r.map(c=>({...c}))),2);
+  const blocks=[{type:'h2',text:'사업형태별 문의건수'},{type:'note',text:'설명 <특수> & "따옴표"'},{type:'li',head:'요약',text:'토지 33.6%'},{type:'table',rows:dropped,note:''}];
+  const page=hxPage('portrait'),r=hxRender(blocks,page,'문의 · 상담 | 사업형태 — 2026년 11월','기준');
+  const big=Array.from({length:12},()=>({type:'table',note:'',rows:[[hxCell('구분',{kind:'head'}),...Array.from({length:12},(_,k)=>hxCell(k+1+'월',{kind:'head'}))],...Array.from({length:16},()=>[hxCell('발전사업 (공장, 창고)',{align:'left'}),...Array.from({length:12},()=>hxCell(['138건','27.8%']))])]}));
+  return JSON.stringify({sec:r.section,head:hxHeader(0.8),cols:dropped.map(r=>r.map(c=>c.cs).join(',')).join('/'),small:hxFitScale(blocks,page),bigScale:hxFitScale(big,page),plan:(p=>[p.scale,p.hidden,p.blocks.every(b=>b.rows.length<=18)].join('|'))(hxPlan(big.map(b=>({...b,head:1,total:0,hidden:0,trim:true})),{orient:'portrait'})),
+   cnt:[/charProperties itemCnt="(\\d+)"/.exec(hxHeader(1))[1],/paraProperties itemCnt="(\\d+)"/.exec(hxHeader(1))[1],/borderFills itemCnt="(\\d+)"/.exec(hxHeader(1))[1]],h08:/<hh:charPr id="9" height="(\\d+)"/.exec(hxHeader(0.8))[1]});})()`));
  assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
  assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
- assert.deepEqual(out.cnt,['17','23','6'],'글자 모양 7+10 · 문단 모양 20+3 · 테두리 2+4');
- assert.ok(out.sec.includes('landscape="NARROWLY"'),'가로 A4');
- assert.ok(out.sec.includes('제목 &lt;특수&gt; &amp; &quot;따옴표&quot;'),'XML 특수문자 처리');
- assert.ok(/rowCnt="3" colCnt="3"/.test(out.sec)&&out.sec.includes('<hp:cellSpan colSpan="1" rowSpan="2"/>')&&out.sec.includes('<hp:cellAddr colAddr="2" rowAddr="1"/>'),'병합 셀 주소');
+ assert.deepEqual(out.cnt,['15','24','6'],'글자 모양 7+8 · 문단 모양 20+4 · 테두리 2+4');
+ assert.equal(out.cols,'1,2/1,1/1,1,1/1,1,1','본문이 빈 「비율 비교」 열은 빠진다');
+ assert.equal(out.small,1,'짧은 문서는 글자를 줄이지 않는다');
+ assert.ok(out.bigScale<1,'길면 글자 배율을 줄여 2쪽에 맞춘다');
+ assert.ok(/^0\.8\|[1-9]\d*\|true$/.test(out.plan),'가장 작은 배율로도 넘치면 긴 표부터 줄을 뺀다: '+out.plan);
+ assert.equal(out.h08,'680','배율 0.8 → 표 글자 8.5pt×0.8');
+ assert.ok(out.sec.includes('landscape="WIDELY"')&&out.sec.includes('header="0" footer="0"'),'세로 A4 · 머리말 없음');
+ assert.ok(out.sec.includes('설명 &lt;특수&gt; &amp; &quot;따옴표&quot;'),'XML 특수문자 처리');
+ assert.ok(/rowCnt="4" colCnt="3"/.test(out.sec)&&out.sec.includes('<hp:cellSpan colSpan="1" rowSpan="2"/>'),'병합 셀');
 }

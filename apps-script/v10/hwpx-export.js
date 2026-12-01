@@ -1,19 +1,35 @@
-/* 한글 회의자료 내려받기 (02 문의 · 상담 각 화면). 2026-12-01.
-   지금 화면에 보이는 내용(제목 · 카드 · 표 · 요약 문장 · 그래프 값)을 한글 문서(.hwpx, 한글 2014 이상)로 만든다.
-   - 그래프는 그림 대신 그 그래프의 값 표로 넣는다(CH 등록값).
-   - 버튼 · 선택 칩 · 접힌 상세 · 미팅 원장은 넣지 않는다.
-   - 문서 뼈대(header.xml 등)는 한글이 저장한 빈 문서(python-hwpx Skeleton.hwpx, Apache-2.0)를 쓰고,
+/* 한글 회의자료 내려받기 — 02 문의 · 상담의 「문의 · 미팅 전환」 「사업형태」 「법인별 문의미팅계약」. 2026-12-01.
+   지금 화면에 보이는 표 · 카드 · 요약 문장 중 회의에 필요한 것만 골라 한글 문서(.hwpx, 한글 2014 이상)로 만든다.
+   - 인쇄했을 때 2쪽을 넘지 않게: 표 · 문단 높이를 어림해 글자 크기를 단계적으로 줄인다(HX_SCALES).
+   - 그래프는 그림 대신 같은 값의 표로(화면에 값 표가 이미 있으면 그 표만).
+   - 버튼 · 선택 칩 · 접힌 상세 · 미팅 원장 · 막대만 있는 칸은 넣지 않는다.
+   - 문서 뼈대(header.xml 등)는 한글이 저장한 빈 문서(python-hwpx Skeleton.hwpx, Apache-2.0)를 쓰고
      글자 모양 · 문단 모양 · 표 테두리만 덧붙인다. 압축 없이(stored) ZIP으로 묶는다. */
 const HWPX_SKELETON=__HWPX_SKELETON__;
-const HX_CHAR={text:7,textB:8,cell:9,cellB:10,small:11,title:12,h2:13,note:14,cellS:15,cellSB:16};
-const HX_PARA={left:20,center:21,title:22};
+const HX_CHAR={text:7,textB:8,cell:9,cellB:10,small:11,title:12,h2:13,note:14};
+const HX_PARA={left:20,center:21,title:22,cellLeft:23};
 const HX_BF={cell:3,head:4,total:5,on:6};
-/* 가로 A4, 좌우 15mm → 본문 폭(HWPUNIT, 1mm = 283.465) */
-const HX_PAGE={width:59528,height:84186,margin:4252,textWidth:84186-4252*2};
+/* 글자 크기(pt, 배율 1) · 줄 간격(%) */
+const HX_PT={title:15,h2:11,text:9.5,note:8,cell:8.5,small:7.5};
+const HX_LINE={text:135,cell:115};
+const HX_SCALES=[1,0.93,0.86,0.8];
+const HX_MM=283.465;
+/* 쪽: A4, 여백 12mm, 머리말 · 꼬리말 없음 */
+function hxPage(orient){
+ const margin=3402,landscape=orient==='landscape';
+ return {landscape,margin,textWidth:(landscape?84186:59528)-margin*2,textHeight:(landscape?59528:84186)-margin*2};
+}
+/* 화면별 보고서 구성: only = 넣을 패널 제목, rows = 표마다 최대 줄 수(합계 줄 제외) */
+const HX_REPORTS={
+ inquiry:{name:'문의 · 미팅 전환',orient:'portrait',skip:[/원장/],rows:{'담당자':10}},
+ bizType:{name:'사업형태',orient:'portrait',only:[/한눈에 보는 경향/,/사업형태별 문의건수/,/월별 건수 · 비율/,/연도별 사업형태 비율 비교/],rows:{'문의건수':16}},
+ corpFunnel:{name:'법인별 문의미팅계약',orient:'landscape',only:[/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/연도별 법인 문의 · 미팅 · 계약/],rows:{'집중':10,'사업형태별':12}}
+};
+const hxReportOf=sect=>HX_REPORTS[sect==='meetCoh'?'inquiry':sect]||null;
 const hxEsc=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/\t/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function hxCharPr(id,height,color,bold){
+function hxCharPr(id,pt,color,bold){
  const seven=v=>`hangul="${v}" latin="${v}" hanja="${v}" japanese="${v}" other="${v}" symbol="${v}" user="${v}"`;
- return `<hh:charPr id="${id}" height="${height}" textColor="${color}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2"><hh:fontRef ${seven(0)}/><hh:ratio ${seven(100)}/><hh:spacing ${seven(0)}/><hh:relSz ${seven(100)}/><hh:offset ${seven(0)}/>${bold?'<hh:bold/>':''}<hh:underline type="NONE" shape="SOLID" color="#000000"/><hh:strikeout shape="NONE" color="#000000"/><hh:outline type="NONE"/><hh:shadow type="NONE" color="#C0C0C0" offsetX="10" offsetY="10"/></hh:charPr>`;
+ return `<hh:charPr id="${id}" height="${Math.round(pt*100)}" textColor="${color}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2"><hh:fontRef ${seven(0)}/><hh:ratio ${seven(100)}/><hh:spacing ${seven(0)}/><hh:relSz ${seven(100)}/><hh:offset ${seven(0)}/>${bold?'<hh:bold/>':''}<hh:underline type="NONE" shape="SOLID" color="#000000"/><hh:strikeout shape="NONE" color="#000000"/><hh:outline type="NONE"/><hh:shadow type="NONE" color="#C0C0C0" offsetX="10" offsetY="10"/></hh:charPr>`;
 }
 function hxParaPr(id,align,line){
  const m=`<hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${line}" unit="HWPUNIT"/>`;
@@ -23,143 +39,180 @@ function hxBorderFill(id,fill){
  const side=n=>`<hh:${n} type="SOLID" width="0.12 mm" color="#8C99A8"/>`;
  return `<hh:borderFill id="${id}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>${side('leftBorder')}${side('rightBorder')}${side('topBorder')}${side('bottomBorder')}<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>${fill?`<hc:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#999999" alpha="0"/></hc:fillBrush>`:''}</hh:borderFill>`;
 }
-function hxHeader(){
+function hxHeader(scale=1){
  let h=HWPX_SKELETON.header;
  const add=(tag,items)=>{
   h=h.replace(new RegExp(`<hh:${tag} itemCnt="(\\d+)"`),(m,n)=>`<hh:${tag} itemCnt="${Number(n)+items.length}"`);
   h=h.replace(`</hh:${tag}>`,items.join('')+`</hh:${tag}>`);
  };
+ const s=v=>Math.round(v*scale*10)/10;
  add('borderFills',[hxBorderFill(HX_BF.cell,''),hxBorderFill(HX_BF.head,'#E6ECF4'),hxBorderFill(HX_BF.total,'#EEF3FA'),hxBorderFill(HX_BF.on,'#FFF3CF')]);
- add('charProperties',[hxCharPr(HX_CHAR.text,1000,'#000000',0),hxCharPr(HX_CHAR.textB,1000,'#000000',1),hxCharPr(HX_CHAR.cell,900,'#000000',0),hxCharPr(HX_CHAR.cellB,900,'#000000',1),
-  hxCharPr(HX_CHAR.small,800,'#555555',0),hxCharPr(HX_CHAR.title,1600,'#1C4F91',1),hxCharPr(HX_CHAR.h2,1200,'#16263B',1),hxCharPr(HX_CHAR.note,850,'#666666',0),
-  hxCharPr(HX_CHAR.cellS,800,'#000000',0),hxCharPr(HX_CHAR.cellSB,800,'#000000',1)]);
- add('paraProperties',[hxParaPr(HX_PARA.left,'LEFT',140),hxParaPr(HX_PARA.center,'CENTER',120),hxParaPr(HX_PARA.title,'LEFT',150)]);
+ add('charProperties',[hxCharPr(HX_CHAR.text,s(HX_PT.text),'#000000',0),hxCharPr(HX_CHAR.textB,s(HX_PT.text),'#000000',1),hxCharPr(HX_CHAR.cell,s(HX_PT.cell),'#000000',0),hxCharPr(HX_CHAR.cellB,s(HX_PT.cell),'#000000',1),
+  hxCharPr(HX_CHAR.small,s(HX_PT.small),'#444444',0),hxCharPr(HX_CHAR.title,s(HX_PT.title),'#1C4F91',1),hxCharPr(HX_CHAR.h2,s(HX_PT.h2),'#16263B',1),hxCharPr(HX_CHAR.note,s(HX_PT.note),'#555555',0)]);
+ add('paraProperties',[hxParaPr(HX_PARA.left,'LEFT',HX_LINE.text),hxParaPr(HX_PARA.center,'CENTER',HX_LINE.cell),hxParaPr(HX_PARA.title,'LEFT',HX_LINE.text),hxParaPr(HX_PARA.cellLeft,'LEFT',HX_LINE.cell)]);
  return h;
 }
-/* 문서 조립기: 문단 · 표를 차례로 쌓는다 */
-function hxDoc(){
- let pid=1,oid=1000;const parts=[],plain=[];
- const para=(runs,paraId=HX_PARA.left)=>{
-  const list=(Array.isArray(runs)?runs:[[runs,HX_CHAR.text]]).filter(r=>r&&r[0]!==undefined);
-  const body=list.length?list.map(([t,c])=>`<hp:run charPrIDRef="${c}">${t===''?'<hp:t/>':`<hp:t>${hxEsc(t)}</hp:t>`}</hp:run>`).join(''):`<hp:run charPrIDRef="${HX_CHAR.text}"><hp:t/></hp:run>`;
-  return `<hp:p id="${pid++}" paraPrIDRef="${paraId}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">${body}</hp:p>`;
- };
- const api={
-  p(runs,paraId){parts.push(para(runs,paraId));plain.push((Array.isArray(runs)?runs.map(r=>r[0]).join(''):runs)||'');},
-  blank(){parts.push(para([['',HX_CHAR.text]]));},
-  /* rows: [[{lines:[{t,b}], cs, rs, kind:'head'|'total'|'on'|'', align:'left'|'center'}]] */
-  table(rows,{small=false}={}){
-   if(!rows.length)return;
-   const occ=[];rows.forEach((row,r)=>{occ[r]=occ[r]||[];let c=0;row.forEach(cell=>{while(occ[r][c])c++;cell.r=r;cell.c=c;for(let a=0;a<cell.rs;a++)for(let b=0;b<cell.cs;b++)(occ[r+a]=occ[r+a]||[])[c+b]=true;c+=cell.cs;});});
-   const R=rows.length,C=Math.max(1,...occ.slice(0,R).map(x=>x.length));
-   // 열 너비: 한 칸짜리 셀의 가장 긴 줄 길이(한글 1, 영문 · 숫자 0.6)에 맞춰 나눈다
-   const need=Array(C).fill(3);
-   rows.forEach(row=>row.forEach(cell=>{if(cell.cs!==1)return;const len=Math.max(...cell.lines.map(l=>[...l.t].reduce((a,ch)=>a+(/[ㄱ-힝]/.test(ch)?1:0.6),0)),2);need[cell.c]=Math.max(need[cell.c],Math.min(len,24));}));
-   const total=need.reduce((a,b)=>a+b,0),W=HX_PAGE.textWidth;
-   const widths=need.map(n=>Math.floor(W*n/total));widths[C-1]+=W-widths.reduce((a,b)=>a+b,0);
-   const rowH=282,small2=small||C>14;
-   const trs=rows.map((row,r)=>`<hp:tr>${row.map(cell=>{
-    const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,b)=>a+b,0),bf=cell.kind==='head'?HX_BF.head:cell.kind==='total'?HX_BF.total:cell.kind==='on'?HX_BF.on:HX_BF.cell;
-    const bold=cell.kind==='head'||cell.kind==='total';
-    const lines=cell.lines.length?cell.lines:[{t:'',b:false}];
-    const ps=lines.map((l,ix)=>{const c=small2?(bold||l.b?HX_CHAR.cellSB:ix?HX_CHAR.small:HX_CHAR.cellS):(bold||l.b?HX_CHAR.cellB:ix?HX_CHAR.small:HX_CHAR.cell);return para([[l.t,c]],cell.align==='left'?HX_PARA.left:HX_PARA.center);}).join('');
-    return `<hp:tc name="" header="${cell.kind==='head'?1:0}" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${ps}</hp:subList><hp:cellAddr colAddr="${cell.c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cell.cs}" rowSpan="${cell.rs}"/><hp:cellSz width="${w}" height="${rowH*cell.rs}"/><hp:cellMargin left="283" right="283" top="141" bottom="141"/></hp:tc>`;
-   }).join('')}</hp:tr>`).join('');
-   const repeat=rows[0].every(c=>c.kind==='head')?1:0;
-   const tbl=`<hp:tbl id="${oid++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${repeat}" rowCnt="${R}" colCnt="${C}" cellSpacing="0" borderFillIDRef="${HX_BF.cell}" noAdjust="0"><hp:sz width="${W}" widthRelTo="ABSOLUTE" height="${rowH*R}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="283" right="283" top="141" bottom="141"/>${trs}</hp:tbl>`;
-   parts.push(`<hp:p id="${pid++}" paraPrIDRef="${HX_PARA.left}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${HX_CHAR.text}">${tbl}</hp:run></hp:p>`);
-   plain.push(rows.map(row=>row.map(c=>c.lines.map(l=>l.t).join(' ')).join(' | ')).join('\n'));
-  },
-  /* 첫 문단(쪽 설정 포함) + 나머지 문단 → section0.xml */
-  section(title){
-   const sk=HWPX_SKELETON.section,open=sk.slice(0,sk.indexOf('<hp:p ')),sec=sk.slice(sk.indexOf('<hp:secPr'),sk.indexOf('</hp:ctrl>')+'</hp:ctrl>'.length)
-    .replace(/landscape="WIDELY"/,'landscape="NARROWLY"')
-    .replace(/<hp:margin [^>]*\/>/,`<hp:margin header="2835" footer="2835" gutter="0" left="${HX_PAGE.margin}" right="${HX_PAGE.margin}" top="${HX_PAGE.margin}" bottom="${HX_PAGE.margin}"/>`);
-   const first=`<hp:p id="0" paraPrIDRef="${HX_PARA.title}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${HX_CHAR.title}">${sec}</hp:run><hp:run charPrIDRef="${HX_CHAR.title}"><hp:t>${hxEsc(title)}</hp:t></hp:run></hp:p>`;
-   return open+first+parts.join('')+'</hs:sec>';
-  },
-  plain:()=>plain.join('\n')
- };
- return api;
-}
-/* ---------- 화면(DOM) → 문서 ---------- */
-const HX_SKIP='.biz-chips,.cf-controls,.seg,.biz-tools,.easy-people-src-chips,.easy-subnav,.v10-actions,details,.biz-split,.ct-split,.biz-bar,.legend,.cw-toolbar,.easy-period,.biz-group,.cf-legend,script,style,[data-hwpx-skip]';
+/* ---------- 화면(DOM) → 블록 목록 ---------- */
+const HX_SKIP='.biz-chips,.cf-controls,.seg,.biz-tools,.easy-people-src-chips,.easy-subnav,.v10-actions,details,.biz-split,.ct-split,.biz-bar,.legend,.cw-toolbar,.easy-period,.biz-group,.cf-legend,.easy-lead,.easy-chart-table-head,.cf-period,script,style,[data-hwpx-skip]';
 const HX_CARD='.v10-kpi,.biz-kpi,.cf-card,.easy-big,.perf-source-card';
 const hxLines=el=>String(el?.innerText||'').split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean).map(s=>s.replace(/^(\d+위)(?=\S)/,'$1 '));
 const hxVisible=el=>{const cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden';};
-function hxCellsFromRow(tr,inHead,rowCls){
+const hxCell=(t,o={})=>({lines:(Array.isArray(t)?t:[t]).filter(x=>x!==undefined).map(x=>typeof x==='string'?{t:x}:x),cs:o.cs||1,rs:o.rs||1,kind:o.kind||'',align:o.align||'center'});
+function hxRowCells(tr,inHead){
+ const rowCls=tr.className||'';
  return [...tr.children].filter(td=>/^(TD|TH)$/.test(td.tagName)).map((td,ix)=>{
   const lines=hxLines(td),firstB=td.firstElementChild&&/^(B|STRONG)$/.test(td.firstElementChild.tagName);
-  const kind=inHead?'head':/total|합계/.test(rowCls)||/^합계$/.test(lines[0]||'')?'total':/cf-on/.test(rowCls)?'on':'';
-  return {lines:lines.map((t,k)=>({t,b:k===0&&(firstB||(ix===0&&td.tagName==='TH'))})),cs:Number(td.colSpan)||1,rs:Number(td.rowSpan)||1,kind,align:ix===0&&!inHead?'left':'center'};
+  const kind=inHead?'head':/total|합계/.test(rowCls)||/^합계/.test(lines[0]||'')?'total':/cf-on/.test(rowCls)?'on':'';
+  return hxCell(lines.map((t,k)=>({t,b:k===0&&(firstB||(ix===0&&td.tagName==='TH'))})),{cs:Number(td.colSpan)||1,rs:Number(td.rowSpan)||1,kind,align:ix===0&&!inHead?'left':'center'});
  });
 }
-function hxTableFromDom(table,doc){
- const rows=[];
- table.querySelectorAll(':scope>thead>tr').forEach(tr=>rows.push(hxCellsFromRow(tr,true,tr.className)));
- table.querySelectorAll(':scope>tbody>tr,:scope>tr').forEach(tr=>{if(hxVisible(tr))rows.push(hxCellsFromRow(tr,false,tr.className));});
- doc.table(rows);
+function hxTableBlock(table,cap){
+ const head=[...table.querySelectorAll(':scope>thead>tr')].map(tr=>hxRowCells(tr,true));
+ const body=[...table.querySelectorAll(':scope>tbody>tr,:scope>tr')].filter(hxVisible).map(tr=>hxRowCells(tr,false));
+ const isTotal=r=>r.some(c=>c.kind==='total'),spans=body.some(r=>r.some(c=>c.rs>1));
+ const main=body.filter(r=>!isTotal(r)),tot=body.filter(isTotal);
+ const b={type:'table',rows:hxDropEmptyColumns([...head,...main,...tot],head.length),head:head.length,total:tot.length,hidden:0,trim:!spans,note:''};
+ if(cap&&b.trim)while(b.rows.length-b.head-b.total>cap)hxTrim(b);
+ return b;
 }
-function hxChartTable(svg,doc){
+/* 표 본문 마지막 줄(합계 줄 앞)을 하나 뺀다 — 2쪽에 맞출 때 */
+function hxTrim(b){
+ const at=b.rows.length-b.total-1;if(at<b.head)return false;
+ b.rows.splice(at,1);b.hidden++;b.note=`위 ${b.rows.length-b.head-b.total}줄만 넣었습니다 — 그 밖 ${b.hidden}줄은 대시보드에서 확인`;return true;
+}
+/* 막대만 있던 칸처럼 본문이 모두 빈 열은 뺀다(머리글의 합친 칸은 줄인다) */
+function hxDropEmptyColumns(rows,headCount){
+ const lay=hxLayoutCells(rows),C=lay.C;if(!C)return rows;
+ const empty=Array.from({length:C},(_,c)=>c>0&&rows.slice(headCount).length>0&&rows.slice(headCount).every(r=>r.every(cell=>cell.c>c||cell.c+cell.cs<=c||!cell.lines.some(l=>l.t))));
+ if(!empty.some(Boolean))return rows;
+ return rows.map(r=>r.map(cell=>{let cs=0;for(let k=cell.c;k<cell.c+cell.cs;k++)if(!empty[k])cs++;return cs?{...cell,cs}:null;}).filter(Boolean));
+}
+function hxLayoutCells(rows){
+ const occ=[];rows.forEach((row,r)=>{occ[r]=occ[r]||[];let c=0;row.forEach(cell=>{while(occ[r][c])c++;cell.r=r;cell.c=c;for(let a=0;a<cell.rs;a++)for(let b=0;b<cell.cs;b++)(occ[r+a]=occ[r+a]||[])[c+b]=true;c+=cell.cs;});});
+ return {R:rows.length,C:Math.max(0,...occ.slice(0,rows.length).map(x=>x.length))};
+}
+function hxChartBlock(svg){
  const cfg=typeof CH==='object'?CH[svg.getAttribute('data-line')||svg.getAttribute('data-bar')]:null;
- if(!cfg||!Array.isArray(cfg.labels)||!Array.isArray(cfg.series))return;
+ if(!cfg||!Array.isArray(cfg.labels)||!Array.isArray(cfg.series))return null;
  const f=cfg.fmt||d1,u=cfg.unit||'';
- const head=[{lines:[{t:'구분'}],cs:1,rs:1,kind:'head',align:'center'},...cfg.labels.map(l=>({lines:[{t:String(l)}],cs:1,rs:1,kind:'head',align:'center'}))];
- const body=cfg.series.map(s=>[{lines:[{t:String(s.name||''),b:true}],cs:1,rs:1,kind:'',align:'left'},...cfg.labels.map((_,k)=>{const v=s.values?.[k];return {lines:[{t:v===null||v===undefined?'—':f(v)+u}],cs:1,rs:1,kind:'',align:'center'};})]);
- doc.p([['그래프 값',HX_CHAR.note]]);
- doc.table([head,...body]);
+ return {type:'table',note:'',rows:[[hxCell('구분',{kind:'head'}),...cfg.labels.map(l=>hxCell(String(l),{kind:'head'}))],
+  ...cfg.series.map(s=>[hxCell({t:String(s.name||''),b:true},{align:'left'}),...cfg.labels.map((_,k)=>{const v=s.values?.[k];return hxCell(v===null||v===undefined?'—':f(v)+u);})])]};
 }
-function hxCards(row,doc){
+function hxCardsBlock(row){
  const cards=[...row.children].filter(c=>c.matches(HX_CARD)&&hxVisible(c));
- if(!cards.length)return;
+ if(!cards.length)return null;
  const info=cards.map(c=>{const l=hxLines(c);return {label:l[0]||'',value:l[1]||'',note:l.slice(2).join(' · ')};});
- doc.table([
-  info.map(x=>({lines:[{t:x.label}],cs:1,rs:1,kind:'head',align:'center'})),
-  info.map(x=>({lines:[{t:x.value,b:true}],cs:1,rs:1,kind:'',align:'center'})),
-  info.map(x=>({lines:x.note?[{t:x.note}]:[],cs:1,rs:1,kind:'',align:'center'}))
- ]);
+ return {type:'table',note:'',rows:[info.map(x=>hxCell(x.label,{kind:'head'})),info.map(x=>hxCell({t:x.value,b:true})),info.map(x=>hxCell(x.note?[{t:x.note,s:true}]:[]))]};
 }
 const HX_BLOCK=/^(DIV|P|SECTION|TABLE|UL|OL|H1|H2|H3|H4|DETAILS|SVG|svg)$/;
-function hxWalk(el,doc){
- for(const ch of el.children){
-  if(!hxVisible(ch))continue;
-  if([...ch.children].some(c=>c.matches?.(HX_CARD))&&!ch.matches(HX_CARD)&&!ch.matches('table,tr,td')){hxCards(ch,doc);continue;}
-  if(ch.matches(HX_SKIP)||ch.tagName==='BUTTON')continue;
-  if(ch.matches('.easy-lead,.v10-banner')){const h=ch.querySelector('h2'),p=ch.querySelector('p');if(h)doc.p([[h.innerText.trim(),HX_CHAR.h2]]);if(p)doc.p([[p.innerText.trim(),HX_CHAR.note]]);continue;}
-  if(ch.matches('section.v10-panel')){
-   const h=ch.querySelector(':scope>h3'),n=ch.querySelector(':scope>.v10-note');
-   if(h&&/원장/.test(h.innerText))continue;
-   doc.blank();
-   if(h)doc.p([['■ '+h.innerText.trim(),HX_CHAR.h2]]);
-   if(n&&n.innerText.trim())doc.p([[n.innerText.trim(),HX_CHAR.note]]);
-   hxWalkList([...ch.children].filter(c=>c!==h&&c!==n),doc);
-   continue;
-  }
-  hxWalkList([ch],doc,true);
- }
-}
-function hxWalkList(list,doc,already){
- for(const ch of list){
-  if(!already){
+function hxCollect(root,spec){
+ const out=[];
+ const capFor=title=>{const hit=Object.entries(spec.rows||{}).find(([k])=>title.includes(k));return hit?hit[1]:30;};
+ const walk=(list,ctx)=>{
+  for(const ch of list){
    if(!hxVisible(ch))continue;
-   if([...ch.children].some(c=>c.matches?.(HX_CARD))&&!ch.matches(HX_CARD)){hxCards(ch,doc);continue;}
+   if(!ch.matches(HX_CARD)&&[...ch.children].some(c=>c.matches?.(HX_CARD))){const b=hxCardsBlock(ch);if(b)out.push(b);continue;}
    if(ch.matches(HX_SKIP)||ch.tagName==='BUTTON')continue;
-   if(ch.matches('section.v10-panel,.easy-lead,.v10-banner')){hxWalk({children:[ch]},doc);continue;}
+   if(ch.matches('section.v10-panel')){
+    const h=ch.querySelector(':scope>h3'),n=ch.querySelector(':scope>.v10-note'),title=h?h.innerText.trim():'';
+    if(spec.only&&!spec.only.some(rx=>rx.test(title)))continue;
+    if(spec.skip&&spec.skip.some(rx=>rx.test(title)))continue;
+    out.push({type:'h2',text:title});
+    if(n&&n.innerText.trim())out.push({type:'note',text:n.innerText.replace(/\s+/g,' ').trim()});
+    const hasTable=!!ch.querySelector('table');
+    walk([...ch.children].filter(c=>c!==h&&c!==n),{title,hasTable});
+    continue;
+   }
+   if(ch.tagName==='TABLE'){out.push(hxTableBlock(ch,capFor(ctx.title||'')));continue;}
+   if(ch.matches('svg.chart')){if(!ctx.hasTable){const b=hxChartBlock(ch);if(b)out.push(b);}continue;}
+   if(ch.matches('ul,ol')){
+    [...ch.children].forEach(li=>{if(!hxVisible(li))return;const l=hxLines(li);if(!l.length)return;
+     const fb=li.firstElementChild,head=fb&&/^(B|STRONG)$/.test(fb.tagName)&&getComputedStyle(fb).display==='block';
+     out.push(head&&l.length>1?{type:'li',head:l[0],text:l.slice(1).join(' ')}:{type:'li',head:'',text:l.join(' ')});});
+    continue;
+   }
+   if(ch.matches('h2,h3,h4')){out.push({type:'h2',text:ch.innerText.trim()});continue;}
+   const hasBlock=[...ch.children].some(c=>HX_BLOCK.test(c.tagName)||c.matches(HX_CARD));
+   if(!hasBlock){if(spec.only&&!ctx.title&&!ch.matches('.cf-scope,.biz-scope'))continue;const l=hxLines(ch);if(l.length)out.push({type:ch.matches('.v10-note,.cf-scope,.biz-scope')?'note':'p',text:l.join(' ')});continue;}
+   walk([...ch.children],ctx);
   }
-  if(ch.tagName==='TABLE'){hxTableFromDom(ch,doc);continue;}
-  if(ch.matches('svg.chart')){hxChartTable(ch,doc);continue;}
-  if(ch.matches('ul,ol')){
-   [...ch.children].forEach(li=>{if(!hxVisible(li))return;const l=hxLines(li);if(!l.length)return;
-    const fb=li.firstElementChild,head=fb&&/^(B|STRONG)$/.test(fb.tagName)&&getComputedStyle(fb).display==='block';
-    if(head&&l.length>1)doc.p([['▪ '+l[0]+'  ',HX_CHAR.textB],[l.slice(1).join(' '),HX_CHAR.text]]);
-    else doc.p([['▪ '+l.join(' '),HX_CHAR.text]]);});
-   continue;
+ };
+ walk([...root.children],{});
+ return out;
+}
+/* ---------- 높이 어림(mm) → 2쪽에 맞는 글자 배율 ---------- */
+const hxTextMm=(t,pt)=>[...String(t)].reduce((a,ch)=>a+(/[ㄱ-힝]/.test(ch)?0.95:/\s/.test(ch)?0.3:0.56),0)*pt*0.3528;
+const hxLinesFor=(t,pt,widthMm)=>Math.max(1,Math.ceil(hxTextMm(t,pt)/Math.max(widthMm,5)));
+function hxColumnWidths(rows,C,W){
+ const need=Array(C).fill(3);
+ rows.forEach(row=>row.forEach(cell=>{if(cell.cs!==1)return;const len=Math.max(...cell.lines.map(l=>[...l.t].reduce((a,ch)=>a+(/[ㄱ-힝]/.test(ch)?1:0.6),0)),2);need[cell.c]=Math.max(need[cell.c],Math.min(len,26));}));
+ const total=need.reduce((a,b)=>a+b,0),widths=need.map(n=>Math.floor(W*n/total));widths[C-1]+=W-widths.reduce((a,b)=>a+b,0);
+ return widths;
+}
+function hxEstimate(blocks,page,scale){
+ const W=page.textWidth/HX_MM,lh=(pt,line)=>pt*scale*0.3528*line/100;
+ let mm=lh(HX_PT.title,HX_LINE.text)*hxLinesFor('x',HX_PT.title*scale,W)+lh(HX_PT.note,HX_LINE.text);
+ blocks.forEach(b=>{
+  if(b.type==='h2')mm+=lh(HX_PT.text,HX_LINE.text)*0.6+lh(HX_PT.h2,HX_LINE.text)*hxLinesFor(b.text,HX_PT.h2*scale,W);
+  else if(b.type==='note'||b.type==='p'||b.type==='li'){const pt=b.type==='note'?HX_PT.note:HX_PT.text;mm+=lh(pt,HX_LINE.text)*hxLinesFor((b.head||'')+' '+b.text,pt*scale,W);}
+  else if(b.type==='table'){
+   const lay=hxLayoutCells(b.rows);if(!lay.C)return;
+   const widths=hxColumnWidths(b.rows,lay.C,page.textWidth).map(w=>w/HX_MM-2);
+   b.rows.forEach(row=>{let h=0;row.forEach(cell=>{if(cell.rs>1)return;const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x+2,-2);
+    const t=cell.lines.reduce((a,l,ix)=>{const pt=(ix||l.s?HX_PT.small:HX_PT.cell)*scale;return a+lh(ix||l.s?HX_PT.small:HX_PT.cell,HX_LINE.cell)*hxLinesFor(l.t,pt,w);},0)||lh(HX_PT.cell,HX_LINE.cell);
+    h=Math.max(h,t+1);});mm+=h||lh(HX_PT.cell,HX_LINE.cell)+1;});
+   mm+=1.5+(b.note?lh(HX_PT.note,HX_LINE.text):0);
   }
-  if(ch.matches('h2,h3,h4')){doc.p([[ch.innerText.trim(),HX_CHAR.h2]]);continue;}
-  const hasBlock=[...ch.children].some(c=>HX_BLOCK.test(c.tagName)||c.matches(HX_CARD));
-  if(!hasBlock){const l=hxLines(ch);if(l.length)doc.p([[l.join(' '),ch.matches('.v10-note,.cf-scope,.biz-scope')?HX_CHAR.note:HX_CHAR.text]]);continue;}
-  hxWalkList([...ch.children],doc);
- }
+ });
+ return mm;
+}
+function hxFitScale(blocks,page,pages=2){
+ const limit=pages*(page.textHeight/HX_MM)*0.9;
+ return HX_SCALES.find(s=>hxEstimate(blocks,page,s)<=limit)||HX_SCALES[HX_SCALES.length-1];
+}
+/* 쪽 방향(auto면 세로 · 가로 중 글자가 더 큰 쪽) · 글자 배율을 정하고, 가장 작은 배율로도 넘치면 긴 표부터 한 줄씩 뺀다 */
+function hxPlan(blocks,spec,pages=2){
+ const tries=(spec.orient==='auto'?['portrait','landscape']:[spec.orient||'portrait']).map(orient=>{
+  const page=hxPage(orient),list=JSON.parse(JSON.stringify(blocks)),limit=pages*(page.textHeight/HX_MM)*0.9;
+  let scale=hxFitScale(list,page,pages),guard=400;
+  while(hxEstimate(list,page,scale)>limit&&guard--){
+   const t=list.filter(b=>b.type==='table'&&b.trim&&b.rows.length-b.head-b.total>6).sort((a,b)=>(b.rows.length-b.head-b.total)-(a.rows.length-a.head-a.total))[0];
+   if(!t||!hxTrim(t))break;
+  }
+  return {page,scale,blocks:list,hidden:list.reduce((a,b)=>a+(b.hidden||0),0)};
+ });
+ return tries.sort((a,b)=>b.scale-a.scale||a.hidden-b.hidden)[0];
+}
+/* ---------- 블록 → section0.xml ---------- */
+function hxRender(blocks,page,title,basis){
+ let pid=1,oid=1000;const parts=[],plain=[title,basis];
+ const para=(runs,paraId=HX_PARA.left)=>`<hp:p id="${pid++}" paraPrIDRef="${paraId}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">${runs.map(([t,c])=>`<hp:run charPrIDRef="${c}">${t===''?'<hp:t/>':`<hp:t>${hxEsc(t)}</hp:t>`}</hp:run>`).join('')}</hp:p>`;
+ const table=b=>{
+  const rows=b.rows,lay=hxLayoutCells(rows);if(!lay.C)return '';
+  const widths=hxColumnWidths(rows,lay.C,page.textWidth),rowH=282;
+  const trs=rows.map((row,r)=>`<hp:tr>${row.map(cell=>{
+   const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x,0),bf=cell.kind==='head'?HX_BF.head:cell.kind==='total'?HX_BF.total:cell.kind==='on'?HX_BF.on:HX_BF.cell;
+   const bold=cell.kind==='head'||cell.kind==='total',lines=cell.lines.length?cell.lines:[{t:''}];
+   const ps=lines.map((l,ix)=>para([[l.t,bold||l.b?HX_CHAR.cellB:(ix||l.s)?HX_CHAR.small:HX_CHAR.cell]],cell.align==='left'?HX_PARA.cellLeft:HX_PARA.center)).join('');
+   return `<hp:tc name="" header="${cell.kind==='head'?1:0}" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${ps}</hp:subList><hp:cellAddr colAddr="${cell.c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cell.cs}" rowSpan="${cell.rs}"/><hp:cellSz width="${w}" height="${rowH*cell.rs}"/><hp:cellMargin left="283" right="283" top="141" bottom="141"/></hp:tc>`;
+  }).join('')}</hp:tr>`).join('');
+  const repeat=rows[0].every(c=>c.kind==='head')?1:0;
+  plain.push(rows.map(row=>row.map(c=>c.lines.map(l=>l.t).join(' ')).join(' | ')).join('\n'));
+  return `<hp:p id="${pid++}" paraPrIDRef="${HX_PARA.left}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${HX_CHAR.text}"><hp:tbl id="${oid++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${repeat}" rowCnt="${lay.R}" colCnt="${lay.C}" cellSpacing="0" borderFillIDRef="${HX_BF.cell}" noAdjust="0"><hp:sz width="${page.textWidth}" widthRelTo="ABSOLUTE" height="${rowH*lay.R}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="283" right="283" top="141" bottom="141"/>${trs}</hp:tbl></hp:run></hp:p>`;
+ };
+ parts.push(para([[basis,HX_CHAR.note]]));
+ blocks.forEach(b=>{
+  if(b.type==='h2'){parts.push(para([['',HX_CHAR.note]]));parts.push(para([['■ '+b.text,HX_CHAR.h2]]));plain.push(b.text);}
+  else if(b.type==='note'){parts.push(para([[b.text,HX_CHAR.note]]));plain.push(b.text);}
+  else if(b.type==='p'){parts.push(para([[b.text,HX_CHAR.text]]));plain.push(b.text);}
+  else if(b.type==='li'){parts.push(para(b.head?[['▪ '+b.head+'  ',HX_CHAR.textB],[b.text,HX_CHAR.text]]:[['▪ '+b.text,HX_CHAR.text]]));plain.push(b.head+' '+b.text);}
+  else if(b.type==='table'){parts.push(table(b));if(b.note)parts.push(para([[b.note,HX_CHAR.note]]));}
+ });
+ const sk=HWPX_SKELETON.section,open=sk.slice(0,sk.indexOf('<hp:p ')),sec=sk.slice(sk.indexOf('<hp:secPr'),sk.indexOf('</hp:ctrl>')+'</hp:ctrl>'.length)
+  .replace(/landscape="WIDELY"/,`landscape="${page.landscape?'NARROWLY':'WIDELY'}"`)
+  .replace(/<hp:margin [^>]*\/>/,`<hp:margin header="0" footer="0" gutter="0" left="${page.margin}" right="${page.margin}" top="${page.margin}" bottom="${page.margin}"/>`);
+ const first=`<hp:p id="0" paraPrIDRef="${HX_PARA.title}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${HX_CHAR.title}">${sec}</hp:run><hp:run charPrIDRef="${HX_CHAR.title}"><hp:t>${hxEsc(title)}</hp:t></hp:run></hp:p>`;
+ return {section:open+first+parts.join('')+'</hs:sec>',plain:plain.join('\n')};
 }
 /* ---------- ZIP(stored) ---------- */
 function hxZip(files){
@@ -179,14 +232,14 @@ function hxZip(files){
  ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,size,true);ev.setUint32(16,offset,true);
  return new Blob([...parts,...central,end],{type:'application/hwp+zip'});
 }
-function hxPackage(title,section,plainText){
+function hxPackage(title,section,plainText,scale){
  const S=HWPX_SKELETON,iso=new Date().toISOString().replace(/\.\d+Z$/,'Z');
  const hpf=S.hpf.replace('<opf:title/>',`<opf:title>${hxEsc(title)}</opf:title>`).replace(/synthetic-fixture-author/g,'그랜드썬 컨설팅 대시보드')
   .replace(/(name="CreatedDate" content="text">)[^<]*/,`$1${iso}`).replace(/(name="ModifiedDate" content="text">)[^<]*/,`$1${iso}`);
  return hxZip([
   {name:'mimetype',data:'application/hwp+zip'},
   {name:'version.xml',data:S.version},
-  {name:'Contents/header.xml',data:hxHeader()},
+  {name:'Contents/header.xml',data:hxHeader(scale)},
   {name:'Contents/section0.xml',data:section},
   {name:'Preview/PrvText.txt',data:plainText.slice(0,1000)},
   {name:'settings.xml',data:S.settings},
@@ -196,21 +249,20 @@ function hxPackage(title,section,plainText){
   {name:'META-INF/manifest.xml',data:S.manifest}
  ]);
 }
-/* 현재 화면 → 한글 문서(Blob). 테스트와 버튼이 같이 쓴다. */
+/* 현재 화면 → 회의자료(Blob). 테스트와 버튼이 같이 쓴다. */
 function hxBuildView(root=document.getElementById('view')){
- const item=(EASY_MENU.find(g=>g.k==='inquiries')?.items||[]).find(([k])=>k===state.sect||(k==='inquiry'&&state.sect==='meetCoh'));
- const sub=item?item[1]:(sectOf(state.sect)?.t||'');
- const title=`문의 · 상담 — ${sub}`;
- const doc=hxDoc();
- doc.p([[`${DB.year}년 ${periodLabel()} · 그랜드썬 컨설팅 성과 대시보드 · ${v10Today()} 내려받음`,HX_CHAR.note]]);
- hxWalk(root,doc);
- const section=doc.section(title);
- return {title,sub,blob:hxPackage(title,section,title+'\n'+doc.plain()),section};
+ const spec=hxReportOf(state.sect);if(!spec)throw new Error('이 화면은 한글 회의자료를 지원하지 않습니다.');
+ const plan=hxPlan(hxCollect(root,spec),spec),{page,scale,blocks}=plan;
+ const period=spec===HX_REPORTS.corpFunnel?(root.querySelector('.cf-period')?.innerText.trim()||`${DB.year}년`):`${DB.year}년 ${periodLabel()}`;
+ const title=`문의 · 상담 | ${spec.name} — ${period}`;
+ const basis=`그랜드썬 컨설팅 성과 대시보드 · 문의 접수월 기준 · ${v10Today()} 내려받음`;
+ const {section,plain}=hxRender(blocks,page,title,basis);
+ return {title,spec,period,scale,estimateMm:hxEstimate(blocks,page,scale),pageMm:page.textHeight/HX_MM,blob:hxPackage(title,section,plain,scale),section,blocks};
 }
 function hxDownload(){
  try{
-  const {sub,blob}=hxBuildView();
-  const name=`${DB.year}년 ${periodLabel()} 문의상담 ${sub} 회의자료.hwpx`.replace(/[\\/:*?"<>|·]/g,' ').replace(/\s+/g,' ').trim();
+  const {spec,period,blob}=hxBuildView();
+  const name=`${period} 문의상담 ${spec.name} 회의자료.hwpx`.replace(/[\\/:*?"<>|·()]/g,' ').replace(/\s+/g,' ').trim();
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
  }catch(err){alert('한글 파일을 만들지 못했습니다: '+(err?.message||err));}
 }
