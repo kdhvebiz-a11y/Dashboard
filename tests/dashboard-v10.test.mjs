@@ -423,6 +423,9 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
 
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.
 assert.ok(html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 파일 내려받기 버튼');
+// Apps Script HtmlService 는 "<?" 를 서버 스크립틀릿으로 실행한다 → "<?xml" 이 한 개라도 섞이면 사이트 전체가 SyntaxError(2026-12-02 사고).
+assert.deepEqual((html.match(/<\?[^>]{0,12}/g)||[]).map(x=>x.slice(0,11)),['<?!= DATA ?'],'index.html 의 "<?" 는 DATA 스크립틀릿 한 개뿐이어야 함');
+assert.ok(html.includes('\\u003c?xml version='),'뼈대 XML 선언은 \\u003c 로 가려서 넣는다');
 assert.ok(!/https?:\/\//.test(html.slice(html.indexOf('HWPX_SKELETON='),html.indexOf('HWPX_SKELETON=')+60000)),'뼈대 XML의 주소도 // 가 가려져 있어야 함');
 assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxReportOf('bizType')?.name,hxReportOf('corpFunnel')?.orient,hxReportOf('region')].join('|')"),'문의 · 미팅 전환|문의 · 미팅 전환|사업형태|landscape|');
 {

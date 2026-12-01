@@ -34,7 +34,7 @@ if(!minutesTemplate.startsWith('0M8R4KGxGuE'))throw new Error('sales-minutes-tem
 const minutesTemplateUrl=minutesTemplate.replace(/\+/g,'-').replace(/\//g,'_');
 if(/[+/]/.test(minutesTemplateUrl))throw new Error('template base64url still contains + or /');
 const salesMeeting=(await read('sales-meeting.js')).replace('__SALES_MINUTES_HWP_B64__',minutesTemplateUrl);
-const extension=(await read('dashboard.js')).replace('v10Boot();','')+'\n'+await read('source-audit.js')+'\n'+await read('easy-ui.js')+'\n'+await read('biz-type.js')+'\n'+await read('corp-funnel.js')+'\n'+(await read('hwpx-export.js')).replace('__HWPX_SKELETON__',(skel=>()=>skel)(JSON.stringify(JSON.parse(await read('hwpx-skeleton.json'))).replace(/<\//g,'<\\/')))+'\n'+await read('hwp-fill.js')+'\n'+salesMeeting+'\n'+contracts+'\n'+await read('followup.js')+'\n'+await read('weekly.js')+'\nv10Boot();';
+const extension=(await read('dashboard.js')).replace('v10Boot();','')+'\n'+await read('source-audit.js')+'\n'+await read('easy-ui.js')+'\n'+await read('biz-type.js')+'\n'+await read('corp-funnel.js')+'\n'+(await read('hwpx-export.js')).replace('__HWPX_SKELETON__',(skel=>()=>skel)(JSON.stringify(JSON.parse(await read('hwpx-skeleton.json'))).replace(/<\//g,'<\\/').replace(/<\?/g,'\\u003c?')))+'\n'+await read('hwp-fill.js')+'\n'+salesMeeting+'\n'+contracts+'\n'+await read('followup.js')+'\n'+await read('weekly.js')+'\nv10Boot();';
 // Apps Script strips JS comments before serving, and its scanner can lose track of quotes around nested template literals,
 // so a "//" inside a string may be cut off as if it were a comment (this broke contractMap's Kakao link and the whole page).
 // Writing every "https://" as "https:\/\/" in the v10 scripts keeps the same value but never looks like a comment.
@@ -117,6 +117,9 @@ html=html.replace('</head>',`<meta name="dashboard-release" content="${release}"
 server=server.replace('  var fresh = !!p.fresh;',`  if (p.health === '1') return ContentService.createTextOutput(JSON.stringify({ok:true,release:'${release}'})).setMimeType(ContentService.MimeType.JSON);\n  var fresh = !!p.fresh;`);
 // 배포 직후 1회: 이 배포 버전으로 상담 후속관리 캐시 트리거를 다시 만들고 캐시를 채운다(배포 커밋을 알아야 호출 가능).
 server=server.replace('  var fresh = !!p.fresh;',`  if (p.followup === 'warm' && p.release === '${release}') return ContentService.createTextOutput(JSON.stringify(fuInstallWarmTrigger())).setMimeType(ContentService.MimeType.JSON);\n  var fresh = !!p.fresh;`);
+// Apps Script HtmlService 는 "<?" 를 서버 스크립틀릿으로 실행한다. 허용된 "<?!= DATA ?>" 한 개 말고 "<?" 가 섞이면
+// (예: 문자열 안의 "<?xml") 페이지 전체가 SyntaxError 로 열리지 않으므로 빌드에서 막는다.
+{const tags=html.match(/<\?[^>]{0,30}/g)||[];if(tags.length!==1||!tags[0].startsWith('<?!= DATA ?'))throw new Error('index.html 에 허용되지 않은 "<?" 가 있습니다: '+tags.filter(x=>!x.startsWith('<?!= DATA ?')).slice(0,3).join(' | '));}
 await writeFile(new URL('index.html',base),html);
 await writeFile(new URL('대시보드.gs',base),server);
 console.log('v10 Apps Script HTML and server assembled.');
