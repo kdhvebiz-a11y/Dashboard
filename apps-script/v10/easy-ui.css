@@ -494,7 +494,10 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 .main .biz-month .tblwrap td.biz-sum{border-left:2px solid #9ab2cf}
 .main .biz-month .tblwrap th:first-child,.main .biz-month .tblwrap td:first-child{width:15%;text-align:left}
 .main .biz-one .tblwrap tr.biz-diff td{background:var(--plane);font-size:13.5px}
-.main .biz-one .tblwrap td small{white-space:nowrap;font-size:12.5px;color:var(--ink2)}
+.main .biz-one .tblwrap td small{white-space:nowrap;font-size:12.5px;color:var(--ink2);font-weight:650}
+.main .biz-one .tblwrap td b{white-space:nowrap;font-size:13.5px}
+.main .biz-one .tblwrap td{padding:7px 5px}
+.biz-one td b .biz-of{font-weight:500;font-size:10.5px;color:var(--muted);margin-left:1px;letter-spacing:-.02em}
 .main .biz-one .tblwrap th:first-child,.main .biz-one .tblwrap td:first-child{width:8.5%}
 .main .biz-one .tblwrap th:last-child,.main .biz-one .tblwrap td:last-child{width:11.5%}
 .main .biz-year thead th small{font-weight:500;color:var(--muted)}
@@ -570,3 +573,10 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 .main .cf-count-table :is(th,td){padding:5px 3px!important}
 .main .cf-count-table td{font-size:13.5px}
 .main .cf-count-table tbody th{font-size:13.5px}
+/* 연도 비교 색(2026-12-01): 머리글 · 막대 · 범례를 연도 색으로 */
+.main .biz-year thead th.biz-yh{background:var(--yc)!important;color:#fff!important;font-size:15px!important;font-weight:800;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.main .biz-year thead th.biz-ysub{background:color-mix(in srgb,var(--yc) 13%,#fff)!important;color:var(--ink2)}
+.biz-ylegend{display:flex;justify-content:center;gap:10px;margin-top:4px;font-size:12.5px;font-weight:700}
+.biz-ylegend span{display:inline-flex;align-items:center;gap:4px}
+.biz-ykey{display:inline-block;width:12px;height:12px;border-radius:3px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.biz-year td.biz-ybars i{height:9px}

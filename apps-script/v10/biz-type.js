@@ -65,6 +65,11 @@ function bizYears(){
  const f=V10.payload?.funnel||{},extra=Object.keys(f).filter(y=>/^20\d\d$/.test(y)&&(f[y]?.types||[]).some(t=>/^발전사업 \(/.test(t))).map(Number);
  return [...new Set([...v10Years(),...extra])].filter(y=>bizYear(y).last>0).sort((a,b)=>a-b);
 }
+/* 연도 색(2026-12-01 사용자 요청: 2024 회색 · 2025 녹색 · 2026 빨강) — 가장 최근 해 빨강, 그 앞 해 녹색, 그 이전 회색.
+   연도 비교표 머리글 · 막대, 유형 연도 비교 차트 · 표에 같은 색을 쓴다. */
+const BIZ_YEAR_COLORS=['#d64545','#139b78'];
+function bizYearColor(year){const ys=bizYears(),k=ys.length-1-ys.indexOf(Number(year));return ys.includes(Number(year))&&k<2?BIZ_YEAR_COLORS[k]:'#9aa5b1';}
+const bizYearKey=year=>`<i class="biz-ykey" style="background:${bizYearColor(year)}"></i>`;
 /* 비교 연도: 바로 앞 해가 있으면 그 해, 없으면 자료가 있는 다른 해 */
 function bizCompare(year){
  const others=bizYears().filter(y=>y!==Number(year));if(!others.length)return null;
@@ -148,11 +153,11 @@ const bizTint=s=>`rgba(35,100,210,${Math.min(0.34,s/100*0.85).toFixed(3)})`;
 function bizMonthTable(data){
  const axis=easyTrendAxis(),sums=axis.map(g=>bizSum(data,g.months)),all=bizSum(data,[...new Set(axis.flatMap(g=>g.months))]);
  const split=bizSplit(bizRanked(all),[all]),ranked=split.main;if(!ranked.length)return '';
- const cell=(n,total)=>!total?'<td><span class="easy-dim">—</span></td>':!n?'<td><span class="easy-dim">0</span></td>':`<td style="background:${bizTint(n/total*100)}"><b>${bizF(n/total*100)}%</b><small>${i(n)}건</small></td>`;
+ const cell=(n,total)=>!total?'<td><span class="easy-dim">—</span></td>':!n?'<td><span class="easy-dim">0</span></td>':`<td style="background:${bizTint(n/total*100)}"><b>${i(n)}건</b><small>${bizF(n/total*100)}%</small></td>`; // 2026-12-01: 건수(굵게) 위, 비율 아래
  const rows=ranked.map(type=>`<tr><td><i class="easy-key" style="background:${bizColor(type,ranked.indexOf(type)+2)}"></i>${esc(type)}</td>${sums.map(s=>cell(bizPick(s,type),s.total.tot)).join('')}${cell(bizPick(all,type),all.total.tot).replace('<td','<td class="biz-sum"')}</tr>`).join('')
   +(split.minor.length?`<tr class="biz-minor"><td><i class="easy-key" style="background:#c3c9d2"></i>그 밖 ${split.minor.length}개</td>${sums.map(s=>cell(bizMany(s,split.minor),s.total.tot)).join('')}${cell(bizMany(all,split.minor),all.total.tot).replace('<td','<td class="biz-sum"')}</tr>`:'');
  const total=`<tr class="biz-total"><td>합계</td>${sums.map(s=>`<td><b>${s.total.tot?i(s.total.tot)+'건':'—'}</b></td>`).join('')}<td class="biz-sum"><b>${i(all.total.tot)}건</b></td></tr>`;
- return v10Panel('사업형태별 월별 비율 · 건수',`칸마다 비율(굵게)과 건수 · 비율이 높을수록 바탕이 진합니다 · 기간 합계 건수가 많은 순 · ${data.source}${split.minor.length?` · 그 밖 = 기간 비율 ${BIZ_MINOR}% 미만(${split.minor.join(', ')})`:''}`,
+ return v10Panel('사업형태별 월별 건수 · 비율',`칸마다 건수(굵게)와 그 달 비율 · 비율이 높을수록 바탕이 진합니다 · 기간 합계 건수가 많은 순 · ${data.source}${split.minor.length?` · 그 밖 = 기간 비율 ${BIZ_MINOR}% 미만(${split.minor.join(', ')})`:''}`,
   `<div class="easy-chart-table easy-plain-table easy-wide biz-month"><div class="tblwrap"><table><thead><tr><th>사업형태</th>${axis.map(a=>`<th>${esc(a.label)}</th>`).join('')}<th>기간 합계</th></tr></thead><tbody>${rows}${total}</tbody></table></div></div>`);
 }
 /* 사업형태 하나를 골라 월별 비율을 연도끼리 비교 */
@@ -163,15 +168,15 @@ function bizOne(data){
  const axis=BIZ_MONTHS.map(m=>({label:`${m}월`,months:[m]}));
  const per=pair.map(d=>BIZ_MONTHS.map(m=>{const s=bizSum(d,[m]);return {n:bizPick(s,key),total:s.total.tot};}));
  const color=bizColor(key,options.indexOf(key));
- const series=pair.map((d,ix)=>({name:`${d.year}년`,color:d===data?color:'#9aa5b1',values:per[ix].map(v=>v.total?bizShare(v.n,v.total):null)}));
+ const series=pair.map((d,ix)=>({name:`${d.year}년`,color:bizYearColor(d.year),values:per[ix].map(v=>v.total?bizShare(v.n,v.total):null)}));
  const chips=`<div class="biz-chips biz-one-chips" role="group" aria-label="비교할 사업형태">${options.map(k=>`<button type="button" class="${k===key?'on':''}" data-biz-one="${esc(k)}" style="--chip:${bizColor(k,options.indexOf(k))}">${esc(k)}</button>`).join('')}</div>`;
  const chart=v10Line(`「${key}」 월별 비율 · 연도 비교`,`그 달 사업형태별 문의 합계 대비 비율(%) · ${pair.map(d=>`${d.year}년 ${d.sheet?'통계 시트':'문의 원장'}`).join(' / ')} · 두 해 모두 자료가 있는 달만 그립니다`,axis,series,'%',{noLabels:false,fmt:bizF}).replace('</p>','</p>'+chips);
  const common=BIZ_MONTHS.filter(m=>pair.every(d=>bizHas(d,m))),sums=pair.map(d=>bizSum(d,common));
  /* 칸 아랫줄 = 그 사업형태 건수/그 달 전체 문의(사업형태별 문의 합계 = 비율의 분모) — 예: 138건/496건 */
- const cell=v=>!v.total?'<td><span class="easy-dim">—</span></td>':`<td><b>${bizF(v.n/v.total*100)}%</b><small>${i(v.n)}건/${i(v.total)}건</small></td>`;
- const rows=pair.map((d,ix)=>`<tr><td><i class="easy-key" style="background:${d===data?color:'#9aa5b1'}"></i>${d.year}년</td>${per[ix].map(cell).join('')}${cell({n:bizPick(sums[ix],key),total:sums[ix].total.tot}).replace('<td','<td class="biz-sum"')}</tr>`).join('');
+ const cell=v=>!v.total?'<td><span class="easy-dim">—</span></td>':`<td><b>${i(v.n)}건<span class="biz-of">/${i(v.total)}건</span></b><small>${bizF(v.n/v.total*100)}%</small></td>`; // 2026-12-01: 건수 위, 비율 아래
+ const rows=pair.map((d,ix)=>`<tr><td><i class="easy-key" style="background:${bizYearColor(d.year)}"></i>${d.year}년</td>${per[ix].map(cell).join('')}${cell({n:bizPick(sums[ix],key),total:sums[ix].total.tot}).replace('<td','<td class="biz-sum"')}</tr>`).join('');
  const diff=pair.length>1?`<tr class="biz-diff"><td>증감 (p)</td>${BIZ_MONTHS.map((_,k)=>`<td>${per[0][k].total&&per[1][k].total?bizDelta(per[1][k].n/per[1][k].total*100,per[0][k].n/per[0][k].total*100):'<span class="easy-dim">—</span>'}</td>`).join('')}<td class="biz-sum">${sums[0].total.tot&&sums[1].total.tot?bizDelta(bizShare(bizPick(sums[1],key),sums[1].total.tot),bizShare(bizPick(sums[0],key),sums[0].total.tot)):'<span class="easy-dim">—</span>'}</td></tr>`:'';
- return chart+v10Panel(`「${key}」 월별 · 연도별 비율표`,`칸마다 비율(굵게)과 「그 사업형태 건수/그 달 전체 문의」 · 마지막 칸은 같은 기간(${bizRange(common)||'—'}) 누계${pair.length>1?` · 증감 = ${pair[1].year}년 − ${pair[0].year}년 비율 차이(p = 퍼센트포인트)`:''}`,
+ return chart+v10Panel(`「${key}」 월별 · 연도별 비율표`,`칸마다 「그 사업형태 건수/그 달 전체 문의」(위)와 비율(아래) · 마지막 칸은 같은 기간(${bizRange(common)||'—'}) 누계${pair.length>1?` · 증감 = ${pair[1].year}년 − ${pair[0].year}년 비율 차이(p = 퍼센트포인트)`:''}`,
   `<div class="easy-chart-table easy-plain-table easy-wide biz-month biz-one"><div class="tblwrap"><table><thead><tr><th>연도</th>${BIZ_MONTHS.map(m=>`<th>${m}월</th>`).join('')}<th>같은 기간 누계</th></tr></thead><tbody>${rows}${diff}</tbody></table></div></div>`);
 }
 /* 연도별 비교표: 자료가 있는 모든 해를 같은 기간으로 맞춰 사업형태별 건수 · 비율 · 증감 */
@@ -185,11 +190,11 @@ function bizYearTable(data){
  const max=Math.max(1,...types.flatMap(type=>sums.map(s=>share(s,type)||0)));
  const rows=[...types,...(split.minor.length?[null]:[])].map((type,ix)=>{
   const color=type===null?'#8a94a3':bizColor(type,ix);
-  return `<tr><th scope="row">${type===null?`그 밖 ${split.minor.length}개`:esc(type)}</th>${sums.map(s=>`<td>${i(count(s,type))}</td><td class="biz-yshare"><b>${bizP(share(s,type))}</b></td>`).join('')}<td class="biz-ybars"><div>${sums.map((s,k)=>`<i style="width:${((share(s,type)||0)/max*100).toFixed(1)}%;background:${k===last?color:'#b9c2cf'}"></i>`).join('')}</div></td><td>${bizDelta(share(sums[last],type),share(sums[last-1],type))}</td></tr>`;
+  return `<tr><th scope="row">${type===null?`그 밖 ${split.minor.length}개`:esc(type)}</th>${sums.map(s=>`<td>${i(count(s,type))}</td><td class="biz-yshare"><b>${bizP(share(s,type))}</b></td>`).join('')}<td class="biz-ybars"><div>${sums.map((s,k)=>`<i style="width:${((share(s,type)||0)/max*100).toFixed(1)}%;background:${bizYearColor(years[k])}"></i>`).join('')}</div></td><td>${bizDelta(share(sums[last],type),share(sums[last-1],type))}</td></tr>`;
  }).join('');
  const total=`<tr class="biz-total"><th scope="row">합계</th>${sums.map(s=>`<td>${i(s.total.tot)}</td><td class="biz-yshare"><b>100%</b></td>`).join('')}<td></td><td></td></tr>`;
  return v10Panel(`연도별 사업형태 비율 비교 · 같은 기간(${bizRange(common)||'—'})`,`${datas.map(d=>`${d.year}년 ${d.sheet?'통계 시트':'연도 탭 문의 원장'}`).join(' / ')} · 모든 해에 자료가 있는 달만 더해 비교 · 증감 = ${years[last]}년 비율 − ${years[last-1]}년 비율(p)${split.minor.length?` · 그 밖 = 어느 해에도 ${BIZ_MINOR}% 미만(${split.minor.join(', ')})`:''}`,
-  `<div class="v10-table biz-table biz-year"><table><thead><tr><th rowspan="2">사업형태</th>${years.map(y=>`<th colspan="2">${y}년</th>`).join('')}<th rowspan="2">비율 비교 <small>(회색 ${years.slice(0,last).join('·')} · 색 ${years[last]})</small></th><th rowspan="2">증감</th></tr><tr>${years.map(()=>'<th>건수</th><th>비율</th>').join('')}</tr></thead><tbody>${rows}${total}</tbody></table></div>`);
+  `<div class="v10-table biz-table biz-year"><table><thead><tr><th rowspan="2">사업형태</th>${years.map(y=>`<th colspan="2" class="biz-yh" style="--yc:${bizYearColor(y)}">${y}년</th>`).join('')}<th rowspan="2">비율 비교<span class="biz-ylegend">${years.map(y=>`<span>${bizYearKey(y)}${y}</span>`).join('')}</span></th><th rowspan="2">증감</th></tr><tr>${years.map(y=>`<th class="biz-ysub" style="--yc:${bizYearColor(y)}">건수</th><th class="biz-ysub" style="--yc:${bizYearColor(y)}">비율</th>`).join('')}</tr></thead><tbody>${rows}${total}</tbody></table></div>`);
 }
 function easyBizType(){
  const data=bizYear(DB.year),ms=selMonths(),sum=bizSum(data,ms);
