@@ -15,7 +15,8 @@ const HX_LINE={text:135,cell:115};
 const HX_SCALES=[1];
 const HX_FILL=0.92; // 2쪽 높이의 92%까지만 채운다(줄바꿈 어림이 조금 빗나가도 3쪽으로 넘어가지 않게)
 const HX_MIN_ROWS=5; // 표마다 본문은 적어도 이만큼 남긴다
-const HX_PAD={x:283,y:370}; // 표 칸 안쪽 여백(HWPUNIT): 좌우 1mm · 위아래 1.3mm — 숫자가 테두리에 붙어 보이지 않게(2026-12-02)
+const HX_PAD={x:283,y:283}; // 표 칸 안쪽 여백(HWPUNIT): 좌우 1mm · 위아래 1mm. 전에는 위아래 0.5mm 라 숫자가 테두리에 붙어 보였다 →
+// 한글에서 칸을 고르고 Ctrl+↓ 한 번 누른 높이(줄마다 +1mm, 한 줄짜리 줄 4.5mm → 5.5mm)에 맞췄다(2026-12-02, 사용자 화면으로 잰 값).
 /* 색상 강조 */
 const HX_COLOR={ink:'#000000',sub:'#333333',note:'#555555',title:'#1C4F91',h2:'#1C4F91',accent:'#1C4F91',up:'#C62828',down:'#1558B0',headFill:'#1F4E8C',totalFill:'#DCE8F7',onFill:'#FFF3CF'};
 /* 글자 모양(크기 · 색 · 굵기)과 칸 바탕색은 문서에 쓰인 것만 header.xml 에 등록한다. 뼈대에 이미 글자 모양 0~6 · 테두리 1~2 가 있어 그다음 번호부터. */
@@ -165,16 +166,17 @@ function hxChartBlock(svg){
  return {type:'table',note:'',rows:[[hxCell('구분',{kind:'head'}),...cfg.labels.map(l=>hxCell(String(l),{kind:'head'}))],
   ...cfg.series.map(s=>[hxCell({t:String(s.name||''),b:true},{align:'left'}),...cfg.labels.map((_,k)=>{const v=s.values?.[k];return hxCell(v===null||v===undefined?'—':f(v)+u);})])]};
 }
-/* 카드 한 장 → {label, value, notes[]}. 설명은 카드 안의 요소마다 한 줄씩(「전체 대비 81.2%」 / 「마케팅 461 · 소개 50」) — 한 줄로 이으면 읽기 어렵다. */
+/* 카드 한 장 → {label, value, notes[]}. 설명은 카드 안의 요소마다 한 줄씩 — 사용자가 정한 모양(2026-12-02):
+   「전체 대비 81.2%」
+   「마케팅 · 461 · 소개 · 50」
+   한 요소 안의 조각은 전처럼 ' · ' 로 잇고, 요소가 바뀌면 줄을 바꾼다. 줄 묶음(<p> 여러 개)은 묶음마다 한 줄. */
 function hxCardInfo(card){
  const kids=[...card.children].filter(c=>hxVisible(c)&&hxLines(c).length);
  const value=kids.find(c=>c.tagName==='STRONG')||kids[1],label=kids.find(c=>c!==value&&(c.tagName==='H3'||c.matches('.label')))||kids.find(c=>c!==value);
- const one=el=>{const l=hxLines(el);return l.length>2&&[...l[0]].length<=4?l[0]+' '+l[1]+' · '+l.slice(2).join(' · '):l.join(' ');};
- const notes=[];
+ const one=el=>hxLines(el).join(' · '),notes=[];
  kids.filter(c=>c!==value&&c!==label).forEach(el=>{
   const subs=[...el.children].filter(c=>hxVisible(c)&&hxLines(c).length);
-  if(subs.length>=2&&subs.every(c=>/^(P|DIV|LI)$/.test(c.tagName)))subs.forEach(c=>notes.push(one(c))); // 줄 묶음: 미팅 … / 계약 …
-  else if(subs.length>=2&&subs.every(c=>c.tagName==='SPAN'))notes.push(subs.map(c=>hxLines(c).join(' ')).join(' · ')); // 범례: 마케팅 32 · 소개 4
+  if(subs.length>=2&&subs.every(c=>/^(P|DIV|LI)$/.test(c.tagName)))subs.forEach(c=>notes.push(one(c)));
   else notes.push(one(el));
  });
  return {label:label?hxLines(label).join(' '):'',value:value?hxLines(value).join(' '):'',notes};
@@ -232,6 +234,8 @@ function hxColumnWidths(rows,C,W){
 }
 function hxEstimate(blocks,page,scale){
  const W=page.textWidth/HX_MM,lh=(pt,line)=>pt*scale*0.3528*line/100,pad=2*HX_PAD.y/HX_MM;
+ // 한글의 표 줄 높이 = 글자 높이 + (줄 수-1) × 줄 간격 + 위아래 여백(사용자 화면에서 잰 값: 10pt 한 줄 4.5mm, 두 줄 8.7mm, 여백 0.5mm 일 때) → 마지막 줄의 줄 간격 여분(slack)은 뺀다
+ const slack=HX_PT.cell*scale*0.3528*(HX_LINE.cell-100)/100;
  let mm=lh(HX_PT.title,HX_LINE.text)*hxLinesFor('x',HX_PT.title*scale,W)+lh(HX_PT.note,HX_LINE.text);
  blocks.forEach(b=>{
   if(b.type==='h2')mm+=lh(HX_PT.text,HX_LINE.text)*0.6+lh(HX_PT.h2,HX_LINE.text)*hxLinesFor(b.text,HX_PT.h2*scale,W);
@@ -241,7 +245,7 @@ function hxEstimate(blocks,page,scale){
    const widths=hxColumnWidths(b.rows,lay.C,page.textWidth).map(w=>w/HX_MM-2);
    b.rows.forEach(row=>{let h=0;row.forEach(cell=>{if(cell.rs>1)return;const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x+2,-2);
     const t=cell.lines.reduce((a,l,ix)=>{const pt=(ix||l.s?HX_PT.small:HX_PT.cell)*scale;return a+lh(ix||l.s?HX_PT.small:HX_PT.cell,HX_LINE.cell)*hxLinesFor(l.t,pt,w);},0)||lh(HX_PT.cell,HX_LINE.cell);
-    h=Math.max(h,t+pad);});mm+=h||lh(HX_PT.cell,HX_LINE.cell)+pad;});
+    h=Math.max(h,t-slack+pad);});mm+=h||lh(HX_PT.cell,HX_LINE.cell)-slack+pad;});
    mm+=1.5+(b.note?lh(HX_PT.note,HX_LINE.text):0);
   }
  });
@@ -391,8 +395,8 @@ async function hxHwpBytes(blocks,page,title,basis,plain){
  const table=b=>{
   const rows=b.rows,lay=hxLayoutCells(rows);if(!lay.C)return [];
   const widths=hxColumnWidths(rows,lay.C,page.textWidth),lineH=Math.round(HX_PT.cell*HX_LINE.cell);
-  // 줄 높이 어림: 그 줄에서 가장 줄 수가 많은 칸 × 줄 높이 + 위아래 여백(한글이 열면서 다시 잰다)
-  const rowH=rows.map(row=>Math.max(1,...row.filter(c=>c.rs===1).map(c=>c.lines.length))*lineH+HX_PAD.y*2),total=rowH.reduce((a,x)=>a+x,0);
+  // 줄 높이 어림: 글자 높이 + (줄 수-1) × 줄 간격 + 위아래 여백(한글이 열면서 다시 잰다)
+  const rowH=rows.map(row=>Math.max(1,...row.filter(c=>c.rs===1).map(c=>c.lines.length))*lineH-(lineH-HX_PT.cell*100)+HX_PAD.y*2),total=rowH.reduce((a,x)=>a+x,0);
   const head=new Uint8Array(24);hwpSetU32(head,0,9);hwpSetU32(head,4,0x800);hxU16(head,8,P.left);hxU16(head,12,1);hxU16(head,16,1);
   const out=[{tag:HWP_TAG.PARA_HEADER,level:0,data:head},
    {tag:HWP_TAG.PARA_TEXT,level:1,data:new Uint8Array([11,0,0x20,0x6c,0x62,0x74,0,0,0,0,0,0,0,0,11,0,13,0])},
@@ -460,7 +464,7 @@ async function hxDownload(){
   const built=hxBuildView();let blob=built.blob,ext='hwpx';
   // 한글(.hwp)로 저장. 만들다 실패하면 같은 내용의 .hwpx 로라도 내려준다.
   try{blob=new Blob([await hxHwpBytes(built.blocks,built.page,built.title,built.basis,built.plain)],{type:'application/x-hwp'});ext='hwp';}
-  catch(err){console.warn('hwp 저장 실패 — hwpx 로 내려받습니다:',err);}
+  catch(err){console.warn('hwp 저장 실패 — hwpx 로 내려받습니다:',err);alert('한글(.hwp) 파일을 만들지 못해 같은 내용의 .hwpx 로 내려받습니다.\n이유: '+(err?.message||err));}
   const name=`${built.period} 문의상담 ${built.spec.name} 회의자료`.replace(/[\\/:*?"<>|·()]/g,' ').replace(/\s+/g,' ').trim()+'.'+ext;
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
  }catch(err){alert('한글 파일을 만들지 못했습니다: '+(err?.message||err));}

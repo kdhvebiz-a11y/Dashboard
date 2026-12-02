@@ -61,7 +61,7 @@ const blocks=[{type:'note',text:'설명 <특수> & "따옴표"'},{type:'h2',text
  {type:'table',note:'건수가 많은 2줄만 넣었습니다',rows:[[hxCell('구분',{kind:'head',rs:2}),hxCell('2026년',{kind:'head',cs:2,bg:'#DD4444'}),head('증감')],[head('건수'),head('비율'),head('p')],
   [hxCell({t:'토지',b:true},{align:'left'}),hxCell(['152건','33.6%'],{bg:'#CCDDEE'}),hxCell('33.6%'),hxCell('▲ 11.4p')],[hxCell('임대',{align:'left'}),hxCell([{t:'20건',c:'#117755'}]),hxCell([]),hxCell('▼ 4.4p')],
   [hxCell('합계',{kind:'total'}),hxCell('172',{kind:'total'}),hxCell('100%',{kind:'total'}),hxCell([],{kind:'total'})]]},
- {type:'table',note:'',rows:[[head('전체 문의'),head('발전사업 문의')],[hxCell({t:'629 건',b:true,c:'#1C4F91'}),hxCell({t:'511 건',b:true,c:'#1C4F91'})],[hxCell([{t:'선택한 달에 접수된 문의',s:true}]),hxCell([{t:'전체 대비 81.2%',s:true},{t:'마케팅 461 · 소개 50',s:true}])]]}];
+ {type:'table',note:'',rows:[[head('전체 문의'),head('발전사업 문의')],[hxCell({t:'629 건',b:true,c:'#1C4F91'}),hxCell({t:'511 건',b:true,c:'#1C4F91'})],[hxCell([{t:'선택한 달에 접수된 문의',s:true}]),hxCell([{t:'전체 대비 81.2%',s:true},{t:'마케팅 · 461 · 소개 · 50',s:true}])]]}];
 for(const orient of ['portrait','landscape']){
  const page=hxPage(orient),bytes=await hxHwpBytes(blocks,page,'문의 · 상담 | 사업형태 — 2026년 11월','기준 · 2026-12-02 내려받음','미리보기\n둘째 줄');
  assert.equal(String.fromCharCode(...bytes.subarray(0,8)),'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1','OLE 복합문서');
@@ -70,7 +70,7 @@ for(const orient of ['portrait','landscape']){
  for(const e of tpl.doc.entries){if(e.type!==2||/DocInfo|Section0|PrvText|PrvImage/.test(e.path))continue;assert.deepEqual(out.doc.entries.find(x=>x.path===e.path)?.data,e.data,'그대로 둔 스트림: '+e.path);}
  assert.deepEqual([out.tables,out.cells],[2,24],'표 2개 · 칸 24개(합친 칸 포함)');
  assert.ok(out.texts[0].endsWith('문의 · 상담 | 사업형태 — 2026년 11월')&&out.texts.includes('설명 <특수> & "따옴표"')&&out.texts.includes('■ 사업형태별 문의건수')&&out.texts.includes('▪ 요약  토지 33.6%'),'제목 · 설명 · 소제목 · 요약 문장');
- assert.ok(out.texts.includes('전체 대비 81.2%')&&out.texts.includes('마케팅 461 · 소개 50'),'카드 설명은 줄마다 따로');
+ assert.ok(out.texts.includes('전체 대비 81.2%')&&out.texts.includes('마케팅 · 461 · 소개 · 50'),'카드 설명은 줄마다 따로');
  // 쪽: A4, 여백 12mm, 가로면 방향 비트
  const pd=out.recs.find(r=>r.tag===73).data;
  assert.deepEqual([hwpU32(pd,0),hwpU32(pd,4),hwpU32(pd,8),hwpU32(pd,12),hwpU32(pd,16),hwpU32(pd,20),hwpU32(pd,24),hwpU32(pd,28),hwpU32(pd,36)&1],[59528,84188,3402,3402,3402,3402,0,0,orient==='landscape'?1:0],'쪽 정의');
@@ -83,6 +83,6 @@ for(const orient of ['portrait','landscape']){
  assert.deepEqual([...fills].sort((a,b)=>a-b),[0x8c4e1f,0xeeddcc,0xf7e8dc,0x4444dd].sort((a,b)=>a-b),'칸 바탕색'); // [...] = 테스트 쪽 배열로(vm 안에서 만든 배열은 원형이 달라 비교가 어긋난다)
  // 칸 안쪽 여백(위아래 넉넉하게)
  const cell=out.recs.find(r=>r.tag===72).data;assert.deepEqual([hwpU16(cell,24),hwpU16(cell,26),hwpU16(cell,28),hwpU16(cell,30)],[HX_PAD.x,HX_PAD.x,HX_PAD.y,HX_PAD.y],'칸 여백');
- assert.ok(HX_PAD.y>=340,'칸 위아래 여백 1.2mm 이상');
+ assert.equal(HX_PAD.y,283,'칸 위아래 여백 1mm — 한글에서 Ctrl+↓ 한 번(줄마다 +1mm)에 맞춘 값');
 }
 console.log('hwp-report ok');
