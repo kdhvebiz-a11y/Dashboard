@@ -453,8 +453,16 @@ assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxRep
    ink:[charOf('구분'),charOf('▲ 11.4p'),charOf('▼ 4.4p'),charOf('20건'),charOf('33.6%'),charOf('합계')],
    trim:[sumT.rows.map(r=>r[0].lines[0].t).join(','),sumT.note,yearT.rows.map(r=>r[0].lines[0].t).join(','),yearT.note],
    wide:[wide[0][1].lines.map(l=>l.t).join('/'),wide[0][2].lines.map(l=>l.t).join('/'),wide[1][1].lines.map(l=>l.t).join('/'),wide[1][2].lines.map(l=>l.t).join('/')]});})()`));
- assert.equal(run("hxReorder([{type:'table'},{type:'h2',text:'월별 문의'},{type:'table',k:1},{type:'h2',text:'마케팅 · 소개별 전환'},{type:'note'},{type:'table',k:2},{type:'h2',text:'선택 기간 실적 비교'}],hxReportOf('inquiry')).map(b=>b.type==='h2'?b.text:b.type+(b.k||'')).join('|')"),
-  'table|마케팅 · 소개별 전환|note|table2|선택 기간 실적 비교|월별 문의|table1','한글 문서: 그 달 실적(마케팅 · 소개별 전환 → 선택 기간 실적 비교)은 맨 위 카드 다음, 월별 문의 앞');
+ assert.equal(run("hxReorder([{type:'table'},{type:'h2',text:'2026년 월별 문의'},{type:'table',k:1},{type:'h2',text:'마케팅 · 소개별 전환'},{type:'note'},{type:'table',k:2},{type:'h2',text:'선택 기간 실적 비교'}],hxReportOf('inquiry'),'11월').map(b=>b.type==='h2'?b.text+(b.scope?'['+b.scope+']':''):b.type+(b.k||'')).join('|')"),
+  'table|11월 마케팅 · 소개별 전환|note|table2|11월 선택 기간 실적 비교|2026년 월별 문의[year]|table1','한글 문서: 그 달 실적은 맨 위 카드 다음 · 제목 앞에 기간, 한 해 전체 표는 ■ 색을 달리(scope=year)');
+ // .hwp 본문 줄 나누기: 폭을 넘으면 빈칸에서 끊고, 글자 모양(조각)은 유지, 둘째 줄부터 들여쓰기
+ assert.equal(run("hxWrapRuns([['▪ ',1],['요약  ',2],['가나다라 마바사아 자차카타 파하',3]],30,10,'   ').map(l=>l.map(r=>r[0]+'#'+r[1]).join('+')).join(' / ')"),
+  '▪ #1+요약#2 /    #3+가나다라#3 /    #3+마바사아#3 /    #3+자차카타 파하#3','줄 나누기(폭 30mm): 빈칸에서 끊고 줄 끝 빈칸은 버린다');
+ assert.ok(run("hxWrapRuns([['가'.repeat(120),1]],186*0.97,10).every(l=>hxTextMm(l.map(r=>r[0]).join(''),10)<=186)"),'끊을 빈칸이 없으면 글자 단위로 — 어느 줄도 쪽 폭을 넘지 않는다');
+ assert.equal(run("hxWrapRuns([['짧은 글',1]],186,10).length+'|'+hxWrapRuns([['',1]],186,10).length"),'1|1','짧은 글 · 빈 글은 한 줄');
+ // 열 폭: 가장 긴 줄 + 여백은 보장(이름 3자 열이 꺾이지 않게)
+ assert.ok(run(`(()=>{const rows=[[hxCell('구분',{kind:'head'}),...Array.from({length:13},(_,k)=>hxCell(k+1+'월',{kind:'head'}))],[hxCell('김세종',{align:'left'}),...Array.from({length:13},()=>hxCell(['17건','16.5점']))]];
+  hxLayoutCells(rows);const w=hxColumnWidths(rows,14,hxPage('portrait').textWidth);return w[0]/HX_MM>=hxTextMm('김세종',10)+2*HX_PAD.x/HX_MM&&w.reduce((a,b)=>a+b,0)===hxPage('portrait').textWidth;})()`),'이름 열 폭 · 열 폭 합 = 표 폭');
  assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
  assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
  assert.deepEqual(out.missing,[[],[]],'본문이 쓰는 글자 모양 · 칸 바탕은 모두 header.xml 에 있다');

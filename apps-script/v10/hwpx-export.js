@@ -24,7 +24,7 @@ const HX_PAD={x:283,y:283}; // 표 칸 안쪽 여백(HWPUNIT): 좌우 1mm · 위
    - 그래서 강조는 「색 글자」가 아니라 「색 바탕 + 진한 굵은 글자」로 한다. 검정 글자 + 노랑 바탕이 가장 눈에 띈다.
    - 색 종류는 색각 이상이 있어도 구분되는 Okabe–Ito 팔레트(주황 · 하늘 · 청록 · 노랑 · 파랑 · 주홍 · 자주) 계열에서 고른다.
    구조(제목 · 표 머리글) = 남색, 강조 = 노랑 · 주황 · 주홍, 좋음 = 청록, 낮음 = 빨강, 중립(합계) = 회색. */
-const HX_COLOR={ink:'#000000',sub:'#333333',note:'#555555',title:'#17365D',h2:'#17365D',accent:'#17365D',mark:'#E8590C',period:'#D9480F',kpi:'#C2410C',up:'#C92A2A',down:'#1864AB',
+const HX_COLOR={ink:'#000000',sub:'#333333',note:'#555555',title:'#17365D',h2:'#17365D',accent:'#17365D',mark:'#E8590C',markYear:'#009E73',period:'#D9480F',kpi:'#C2410C',up:'#C92A2A',down:'#1864AB',
  headFill:'#17365D',totalFill:'#E9ECEF',onFill:'#FFF3BF',kpiFill:'#FFF4D6',
  max:'#FFE14D',min:'#FFD9CF',minInk:'#A3180B',rank1:'#C4EBD7',rank2:'#CFE6FA',heat:['#FFF1B8','#FFDD80','#FFC247']};
 /* 글자 모양(크기 · 색 · 굵기)과 칸 바탕색은 문서에 쓰인 것만 header.xml 에 등록한다. 뼈대에 이미 글자 모양 0~6 · 테두리 1~2 가 있어 그다음 번호부터. */
@@ -265,20 +265,29 @@ function hxMarkKeep(blocks){
  return blocks;
 }
 /* 소제목(h2)으로 시작하는 묶음 단위로, spec.first 에 맞는 묶음을 첫 소제목 앞(= 맨 위 카드 바로 다음)으로 옮긴다 */
-function hxReorder(blocks,spec){
+function hxReorder(blocks,spec,period=''){
+ // 소제목 앞 ■ 색: 연도로 시작하는 제목(한 해 전체) = 청록, 그 밖(그 달 · 선택 기간) = 주황 — 범위가 바뀌는 곳이 눈에 띄게(2026-12-02 사용자 지정)
+ blocks.forEach(b=>{if(b.type==='h2')b.scope=/^\d{4}년/.test(b.text)?'year':'';});
  if(!spec.first||!spec.first.length)return blocks;
  const at=blocks.findIndex(b=>b.type==='h2');if(at<0)return blocks;
  const lead=blocks.slice(0,at),groups=[];blocks.slice(at).forEach(b=>{if(b.type==='h2')groups.push([b]);else groups[groups.length-1].push(b);});
  const rank=g=>{const k=spec.first.findIndex(rx=>rx.test(g[0].text));return k<0?Infinity:k;};
  const up=groups.filter(g=>rank(g)!==Infinity).sort((a,b)=>rank(a)-rank(b)),rest=groups.filter(g=>rank(g)===Infinity);
+ // 위로 올린 묶음은 그 달(선택 기간) 실적 → 제목 앞에 기간을 붙인다: 「11월 마케팅 · 소개별 전환」
+ if(period)up.forEach(g=>{if(!g[0].text.startsWith(period)){g[0].text=period+' '+g[0].text;g[0].scope='';}});
  return [...lead,...up.flat(),...rest.flat()];
 }
 /* ---------- 높이 어림(mm) → 2쪽에 맞는 글자 배율 ---------- */
-const hxTextMm=(t,pt)=>[...String(t)].reduce((a,ch)=>a+(/[ㄱ-힝]/.test(ch)?0.95:/\s/.test(ch)?0.3:0.56),0)*pt*0.3528;
+/* 글자 폭(글자 크기 = 1). 한글의 맑은 고딕 화면에서 잰 값에 맞췄다: 한글 · 기호 1, 빈칸 0.5, 숫자 · 영문 0.55~0.7, 문장 부호 0.4 (조금 넉넉하게) */
+const hxCharEm=ch=>ch===' '?0.5:/[0-9a-z]/.test(ch)?0.58:/[A-Z%]/.test(ch)?0.75:/[.,:;'|!()\[\]\-\/·]/.test(ch)?0.4:ch<'\u0080'?0.65:1;
+const hxTextMm=(t,pt)=>[...String(t)].reduce((a,ch)=>a+hxCharEm(ch),0)*pt*0.3528;
 const hxLinesFor=(t,pt,widthMm)=>Math.max(1,Math.ceil(hxTextMm(t,pt)/Math.max(widthMm,5)));
+/* 열 폭: 열마다 가장 긴 줄의 실제 폭(mm, 굵은 글씨는 조금 더) + 좌우 여백만큼은 주고, 남는 폭은 그 비율대로 나눈다.
+   (전에는 글자 수 비율이라 이름 3자짜리 열이 좁아 「김세 / 종」처럼 꺾였다.) 표 폭이 모자라면 같은 비율로 줄어 긴 칸부터 줄바꿈된다. */
 function hxColumnWidths(rows,C,W){
- const need=Array(C).fill(3);
- rows.forEach(row=>row.forEach(cell=>{if(cell.cs!==1)return;const len=Math.max(...cell.lines.map(l=>[...l.t].reduce((a,ch)=>a+(/[ㄱ-힝]/.test(ch)?1:0.6),0)),2);need[cell.c]=Math.max(need[cell.c],Math.min(len,26));}));
+ const pad=2*HX_PAD.x/HX_MM+0.9,need=Array(C).fill(4+pad);
+ rows.forEach(row=>row.forEach(cell=>{if(cell.cs!==1)return;const heavy=cell.kind==='head'||cell.kind==='total'||cell.em;
+  const w=Math.max(0,...cell.lines.map(l=>hxTextMm(l.t,l.pt||HX_PT.cell)*(heavy||l.b?1.06:1)))+pad;need[cell.c]=Math.max(need[cell.c],Math.min(w,62));}));
  const total=need.reduce((a,b)=>a+b,0),widths=need.map(n=>Math.floor(W*n/total));widths[C-1]+=W-widths.reduce((a,b)=>a+b,0);
  return widths;
 }
@@ -348,7 +357,7 @@ function hxTitleParts(title){const at=String(title).lastIndexOf(' — ');return 
 function hxRender(blocks,page,title,basis){
  let pid=1,oid=1000;const parts=[],plain=[title,basis];
  const C={text:hxCharId(HX_PT.text,HX_COLOR.ink,0),head:hxCharId(HX_PT.text,HX_COLOR.accent,1),note:hxCharId(HX_PT.note,HX_COLOR.note,0),h2:hxCharId(HX_PT.h2,HX_COLOR.h2,1),title:hxCharId(HX_PT.title,HX_COLOR.title,1),
-  period:hxCharId(HX_PT.title,HX_COLOR.period,1),mark2:hxCharId(HX_PT.h2,HX_COLOR.mark,1),mark:hxCharId(HX_PT.text,HX_COLOR.mark,1)};
+  period:hxCharId(HX_PT.title,HX_COLOR.period,1),mark2:hxCharId(HX_PT.h2,HX_COLOR.mark,1),markYear:hxCharId(HX_PT.h2,HX_COLOR.markYear,1),mark:hxCharId(HX_PT.text,HX_COLOR.mark,1)};
  const para=(runs,paraId=HX_PARA.left)=>`<hp:p id="${pid++}" paraPrIDRef="${paraId}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">${runs.map(([t,c])=>`<hp:run charPrIDRef="${c}">${t===''?'<hp:t/>':`<hp:t>${hxEsc(t)}</hp:t>`}</hp:run>`).join('')}</hp:p>`;
  const table=b=>{
   const rows=b.rows,lay=hxLayoutCells(rows);if(!lay.C)return '';
@@ -365,7 +374,7 @@ function hxRender(blocks,page,title,basis){
  parts.push(para([[basis,C.note]]));
  blocks.forEach(b=>{
   const shape=b.keep?HX_PARA.leftKeep:HX_PARA.left; // 표 앞의 소제목 · 설명은 표와 같은 쪽에(hxMarkKeep)
-  if(b.type==='h2'){parts.push(para([['',C.note]]));parts.push(para([['■ ',C.mark2],[b.text,C.h2]],shape));plain.push(b.text);}
+  if(b.type==='h2'){parts.push(para([['',C.note]]));parts.push(para([['■ ',b.scope==='year'?C.markYear:C.mark2],[b.text,C.h2]],shape));plain.push(b.text);}
   else if(b.type==='note'){parts.push(para([[b.text,C.note]],shape));plain.push(b.text);}
   else if(b.type==='p'){parts.push(para([[b.text,C.text]],shape));plain.push(b.text);}
   else if(b.type==='li'){parts.push(para(b.head?[['▪ ',C.mark],[b.head+'  ',C.head],[b.text,C.text]]:[['▪ ',C.mark],[b.text,C.text]],shape));plain.push(b.head+' '+b.text);}
@@ -447,7 +456,7 @@ async function hxHwpBytes(blocks,page,title,basis,plain){
  const paraId=(align,line,keep=0)=>{const k=[align,line,keep?1:0].join('|');if(!reg.paras.has(k))reg.paras.set(k,base.para+reg.paras.size);return reg.paras.get(k);};
  const P={left:paraId('left',HX_LINE.text),center:paraId('center',HX_LINE.cell),cellLeft:paraId('left',HX_LINE.cell),leftKeep:paraId('left',HX_LINE.text,1)};
  const C={text:charId(HX_PT.text,HX_COLOR.ink,0),head:charId(HX_PT.text,HX_COLOR.accent,1),note:charId(HX_PT.note,HX_COLOR.note,0),h2:charId(HX_PT.h2,HX_COLOR.h2,1),title:charId(HX_PT.title,HX_COLOR.title,1),
-  period:charId(HX_PT.title,HX_COLOR.period,1),mark2:charId(HX_PT.h2,HX_COLOR.mark,1),mark:charId(HX_PT.text,HX_COLOR.mark,1)};
+  period:charId(HX_PT.title,HX_COLOR.period,1),mark2:charId(HX_PT.h2,HX_COLOR.mark,1),markYear:charId(HX_PT.h2,HX_COLOR.markYear,1),mark:charId(HX_PT.text,HX_COLOR.mark,1)};
  const clean=t=>String(t??'').replace(/[\u0000-\u001f]/g,' ');
  const lineSeg=(pt,line,width,height)=>{const h=height||Math.round(pt*100);return new Uint8Array([...hxLE32(0),...hxLE32(0),...hxLE32(h),...hxLE32(h),...hxLE32(Math.round(h*0.85)),...hxLE32(Math.round(pt*(line-100))),...hxLE32(0),...hxLE32(width),...hxLE32(0x00060000)]);};
  // 문단 하나 = PARA_HEADER + (글이 있으면) PARA_TEXT + 글자 모양 + 줄 배치. runs = [[글, 글자 모양 번호], …]
@@ -496,13 +505,15 @@ async function hxHwpBytes(blocks,page,title,basis,plain){
  // 글자 모양 위치는 문단 안의 글자 순번(구역 · 단 정의 제어문자 포함) — 기간은 제목 끝에서 거꾸로 센다(끝의 문단 끝 문자 1개 제외)
  const periodAt=firstText.data.length/2-1-tt.period.length,shapes=tt.period?[...hxLE32(0),...hxLE32(C.title),...hxLE32(periodAt),...hxLE32(C.period)]:[...hxLE32(0),...hxLE32(C.title)];
  firstShape.data=new Uint8Array(shapes);hxU16(recs[0].data,8,P.left);hxU16(recs[0].data,12,shapes.length/8);
- const W=page.textWidth,text=(runs,pt=HX_PT.text,keep=false)=>recs.push(...para(runs,keep?P.leftKeep:P.left,0,W,pt));
+ // 표 밖의 문단은 한글이 줄을 다시 나누지 않는다(줄 배치를 한 줄로 적어 두면 긴 글이 한 줄에 눌려 겹친다 — 2026-12-02 사용자 화면에서 확인. 표 칸 안은 다시 나눈다).
+ // 그래서 긴 글은 여기서 줄을 나눠 줄마다 한 문단으로 쓴다. 폭은 조금 넉넉하게 잡아(97%) 눌리지 않게 한다.
+ const W=page.textWidth,text=(runs,pt=HX_PT.text,keep=false,hang='')=>hxWrapRuns(runs.map(([t,c])=>[clean(t),c]),W/HX_MM*0.97,pt,hang).forEach(line=>recs.push(...para(line,keep?P.leftKeep:P.left,0,W,pt)));
  text([[basis,C.note]],HX_PT.note);
  blocks.forEach(b=>{
-  if(b.type==='h2'){text([['',C.note]],HX_PT.note);text([['■ ',C.mark2],[b.text,C.h2]],HX_PT.h2,b.keep);}
+  if(b.type==='h2'){text([['',C.note]],HX_PT.note);text([['■ ',b.scope==='year'?C.markYear:C.mark2],[b.text,C.h2]],HX_PT.h2,b.keep);}
   else if(b.type==='note')text([[b.text,C.note]],HX_PT.note,b.keep);
   else if(b.type==='p')text([[b.text,C.text]],HX_PT.text,b.keep);
-  else if(b.type==='li')text(b.head?[['▪ ',C.mark],[b.head+'  ',C.head],[b.text,C.text]]:[['▪ ',C.mark],[b.text,C.text]],HX_PT.text,b.keep);
+  else if(b.type==='li')text(b.head?[['▪ ',C.mark],[b.head+'  ',C.head],[b.text,C.text]]:[['▪ ',C.mark],[b.text,C.text]],HX_PT.text,b.keep,'   '); // 이어지는 줄은 글머리 뒤에 맞춰 들여 쓴다
   else if(b.type==='table'){recs.push(...table(b));if(b.note)text([[b.note,C.note]],HX_PT.note);}
  });
  hwpFixListCounts(recs); // 칸마다 문단 수 · 목록의 마지막 문단 표시
@@ -520,10 +531,27 @@ async function hxHwpBytes(blocks,page,title,basis,plain){
  const preview=hwpEncode(String(plain||title).replace(/\r?\n/g,'\r\n').slice(0,1000));
  return cfbWrite(doc,{'DocInfo':await hwpCompress(hwpPack(info)),'BodyText/Section0':await hwpCompress(hwpPack(recs)),'PrvText':preview,'PrvImage':hwpB64(HX_PNG_1PX)});
 }
+/* 글 조각들(runs = [[글, 글자 모양], …])을 폭(mm)에 맞춰 줄로 나눈다. 빈칸 · 「·」 뒤에서 끊고, 끊을 곳이 없으면 글자 단위로 끊는다.
+   hang = 둘째 줄부터 앞에 붙일 글(글머리 들여쓰기). 돌려주는 값 = 줄마다 runs. */
+function hxWrapRuns(runs,widthMm,pt,hang=''){
+ const chars=[];runs.forEach(([t,c],ri)=>[...String(t)].forEach(ch=>chars.push({ch,c,ri})));
+ const lines=[];let cur=[],w=0,brk=-1;const em=pt*0.3528,hangW=hxTextMm(hang,pt),limit=()=>widthMm-(lines.length?hangW:0);
+ const push=list=>{while(list.length&&list[list.length-1].ch===' ')list.pop();lines.push(list);};
+ chars.forEach(x=>{
+  const cw=hxCharEm(x.ch)*em*1.03; // 굵은 글씨 · 글꼴 차이 여유
+  if(w+cw>limit()&&cur.length&&x.ch!==' '){
+   if(brk>=0){const next=cur.slice(brk+1);push(cur.slice(0,brk+1));cur=next;}else{push(cur);cur=[];}
+   w=cur.reduce((a,y)=>a+hxCharEm(y.ch)*em*1.03,0);brk=-1;
+  }
+  if(!(x.ch===' '&&!cur.length&&lines.length)){cur.push(x);w+=cw;if(x.ch===' ')brk=cur.length-1;}
+ });
+ if(cur.length||!lines.length)push(cur);
+ return lines.map((list,ix)=>{const out=[];if(ix&&hang)out.push([hang,list[0]?list[0].c:runs[0][1]]);list.forEach(x=>{const last=out[out.length-1];if(last&&last[1]===x.c&&last.ri===x.ri)last[0]+=x.ch;else{const r=[x.ch,x.c];r.ri=x.ri;out.push(r);}});return out.length?out:[['',runs[0][1]]];});
+}
 /* 현재 화면 → 회의자료. 테스트와 버튼이 같이 쓴다. blob = .hwpx(예비), hxHwpBytes 로 .hwp 를 만든다. */
 function hxBuildView(root=document.getElementById('view')){
  const spec=hxReportOf(state.sect);if(!spec)throw new Error('이 화면은 한글 회의자료를 지원하지 않습니다.');
- const plan=hxPlan(hxReorder(hxCollect(root,spec),spec),spec),{page,scale}=plan,blocks=hxMarkKeep(plan.blocks);
+ const plan=hxPlan(hxReorder(hxCollect(root,spec),spec,spec===HX_REPORTS.inquiry?periodLabel():''),spec),{page,scale}=plan,blocks=hxMarkKeep(plan.blocks);
  const period=spec===HX_REPORTS.corpFunnel?(root.querySelector('.cf-period')?.innerText.trim()||`${DB.year}년`):`${DB.year}년 ${periodLabel()}`;
  const title=`문의 · 상담 | ${spec.name} — ${period}`;
  const basis=`그랜드썬 컨설팅 성과 대시보드 · 문의 접수월 기준 · ${v10Today()} 내려받음`;
