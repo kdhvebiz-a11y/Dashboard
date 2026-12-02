@@ -80,9 +80,10 @@ function hxPage(orient){
  return {landscape,margin,textWidth:(landscape?84186:59528)-margin*2,textHeight:(landscape?59528:84186)-margin*2};
 }
 /* 화면별 보고서 구성: only = 넣을 패널 제목, rows = 표마다 최대 줄 수(합계 줄 제외, 0 = 그 패널의 표는 넣지 않음),
-   first = 문서에서 맨 위 카드 바로 다음으로 올릴 패널(그 달 실적은 월별 추이 표보다 먼저 — 2026-12-02 사용자 지정. 화면 순서는 그대로) */
+   cards:false = 맨 위 카드(큰 숫자) 표를 넣지 않음 — 문의 · 미팅 전환은 「마케팅 · 소개별 전환」 표의 마케팅 · 소개 · 합계 줄에 같은 숫자가 다 있다(2026-12-02 사용자 지정),
+   first = 문서에서 맨 앞으로 올릴 패널(그 달 실적은 월별 추이 표보다 먼저 — 2026-12-02 사용자 지정. 화면 순서는 그대로) */
 const HX_REPORTS={
- inquiry:{name:'문의 · 미팅 전환',orient:'auto',skip:[/원장/],first:[/마케팅 · 소개별 전환/,/선택 기간 실적 비교/],rows:{'담당자':10}},
+ inquiry:{name:'문의 · 미팅 전환',orient:'auto',cards:false,skip:[/원장/],first:[/마케팅 · 소개별 전환/,/선택 기간 실적 비교/],rows:{'담당자':10}},
  bizType:{name:'사업형태',orient:'auto',only:[/한눈에 보는 경향/,/사업형태별 문의건수/,/월별 건수 · 비율/,/연도별 사업형태 비율 비교/],rows:{'문의건수':16}},
  corpFunnel:{name:'법인별 문의미팅계약',orient:'landscape',only:[/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/연도별 법인 문의 · 미팅 · 계약/],rows:{'집중':0,'사업형태별':12}}
 };
@@ -225,7 +226,7 @@ function hxCollect(root,spec){
  const walk=(list,ctx)=>{
   for(const ch of list){
    if(!hxVisible(ch))continue;
-   if(!ch.matches(HX_CARD)&&[...ch.children].some(c=>c.matches?.(HX_CARD))){const b=hxCardsBlock(ch);if(b)out.push(b);continue;}
+   if(!ch.matches(HX_CARD)&&[...ch.children].some(c=>c.matches?.(HX_CARD))){const b=spec.cards===false?null:hxCardsBlock(ch);if(b)out.push(b);continue;}
    if(ch.matches(HX_SKIP)||ch.tagName==='BUTTON')continue;
    if(ch.matches('section.v10-panel')){
     const h=ch.querySelector(':scope>h3'),n=ch.querySelector(':scope>.v10-note'),title=h?h.innerText.trim():'';
@@ -282,13 +283,19 @@ function hxReorder(blocks,spec,period=''){
 const hxCharEm=ch=>ch===' '?0.5:/[0-9a-z]/.test(ch)?0.58:/[A-Z%]/.test(ch)?0.75:/[.,:;'|!()\[\]\-\/·]/.test(ch)?0.4:ch<'\u0080'?0.65:1;
 const hxTextMm=(t,pt)=>[...String(t)].reduce((a,ch)=>a+hxCharEm(ch),0)*pt*0.3528;
 const hxLinesFor=(t,pt,widthMm)=>Math.max(1,Math.ceil(hxTextMm(t,pt)/Math.max(widthMm,5)));
-/* 열 폭: 열마다 가장 긴 줄의 실제 폭(mm, 굵은 글씨는 조금 더) + 좌우 여백만큼은 주고, 남는 폭은 그 비율대로 나눈다.
-   (전에는 글자 수 비율이라 이름 3자짜리 열이 좁아 「김세 / 종」처럼 꺾였다.) 표 폭이 모자라면 같은 비율로 줄어 긴 칸부터 줄바꿈된다. */
+/* 열 폭. need = 열에서 가장 긴 줄의 폭 + 좌우 여백, min = 가장 긴 낱말(빈칸으로 못 끊는 덩어리)의 폭 + 여백.
+   - 표 폭이 넉넉하면 need 비율대로 넓힌다(줄바꿈 없음).
+   - 모자라면 열마다 min 은 지키고 남는 폭만 (need - min) 비율로 나눈다 → 「전체 사업 문의」는 빈칸에서 두 줄이 되어도 「기간」「12월」「김세종」은 글자 중간에서 꺾이지 않는다.
+   - min 의 합도 표 폭을 넘으면 min 비율로 줄인다. */
 function hxColumnWidths(rows,C,W){
- const pad=2*HX_PAD.x/HX_MM+0.9,need=Array(C).fill(4+pad);
- rows.forEach(row=>row.forEach(cell=>{if(cell.cs!==1)return;const heavy=cell.kind==='head'||cell.kind==='total'||cell.em;
-  const w=Math.max(0,...cell.lines.map(l=>hxTextMm(l.t,l.pt||HX_PT.cell)*(heavy||l.b?1.06:1)))+pad;need[cell.c]=Math.max(need[cell.c],Math.min(w,62));}));
- const total=need.reduce((a,b)=>a+b,0),widths=need.map(n=>Math.floor(W*n/total));widths[C-1]+=W-widths.reduce((a,b)=>a+b,0);
+ const pad=2*HX_PAD.x/HX_MM+0.9,need=Array(C).fill(4+pad),min=Array(C).fill(4+pad);
+ rows.forEach(row=>row.forEach(cell=>{if(cell.cs!==1)return;const k=cell.kind==='head'||cell.kind==='total'||cell.em?1.06:1;
+  cell.lines.forEach(l=>{const pt=l.pt||HX_PT.cell,f=l.b?1.06:k;
+   need[cell.c]=Math.max(need[cell.c],Math.min(hxTextMm(l.t,pt)*f+pad,62));
+   min[cell.c]=Math.max(min[cell.c],Math.min(Math.max(0,...String(l.t).split(' ').map(w=>hxTextMm(w,pt)))*f+pad,62));});}));
+ const sum=a=>a.reduce((x,y)=>x+y,0),Wmm=W/HX_MM,N=sum(need),M=sum(min);
+ const mm=N<=Wmm?need.map(n=>n*Wmm/N):M>=Wmm?min.map(n=>n*Wmm/M):min.map((n,c)=>n+(need[c]-n)*(Wmm-M)/(N-M));
+ const widths=mm.map(n=>Math.floor(n*HX_MM));widths[C-1]+=W-sum(widths);
  return widths;
 }
 function hxEstimate(blocks,page,scale){

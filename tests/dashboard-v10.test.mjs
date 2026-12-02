@@ -463,6 +463,11 @@ assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxRep
  // 열 폭: 가장 긴 줄 + 여백은 보장(이름 3자 열이 꺾이지 않게)
  assert.ok(run(`(()=>{const rows=[[hxCell('구분',{kind:'head'}),...Array.from({length:13},(_,k)=>hxCell(k+1+'월',{kind:'head'}))],[hxCell('김세종',{align:'left'}),...Array.from({length:13},()=>hxCell(['17건','16.5점']))]];
   hxLayoutCells(rows);const w=hxColumnWidths(rows,14,hxPage('portrait').textWidth);return w[0]/HX_MM>=hxTextMm('김세종',10)+2*HX_PAD.x/HX_MM&&w.reduce((a,b)=>a+b,0)===hxPage('portrait').textWidth;})()`),'이름 열 폭 · 열 폭 합 = 표 폭');
+ // 표 폭이 모자랄 때: 한 낱말짜리 칸(기간 · 12월)은 지키고, 빈칸이 있는 긴 머리글이 줄바꿈된다
+ assert.ok(run(`(()=>{const heads=['기간','전체 문의','전체 사업 문의','접수월 미팅 (전체)','발전 미팅 전환율','실제 미팅','실제 용량','평균 용량','시트 계약 참고'],vals=['12월','40','39','0','0%','14','3,292.7 kW','235.2 kW','0'];
+  const rows=[heads.map(t=>hxCell(t,{kind:'head'})),vals.map(t=>hxCell(t))];hxLayoutCells(rows);const W=hxPage('portrait').textWidth,w=hxColumnWidths(rows,9,W),inner=c=>w[c]/HX_MM-2*HX_PAD.x/HX_MM;
+  return w.reduce((a,b)=>a+b,0)===W&&inner(0)>=hxTextMm('기간',10)*1.06&&inner(0)>=hxTextMm('12월',10)&&inner(6)>=hxTextMm('3,292.7',10)&&inner(2)<hxTextMm('전체 사업 문의',10)*1.06;})()`),'좁은 표: 낱말은 꺾이지 않고 긴 머리글만 줄바꿈');
+ assert.equal(run("hxReportOf('inquiry').cards+'|'+hxReportOf('bizType').cards"),'false|undefined','문의 · 미팅 전환 문서는 맨 위 카드 표를 넣지 않는다');
  assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
  assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
  assert.deepEqual(out.missing,[[],[]],'본문이 쓰는 글자 모양 · 칸 바탕은 모두 header.xml 에 있다');
