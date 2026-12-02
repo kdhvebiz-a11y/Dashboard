@@ -1,5 +1,6 @@
 /* 한글 회의자료 내려받기 — 02 문의 · 상담의 「문의 · 미팅 전환」 「사업형태」 「법인별 문의미팅계약」. 2026-12-01.
-   지금 화면에 보이는 표 · 카드 · 요약 문장 중 회의에 필요한 것만 골라 한글 문서(.hwpx, 한글 2014 이상)로 만든다.
+   지금 화면에 보이는 표 · 카드 · 요약 문장 중 회의에 필요한 것만 골라 한글 문서로 만든다.
+   - 내려받는 파일은 .hwp(아래 hxHwpBytes). 같은 블록으로 .hwpx 도 만들 수 있고(hxRender · hxPackage), .hwp 만들기가 실패할 때만 그것을 내려준다.
    - 글자는 인쇄해서 읽히도록 본문 · 표 모두 10pt 고정(2026-12-02). 2쪽을 넘으면 글자를 줄이지 않고 긴 표의 아래 줄부터 뺀다.
    - 색상 강조: 표 머리글(남색 바탕 · 흰 글씨), 합계 줄, 화면의 칸 바탕색(비율이 높은 칸 · 연도 색)과 글자색, ▲ 빨강 · ▼ 파랑.
    - 그래프는 그림 대신 같은 값의 표로(화면에 값 표가 이미 있으면 그 표만).
@@ -14,6 +15,7 @@ const HX_LINE={text:135,cell:115};
 const HX_SCALES=[1];
 const HX_FILL=0.92; // 2쪽 높이의 92%까지만 채운다(줄바꿈 어림이 조금 빗나가도 3쪽으로 넘어가지 않게)
 const HX_MIN_ROWS=5; // 표마다 본문은 적어도 이만큼 남긴다
+const HX_PAD={x:283,y:370}; // 표 칸 안쪽 여백(HWPUNIT): 좌우 1mm · 위아래 1.3mm — 숫자가 테두리에 붙어 보이지 않게(2026-12-02)
 /* 색상 강조 */
 const HX_COLOR={ink:'#000000',sub:'#333333',note:'#555555',title:'#1C4F91',h2:'#1C4F91',accent:'#1C4F91',up:'#C62828',down:'#1558B0',headFill:'#1F4E8C',totalFill:'#DCE8F7',onFill:'#FFF3CF'};
 /* 글자 모양(크기 · 색 · 굵기)과 칸 바탕색은 문서에 쓰인 것만 header.xml 에 등록한다. 뼈대에 이미 글자 모양 0~6 · 테두리 1~2 가 있어 그다음 번호부터. */
@@ -51,11 +53,11 @@ function hxPage(orient){
  const margin=3402,landscape=orient==='landscape';
  return {landscape,margin,textWidth:(landscape?84186:59528)-margin*2,textHeight:(landscape?59528:84186)-margin*2};
 }
-/* 화면별 보고서 구성: only = 넣을 패널 제목, rows = 표마다 최대 줄 수(합계 줄 제외) */
+/* 화면별 보고서 구성: only = 넣을 패널 제목, rows = 표마다 최대 줄 수(합계 줄 제외, 0 = 그 패널의 표는 넣지 않음) */
 const HX_REPORTS={
  inquiry:{name:'문의 · 미팅 전환',orient:'auto',skip:[/원장/],rows:{'담당자':10}},
  bizType:{name:'사업형태',orient:'auto',only:[/한눈에 보는 경향/,/사업형태별 문의건수/,/월별 건수 · 비율/,/연도별 사업형태 비율 비교/],rows:{'문의건수':16}},
- corpFunnel:{name:'법인별 문의미팅계약',orient:'landscape',only:[/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/연도별 법인 문의 · 미팅 · 계약/],rows:{'집중':10,'사업형태별':12}}
+ corpFunnel:{name:'법인별 문의미팅계약',orient:'landscape',only:[/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/연도별 법인 문의 · 미팅 · 계약/],rows:{'집중':0,'사업형태별':12}}
 };
 const hxReportOf=sect=>HX_REPORTS[sect==='meetCoh'?'inquiry':sect]||null;
 const hxEsc=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/\t/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -90,6 +92,11 @@ const hxVisible=el=>{const cs=getComputedStyle(el);return cs.display!=='none'&&c
 const hxCell=(t,o={})=>({lines:(Array.isArray(t)?t:[t]).filter(x=>x!==undefined).map(x=>typeof x==='string'?{t:x}:x),cs:o.cs||1,rs:o.rs||1,kind:o.kind||'',align:o.align||'center',bg:o.bg||''});
 function hxRowCells(tr,inHead){
  const rowCls=tr.className||'';
+ const cells=hxRowCellList(tr,inHead,rowCls);
+ if(!inHead&&cells[0]?.kind==='total')cells.forEach(c=>{c.kind='total';}); // 첫 칸이 「합계」면 그 줄 전체가 합계 줄
+ return cells;
+}
+function hxRowCellList(tr,inHead,rowCls){
  return [...tr.children].filter(td=>/^(TD|TH)$/.test(td.tagName)).map((td,ix)=>{
   const lines=hxLines(td),firstB=td.firstElementChild&&/^(B|STRONG)$/.test(td.firstElementChild.tagName);
   const kind=inHead?'head':/total|합계/.test(rowCls)||/^합계/.test(lines[0]||'')?'total':/cf-on/.test(rowCls)?'on':'';
@@ -106,6 +113,9 @@ function hxTableBlock(table,cap){
  const main=body.filter(r=>!isTotal(r)),tot=body.filter(isTotal);
  // 줄이 연도(2018년…)면 오래된 해부터, 월(1월…)이면 빼지 않는다 — 아래에서부터 빼면 가장 최근 자료가 사라진다
  const firsts=main.map(r=>r[0]?.lines[0]?.t||''),years=main.length>=3&&firsts.every(t=>/^\d{4}년/.test(t)),months=main.length>=3&&firsts.every(t=>/^\d{1,2}월/.test(t));
+ // 본문 칸의 절반 넘게 같은 바탕색이면 줄무늬 · 표 바탕이지 강조가 아니다 → 뺀다(정말 강조한 칸만 색이 남게)
+ const tint={},cells=main.flat().filter(c=>c.kind!=='on');cells.forEach(c=>{if(c.bg)tint[c.bg]=(tint[c.bg]||0)+1;});
+ cells.forEach(c=>{if(c.bg&&tint[c.bg]>cells.length*0.5)c.bg='';});
  const b={type:'table',rows:hxDropEmptyColumns(hxCompactWide([...head,...main,...tot]),head.length),head:head.length,total:tot.length,hidden:0,trim:!spans&&!months,top:years,note:''};
  if(cap&&b.trim)while(b.rows.length-b.head-b.total>cap)hxTrim(b);
  return b;
@@ -155,11 +165,25 @@ function hxChartBlock(svg){
  return {type:'table',note:'',rows:[[hxCell('구분',{kind:'head'}),...cfg.labels.map(l=>hxCell(String(l),{kind:'head'}))],
   ...cfg.series.map(s=>[hxCell({t:String(s.name||''),b:true},{align:'left'}),...cfg.labels.map((_,k)=>{const v=s.values?.[k];return hxCell(v===null||v===undefined?'—':f(v)+u);})])]};
 }
+/* 카드 한 장 → {label, value, notes[]}. 설명은 카드 안의 요소마다 한 줄씩(「전체 대비 81.2%」 / 「마케팅 461 · 소개 50」) — 한 줄로 이으면 읽기 어렵다. */
+function hxCardInfo(card){
+ const kids=[...card.children].filter(c=>hxVisible(c)&&hxLines(c).length);
+ const value=kids.find(c=>c.tagName==='STRONG')||kids[1],label=kids.find(c=>c!==value&&(c.tagName==='H3'||c.matches('.label')))||kids.find(c=>c!==value);
+ const one=el=>{const l=hxLines(el);return l.length>2&&[...l[0]].length<=4?l[0]+' '+l[1]+' · '+l.slice(2).join(' · '):l.join(' ');};
+ const notes=[];
+ kids.filter(c=>c!==value&&c!==label).forEach(el=>{
+  const subs=[...el.children].filter(c=>hxVisible(c)&&hxLines(c).length);
+  if(subs.length>=2&&subs.every(c=>/^(P|DIV|LI)$/.test(c.tagName)))subs.forEach(c=>notes.push(one(c))); // 줄 묶음: 미팅 … / 계약 …
+  else if(subs.length>=2&&subs.every(c=>c.tagName==='SPAN'))notes.push(subs.map(c=>hxLines(c).join(' ')).join(' · ')); // 범례: 마케팅 32 · 소개 4
+  else notes.push(one(el));
+ });
+ return {label:label?hxLines(label).join(' '):'',value:value?hxLines(value).join(' '):'',notes};
+}
 function hxCardsBlock(row){
  const cards=[...row.children].filter(c=>c.matches(HX_CARD)&&hxVisible(c));
  if(!cards.length)return null;
- const info=cards.map(c=>{const l=hxLines(c);return {label:l[0]||'',value:l[1]||'',note:l.slice(2).join(' · ')};});
- return {type:'table',note:'',rows:[info.map(x=>hxCell(x.label,{kind:'head'})),info.map(x=>hxCell({t:x.value,b:true,c:HX_COLOR.accent})),info.map(x=>hxCell(x.note?[{t:x.note,s:true}]:[]))]};
+ const info=cards.map(hxCardInfo);
+ return {type:'table',note:'',rows:[info.map(x=>hxCell(x.label,{kind:'head'})),info.map(x=>hxCell({t:x.value,b:true,c:HX_COLOR.accent})),info.map(x=>hxCell(x.notes.map(t=>({t,s:true}))))]};
 }
 const HX_BLOCK=/^(DIV|P|SECTION|TABLE|UL|OL|H1|H2|H3|H4|DETAILS|SVG|svg)$/;
 function hxCollect(root,spec){
@@ -180,7 +204,7 @@ function hxCollect(root,spec){
     walk([...ch.children].filter(c=>c!==h&&c!==n),{title,hasTable});
     continue;
    }
-   if(ch.tagName==='TABLE'){out.push(hxTableBlock(ch,capFor(ctx.title||'')));continue;}
+   if(ch.tagName==='TABLE'){const cap=capFor(ctx.title||'');if(cap!==0)out.push(hxTableBlock(ch,cap));continue;}
    if(ch.matches('svg.chart')){if(!ctx.hasTable){const b=hxChartBlock(ch);if(b)out.push(b);}continue;}
    if(ch.matches('ul,ol')){
     [...ch.children].forEach(li=>{if(!hxVisible(li))return;const l=hxLines(li);if(!l.length)return;
@@ -207,7 +231,7 @@ function hxColumnWidths(rows,C,W){
  return widths;
 }
 function hxEstimate(blocks,page,scale){
- const W=page.textWidth/HX_MM,lh=(pt,line)=>pt*scale*0.3528*line/100;
+ const W=page.textWidth/HX_MM,lh=(pt,line)=>pt*scale*0.3528*line/100,pad=2*HX_PAD.y/HX_MM;
  let mm=lh(HX_PT.title,HX_LINE.text)*hxLinesFor('x',HX_PT.title*scale,W)+lh(HX_PT.note,HX_LINE.text);
  blocks.forEach(b=>{
   if(b.type==='h2')mm+=lh(HX_PT.text,HX_LINE.text)*0.6+lh(HX_PT.h2,HX_LINE.text)*hxLinesFor(b.text,HX_PT.h2*scale,W);
@@ -217,7 +241,7 @@ function hxEstimate(blocks,page,scale){
    const widths=hxColumnWidths(b.rows,lay.C,page.textWidth).map(w=>w/HX_MM-2);
    b.rows.forEach(row=>{let h=0;row.forEach(cell=>{if(cell.rs>1)return;const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x+2,-2);
     const t=cell.lines.reduce((a,l,ix)=>{const pt=(ix||l.s?HX_PT.small:HX_PT.cell)*scale;return a+lh(ix||l.s?HX_PT.small:HX_PT.cell,HX_LINE.cell)*hxLinesFor(l.t,pt,w);},0)||lh(HX_PT.cell,HX_LINE.cell);
-    h=Math.max(h,t+1);});mm+=h||lh(HX_PT.cell,HX_LINE.cell)+1;});
+    h=Math.max(h,t+pad);});mm+=h||lh(HX_PT.cell,HX_LINE.cell)+pad;});
    mm+=1.5+(b.note?lh(HX_PT.note,HX_LINE.text):0);
   }
  });
@@ -240,6 +264,17 @@ function hxPlan(blocks,spec,pages=2){
  });
  return tries.sort((a,b)=>b.scale-a.scale||a.hidden-b.hidden)[0];
 }
+/* 칸 모양(.hwpx · .hwp 공통) — 머리글: 남색 바탕(화면에서 연도 색처럼 진한 색이면 그 색) · 흰 글씨 / 합계: 옅은 파랑 / 그 밖: 화면의 칸 바탕색.
+   글자: 진한 바탕이면 흰색, ▲ 빨강 · ▼ 파랑, 화면의 글자색, 둘째 줄부터는 조금 옅게. */
+function hxCellLook(cell){
+ const head=cell.kind==='head',total=cell.kind==='total';
+ const fill=head?hxHeadFill(cell.bg):total?HX_COLOR.totalFill:(cell.bg||(cell.kind==='on'?HX_COLOR.onFill:'')),dark=!!fill&&hxLum(fill)<0.6;
+ const lines=(cell.lines.length?cell.lines:[{t:''}]).map((l,ix)=>{
+  const sub=!!(ix||l.s),bold=head||total||!!l.b;
+  return {t:l.t,pt:sub?HX_PT.small:HX_PT.cell,bold,color:dark?'#FFFFFF':/^[▲△]/.test(l.t)?HX_COLOR.up:/^[▼▽]/.test(l.t)?HX_COLOR.down:(l.c||(sub&&!bold?HX_COLOR.sub:HX_COLOR.ink))};
+ });
+ return {fill,lines};
+}
 /* ---------- 블록 → section0.xml ---------- */
 function hxRender(blocks,page,title,basis){
  let pid=1,oid=1000;const parts=[],plain=[title,basis];
@@ -249,20 +284,13 @@ function hxRender(blocks,page,title,basis){
   const rows=b.rows,lay=hxLayoutCells(rows);if(!lay.C)return '';
   const widths=hxColumnWidths(rows,lay.C,page.textWidth),rowH=282;
   const trs=rows.map((row,r)=>`<hp:tr>${row.map(cell=>{
-   const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x,0),head=cell.kind==='head',total=cell.kind==='total';
-   // 머리글: 남색 바탕(화면에서 연도 색처럼 진한 색이면 그 색) · 흰 글씨 / 합계: 옅은 파랑 / 그 밖: 화면의 칸 바탕색
-   const fill=head?hxHeadFill(cell.bg):total?HX_COLOR.totalFill:(cell.bg||(cell.kind==='on'?HX_COLOR.onFill:'')),dark=!!fill&&hxLum(fill)<0.6,bf=hxFillId(fill);
-   const lines=cell.lines.length?cell.lines:[{t:''}];
-   const ps=lines.map((l,ix)=>{
-    const sub=!!(ix||l.s),bold=head||total||!!l.b;
-    const color=dark?'#FFFFFF':/^[▲△]/.test(l.t)?HX_COLOR.up:/^[▼▽]/.test(l.t)?HX_COLOR.down:(l.c||(sub&&!bold?HX_COLOR.sub:HX_COLOR.ink));
-    return para([[l.t,hxCharId(sub?HX_PT.small:HX_PT.cell,color,bold)]],cell.align==='left'?HX_PARA.cellLeft:HX_PARA.center);
-   }).join('');
-   return `<hp:tc name="" header="${cell.kind==='head'?1:0}" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${ps}</hp:subList><hp:cellAddr colAddr="${cell.c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cell.cs}" rowSpan="${cell.rs}"/><hp:cellSz width="${w}" height="${rowH*cell.rs}"/><hp:cellMargin left="283" right="283" top="141" bottom="141"/></hp:tc>`;
+   const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x,0),look=hxCellLook(cell),bf=hxFillId(look.fill);
+   const ps=look.lines.map(l=>para([[l.t,hxCharId(l.pt,l.color,l.bold)]],cell.align==='left'?HX_PARA.cellLeft:HX_PARA.center)).join('');
+   return `<hp:tc name="" header="${cell.kind==='head'?1:0}" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${ps}</hp:subList><hp:cellAddr colAddr="${cell.c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cell.cs}" rowSpan="${cell.rs}"/><hp:cellSz width="${w}" height="${rowH*cell.rs}"/><hp:cellMargin left="${HX_PAD.x}" right="${HX_PAD.x}" top="${HX_PAD.y}" bottom="${HX_PAD.y}"/></hp:tc>`;
   }).join('')}</hp:tr>`).join('');
   const repeat=rows[0].every(c=>c.kind==='head')?1:0;
   plain.push(rows.map(row=>row.map(c=>c.lines.map(l=>l.t).join(' ')).join(' | ')).join('\n'));
-  return `<hp:p id="${pid++}" paraPrIDRef="${HX_PARA.left}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${C.text}"><hp:tbl id="${oid++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${repeat}" rowCnt="${lay.R}" colCnt="${lay.C}" cellSpacing="0" borderFillIDRef="${hxFillId('')}" noAdjust="0"><hp:sz width="${page.textWidth}" widthRelTo="ABSOLUTE" height="${rowH*lay.R}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="283" right="283" top="141" bottom="141"/>${trs}</hp:tbl></hp:run></hp:p>`;
+  return `<hp:p id="${pid++}" paraPrIDRef="${HX_PARA.left}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${C.text}"><hp:tbl id="${oid++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${repeat}" rowCnt="${lay.R}" colCnt="${lay.C}" cellSpacing="0" borderFillIDRef="${hxFillId('')}" noAdjust="0"><hp:sz width="${page.textWidth}" widthRelTo="ABSOLUTE" height="${rowH*lay.R}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="${HX_PAD.x}" right="${HX_PAD.x}" top="${HX_PAD.y}" bottom="${HX_PAD.y}"/>${trs}</hp:tbl></hp:run></hp:p>`;
  };
  parts.push(para([[basis,C.note]]));
  blocks.forEach(b=>{
@@ -313,7 +341,110 @@ function hxPackage(title,section,plainText){
   {name:'META-INF/manifest.xml',data:S.manifest}
  ]);
 }
-/* 현재 화면 → 회의자료(Blob). 테스트와 버튼이 같이 쓴다. */
+/* ---------- 블록 → 한글 5.0(.hwp) ----------
+   .hwpx 는 한글 버전에 따라 「상위 버전에서 작성한 문서」 안내가 떠서, 내려받기는 .hwp 로 한다(2026-12-02).
+   영업회의 자료가 쓰는 양식 파일(SM_HWP_TEMPLATE, 사용자의 한글에서 저장한 문서)을 뼈대로 쓴다 — hwp-fill.js 의 CFB · 레코드 도구를 그대로 쓴다.
+   - DocInfo: 양식의 글자 모양 · 문단 모양을 본떠 필요한 것만 덧붙이고(크기 · 굵기 · 색 / 정렬 · 줄 간격), 테두리/배경을 새로 만든 뒤 ID_MAPPINGS 개수를 고친다.
+   - 본문: 양식의 첫 문단(구역 · 단 정의, 쪽 설정)만 남기고 나머지는 블록에서 새로 만든다. 줄 배치(LINE_SEG)는 한 줄만 적는다 — 한글이 열면서 다시 배치한다.
+   레코드 배치(양식 파일로 확인): PARA_HEADER 24바이트 = 글자 수 · 제어 마스크 · 문단 모양 · 스타일 · 나눔 · 글자 모양 수 · 범위 태그 수 · 줄 수 · 인스턴스;
+   표 = 문단(제어문자 11 'tbl ') → CTRL_HEADER 46 → TABLE(속성 · 줄 · 칸 · 여백 · 줄마다 칸 수 · 테두리) → 칸마다 LIST_HEADER 47(문단 수 · 속성 · 칸 · 줄 · 합친 칸 · 폭 · 높이 · 여백 · 테두리 · 폭) + 문단들. */
+const hxU16=(d,o,v)=>{d[o]=v&255;d[o+1]=(v>>>8)&255;};
+const hxLE32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255],hxLE16=v=>[v&255,(v>>>8)&255];
+const hxColorRef=hex=>(parseInt(hex.slice(1,3),16)|(parseInt(hex.slice(3,5),16)<<8)|(parseInt(hex.slice(5,7),16)<<16))>>>0; // COLORREF = 0x00BBGGRR
+const HX_PNG_1PX='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+async function hxHwpBytes(blocks,page,title,basis,plain){
+ if(typeof SM_HWP_TEMPLATE!=='string'||!/^0M8R4KGxGuE/.test(SM_HWP_TEMPLATE))throw Error('한글 양식(뼈대)이 아직 배포되지 않았습니다.');
+ const doc=cfbRead(hwpB64(SM_HWP_TEMPLATE)),entry=path=>{const e=doc.entries.find(x=>x.path===path);if(!e)throw Error('양식에 '+path+' 이(가) 없습니다.');return e;};
+ if(!(hwpU32(entry('FileHeader').data,36)&1))throw Error('압축하지 않은 양식은 쓸 수 없습니다.');
+ const info=hwpRecords(await hwpInflate(entry('DocInfo').data)),src=hwpRecords(await hwpInflate(entry('BodyText/Section0').data));
+ const T={DOC:16,ID:17,FACE:19,BF:20,CS:21,PS:25,PAGE:73};
+ const idmap=info.find(r=>r.tag===T.ID);if(!idmap||idmap.data.length<56)throw Error('양식의 ID_MAPPINGS 를 읽지 못했습니다.');
+ const count=ix=>hwpU32(idmap.data,ix*4),base={fill:count(8),char:count(9),para:count(13)};
+ const of=tag=>info.filter(r=>r.tag===tag);
+ if(of(T.BF).length!==base.fill||of(T.CS).length!==base.char||of(T.PS).length!==base.para)throw Error('양식의 글자 · 문단 모양 개수가 맞지 않습니다.');
+ // 본뜰 원본: 맑은 고딕 · 보통 글자 모양, 왼쪽 정렬 · 여백 없는 문단 모양
+ const faceName=r=>{const n=hwpU16(r.data,1);let t='';for(let k=0;k<n;k++)t+=String.fromCharCode(hwpU16(r.data,3+k*2));return t;};
+ const gothic=of(T.FACE).slice(0,count(1)).findIndex(r=>faceName(r)==='맑은 고딕');
+ const csProto=of(T.CS).find(r=>r.data.length>=72&&hwpU16(r.data,0)===gothic&&hwpU32(r.data,46)===0)||of(T.CS).find(r=>r.data.length>=72);
+ const psProto=of(T.PS).find(r=>r.data.length>=54&&hwpU32(r.data,0)===4&&![4,8,12,16,20].some(o=>hwpU32(r.data,o)))||of(T.PS).find(r=>r.data.length>=54);
+ if(!csProto||!psProto)throw Error('양식에서 본뜰 글자 · 문단 모양을 찾지 못했습니다.');
+ // 쓰이는 모양만 등록(번호는 양식에 있던 것 다음부터 — 테두리/배경은 1부터 세므로 +1)
+ const reg={chars:new Map(),fills:new Map(),paras:new Map()};
+ const charId=(pt,color,bold)=>{const k=[pt,color,bold?1:0].join('|');if(!reg.chars.has(k))reg.chars.set(k,base.char+reg.chars.size);return reg.chars.get(k);};
+ const fillId=fill=>{const k=fill||'';if(!reg.fills.has(k))reg.fills.set(k,base.fill+1+reg.fills.size);return reg.fills.get(k);};
+ const paraId=(align,line)=>{const k=align+'|'+line;if(!reg.paras.has(k))reg.paras.set(k,base.para+reg.paras.size);return reg.paras.get(k);};
+ const P={left:paraId('left',HX_LINE.text),center:paraId('center',HX_LINE.cell),cellLeft:paraId('left',HX_LINE.cell)};
+ const C={text:charId(HX_PT.text,HX_COLOR.ink,0),head:charId(HX_PT.text,HX_COLOR.accent,1),note:charId(HX_PT.note,HX_COLOR.note,0),h2:charId(HX_PT.h2,HX_COLOR.h2,1),title:charId(HX_PT.title,HX_COLOR.title,1)};
+ const clean=t=>String(t??'').replace(/[\u0000-\u001f]/g,' ');
+ const lineSeg=(pt,line,width,height)=>{const h=height||Math.round(pt*100);return new Uint8Array([...hxLE32(0),...hxLE32(0),...hxLE32(h),...hxLE32(h),...hxLE32(Math.round(h*0.85)),...hxLE32(Math.round(pt*(line-100))),...hxLE32(0),...hxLE32(width),...hxLE32(0x00060000)]);};
+ // 문단 하나 = PARA_HEADER + (글이 있으면) PARA_TEXT + 글자 모양 + 줄 배치. runs = [[글, 글자 모양 번호], …]
+ const para=(runs,shape,level,width,pt=HX_PT.text,line=HX_LINE.text)=>{
+  const parts=runs.map(([t,c])=>[clean(t),c]).filter(([t])=>t.length),text=parts.map(([t])=>t).join(''),shapes=[];let pos=0;
+  (parts.length?parts:[['',runs[0][1]]]).forEach(([t,c])=>{shapes.push(...hxLE32(pos),...hxLE32(c));pos+=t.length;});
+  const head=new Uint8Array(24);hwpSetU32(head,0,text.length+1);hxU16(head,8,shape);hxU16(head,12,shapes.length/8);hxU16(head,16,1);hwpSetU32(head,18,level?0x80000000:0);
+  const out=[{tag:HWP_TAG.PARA_HEADER,level,data:head}];
+  if(text.length)out.push({tag:HWP_TAG.PARA_TEXT,level:level+1,data:hwpConcat([hwpEncode(text),new Uint8Array([13,0])])});
+  out.push({tag:HWP_TAG.CHAR_SHAPE,level:level+1,data:new Uint8Array(shapes)},{tag:HWP_TAG.LINE_SEG,level:level+1,data:lineSeg(pt,line,width)});
+  return out;
+ };
+ let zorder=1,instance=0x5a000001+Math.floor(Math.random()*0x00ffffff);
+ const table=b=>{
+  const rows=b.rows,lay=hxLayoutCells(rows);if(!lay.C)return [];
+  const widths=hxColumnWidths(rows,lay.C,page.textWidth),lineH=Math.round(HX_PT.cell*HX_LINE.cell);
+  // 줄 높이 어림: 그 줄에서 가장 줄 수가 많은 칸 × 줄 높이 + 위아래 여백(한글이 열면서 다시 잰다)
+  const rowH=rows.map(row=>Math.max(1,...row.filter(c=>c.rs===1).map(c=>c.lines.length))*lineH+HX_PAD.y*2),total=rowH.reduce((a,x)=>a+x,0);
+  const head=new Uint8Array(24);hwpSetU32(head,0,9);hwpSetU32(head,4,0x800);hxU16(head,8,P.left);hxU16(head,12,1);hxU16(head,16,1);
+  const out=[{tag:HWP_TAG.PARA_HEADER,level:0,data:head},
+   {tag:HWP_TAG.PARA_TEXT,level:1,data:new Uint8Array([11,0,0x20,0x6c,0x62,0x74,0,0,0,0,0,0,0,0,11,0,13,0])},
+   {tag:HWP_TAG.CHAR_SHAPE,level:1,data:new Uint8Array([...hxLE32(0),...hxLE32(C.text)])},
+   {tag:HWP_TAG.LINE_SEG,level:1,data:lineSeg(HX_PT.text,HX_LINE.text,page.textWidth,total)},
+   // 'tbl ' · 속성(글자처럼 취급) · 세로/가로 위치 · 폭 · 높이 · 순서 · 바깥 여백 4 · 인스턴스 · 쪽 나눔 방지 · 설명 길이
+   {tag:HWP_TAG.CTRL_HEADER,level:1,data:new Uint8Array([0x20,0x6c,0x62,0x74,...hxLE32(0x082a2311),...hxLE32(0),...hxLE32(0),...hxLE32(page.textWidth),...hxLE32(total),...hxLE32(zorder++),...hxLE16(0),...hxLE16(0),...hxLE16(0),...hxLE16(0),...hxLE32(instance++),...hxLE32(0),...hxLE16(0)])},
+   // 속성(셀 단위로 쪽 나눔) · 줄 수 · 칸 수 · 칸 사이 · 안쪽 여백 4 · 줄마다 칸 수 · 테두리/배경 · 영역 속성 수
+   {tag:HWP_TAG.TABLE,level:2,data:new Uint8Array([...hxLE32(0x06000005),...hxLE16(lay.R),...hxLE16(lay.C),...hxLE16(0),...hxLE16(HX_PAD.x),...hxLE16(HX_PAD.x),...hxLE16(HX_PAD.y),...hxLE16(HX_PAD.y),...rows.flatMap(row=>hxLE16(row.length)),...hxLE16(fillId('')),...hxLE16(0)])}];
+  rows.forEach((row,r)=>row.forEach(cell=>{
+   const w=widths.slice(cell.c,cell.c+cell.cs).reduce((a,x)=>a+x,0),h=rowH.slice(r,r+cell.rs).reduce((a,x)=>a+x,0),look=hxCellLook(cell);
+   const lh=new Uint8Array(47);hwpSetU32(lh,0,look.lines.length);hwpSetU32(lh,4,0x20);hxU16(lh,8,cell.c);hxU16(lh,10,r);hxU16(lh,12,cell.cs);hxU16(lh,14,cell.rs);hwpSetU32(lh,16,w);hwpSetU32(lh,20,h);
+   hxU16(lh,24,HX_PAD.x);hxU16(lh,26,HX_PAD.x);hxU16(lh,28,HX_PAD.y);hxU16(lh,30,HX_PAD.y);hxU16(lh,32,fillId(look.fill));hwpSetU32(lh,34,w);
+   out.push({tag:HWP_TAG.LIST_HEADER,level:2,data:lh});
+   look.lines.forEach(l=>out.push(...para([[l.t,charId(l.pt,l.color,l.bold)]],cell.align==='left'?P.cellLeft:P.center,2,Math.max(283,w-HX_PAD.x*2),l.pt,HX_LINE.cell)));
+  }));
+  return out;
+ };
+ // 첫 문단: 양식의 구역 · 단 정의를 그대로 두고 쪽 여백 · 방향과 제목만 바꾼다
+ const first=hwpParagraphs(src)[0];if(!first||first.start!==0)throw Error('양식의 첫 문단을 읽지 못했습니다.');
+ const recs=src.slice(first.start,first.end).map(r=>({tag:r.tag,level:r.level,data:r.data.slice()}));
+ const pageDef=recs.find(r=>r.tag===T.PAGE);if(!pageDef||pageDef.data.length<40)throw Error('양식에 쪽 정의가 없습니다.');
+ [8,12,16,20].forEach(o=>hwpSetU32(pageDef.data,o,page.margin));[24,28,32].forEach(o=>hwpSetU32(pageDef.data,o,0)); // 왼 · 오른 · 위 · 아래 = 12mm, 머리말 · 꼬리말 · 제본 = 0
+ hwpSetU32(pageDef.data,36,((hwpU32(pageDef.data,36)&~1)|(page.landscape?1:0))>>>0); // bit 0 = 용지 방향(가로)
+ hwpSetParaText(recs,hwpParagraphs(recs)[0],clean(title));
+ hxU16(recs[0].data,8,P.left);hxU16(recs[0].data,12,1);
+ const firstShape=recs.find(r=>r.tag===HWP_TAG.CHAR_SHAPE&&r.level===1);if(!firstShape)throw Error('양식 첫 문단에 글자 모양이 없습니다.');
+ firstShape.data=new Uint8Array([...hxLE32(0),...hxLE32(C.title)]);
+ const W=page.textWidth,text=(runs,pt=HX_PT.text)=>recs.push(...para(runs,P.left,0,W,pt));
+ text([[basis,C.note]],HX_PT.note);
+ blocks.forEach(b=>{
+  if(b.type==='h2'){text([['',C.note]],HX_PT.note);text([['■ '+b.text,C.h2]],HX_PT.h2);}
+  else if(b.type==='note')text([[b.text,C.note]],HX_PT.note);
+  else if(b.type==='p')text([[b.text,C.text]]);
+  else if(b.type==='li')text(b.head?[['▪ '+b.head+'  ',C.head],[b.text,C.text]]:[['▪ '+b.text,C.text]]);
+  else if(b.type==='table'){recs.push(...table(b));if(b.note)text([[b.note,C.note]],HX_PT.note);}
+ });
+ hwpFixListCounts(recs); // 칸마다 문단 수 · 목록의 마지막 문단 표시
+ // DocInfo: 덧붙인 모양 기록 + 개수 고치기 + 커서 위치 초기화(없는 문단을 가리키지 않게)
+ const line=[1,1,...hxLE32(hxColorRef('#8C99A8'))]; // 실선 · 0.12mm · 회색
+ const made={
+  [T.BF]:[...reg.fills.keys()].map(k=>({tag:T.BF,level:of(T.BF)[0].level,data:new Uint8Array([0,0,...line,...line,...line,...line,1,0,0,0,0,0,...(k?[1,0,0,0,...hxLE32(hxColorRef(k)),0,0,0,0,255,255,255,255,0,0,0,0,0]:[0,0,0,0,0,0,0,0])])})),
+  [T.CS]:[...reg.chars.keys()].map(k=>{const [pt,color,bold]=k.split('|'),d=csProto.data.slice();hwpSetU32(d,42,Math.round(Number(pt)*100));hwpSetU32(d,46,bold==='1'?2:0);hwpSetU32(d,52,hxColorRef(color));return {tag:T.CS,level:csProto.level,data:d};}),
+  [T.PS]:[...reg.paras.keys()].map(k=>{const [align,ls]=k.split('|'),d=psProto.data.slice();hwpSetU32(d,0,(align==='center'?3:1)<<2);hwpSetU32(d,24,Number(ls));hwpSetU32(d,50,Number(ls));return {tag:T.PS,level:psProto.level,data:d};})
+ };
+ [T.BF,T.CS,T.PS].forEach(tag=>{let at=-1;info.forEach((r,ix)=>{if(r.tag===tag)at=ix;});info.splice(at+1,0,...made[tag]);});
+ const map=info.find(r=>r.tag===T.ID);map.data=map.data.slice();hwpSetU32(map.data,8*4,base.fill+made[T.BF].length);hwpSetU32(map.data,9*4,base.char+made[T.CS].length);hwpSetU32(map.data,13*4,base.para+made[T.PS].length);
+ const prop=info.find(r=>r.tag===T.DOC);if(prop&&prop.data.length>=26){prop.data=prop.data.slice();[14,18,22].forEach(o=>hwpSetU32(prop.data,o,0));}
+ const preview=hwpEncode(String(plain||title).replace(/\r?\n/g,'\r\n').slice(0,1000));
+ return cfbWrite(doc,{'DocInfo':await hwpCompress(hwpPack(info)),'BodyText/Section0':await hwpCompress(hwpPack(recs)),'PrvText':preview,'PrvImage':hwpB64(HX_PNG_1PX)});
+}
+/* 현재 화면 → 회의자료. 테스트와 버튼이 같이 쓴다. blob = .hwpx(예비), hxHwpBytes 로 .hwp 를 만든다. */
 function hxBuildView(root=document.getElementById('view')){
  const spec=hxReportOf(state.sect);if(!spec)throw new Error('이 화면은 한글 회의자료를 지원하지 않습니다.');
  const plan=hxPlan(hxCollect(root,spec),spec),{page,scale,blocks}=plan;
@@ -322,12 +453,15 @@ function hxBuildView(root=document.getElementById('view')){
  const basis=`그랜드썬 컨설팅 성과 대시보드 · 문의 접수월 기준 · ${v10Today()} 내려받음`;
  hxStyleReset(); // header.xml 은 이번 문서에 쓰인 글자 모양 · 바탕색만 담는다(hxRender 가 등록 → hxPackage 가 기록)
  const {section,plain}=hxRender(blocks,page,title,basis);
- return {title,spec,period,scale,estimateMm:hxEstimate(blocks,page,scale),pageMm:page.textHeight/HX_MM,blob:hxPackage(title,section,plain),section,blocks};
+ return {title,basis,plain,page,spec,period,scale,estimateMm:hxEstimate(blocks,page,scale),pageMm:page.textHeight/HX_MM,blob:hxPackage(title,section,plain),section,blocks};
 }
-function hxDownload(){
+async function hxDownload(){
  try{
-  const {spec,period,blob}=hxBuildView();
-  const name=`${period} 문의상담 ${spec.name} 회의자료.hwpx`.replace(/[\\/:*?"<>|·()]/g,' ').replace(/\s+/g,' ').trim();
+  const built=hxBuildView();let blob=built.blob,ext='hwpx';
+  // 한글(.hwp)로 저장. 만들다 실패하면 같은 내용의 .hwpx 로라도 내려준다.
+  try{blob=new Blob([await hxHwpBytes(built.blocks,built.page,built.title,built.basis,built.plain)],{type:'application/x-hwp'});ext='hwp';}
+  catch(err){console.warn('hwp 저장 실패 — hwpx 로 내려받습니다:',err);}
+  const name=`${built.period} 문의상담 ${built.spec.name} 회의자료`.replace(/[\\/:*?"<>|·()]/g,' ').replace(/\s+/g,' ').trim()+'.'+ext;
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
  }catch(err){alert('한글 파일을 만들지 못했습니다: '+(err?.message||err));}
 }
