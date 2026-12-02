@@ -453,6 +453,8 @@ assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxRep
    ink:[charOf('구분'),charOf('▲ 11.4p'),charOf('▼ 4.4p'),charOf('20건'),charOf('33.6%'),charOf('합계')],
    trim:[sumT.rows.map(r=>r[0].lines[0].t).join(','),sumT.note,yearT.rows.map(r=>r[0].lines[0].t).join(','),yearT.note],
    wide:[wide[0][1].lines.map(l=>l.t).join('/'),wide[0][2].lines.map(l=>l.t).join('/'),wide[1][1].lines.map(l=>l.t).join('/'),wide[1][2].lines.map(l=>l.t).join('/')]});})()`));
+ assert.equal(run("hxReorder([{type:'table'},{type:'h2',text:'월별 문의'},{type:'table',k:1},{type:'h2',text:'마케팅 · 소개별 전환'},{type:'note'},{type:'table',k:2},{type:'h2',text:'선택 기간 실적 비교'}],hxReportOf('inquiry')).map(b=>b.type==='h2'?b.text:b.type+(b.k||'')).join('|')"),
+  'table|마케팅 · 소개별 전환|note|table2|선택 기간 실적 비교|월별 문의|table1','한글 문서: 그 달 실적(마케팅 · 소개별 전환 → 선택 기간 실적 비교)은 맨 위 카드 다음, 월별 문의 앞');
  assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
  assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
  assert.deepEqual(out.missing,[[],[]],'본문이 쓰는 글자 모양 · 칸 바탕은 모두 header.xml 에 있다');

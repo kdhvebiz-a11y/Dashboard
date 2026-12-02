@@ -54,9 +54,10 @@ function hxPage(orient){
  const margin=3402,landscape=orient==='landscape';
  return {landscape,margin,textWidth:(landscape?84186:59528)-margin*2,textHeight:(landscape?59528:84186)-margin*2};
 }
-/* 화면별 보고서 구성: only = 넣을 패널 제목, rows = 표마다 최대 줄 수(합계 줄 제외, 0 = 그 패널의 표는 넣지 않음) */
+/* 화면별 보고서 구성: only = 넣을 패널 제목, rows = 표마다 최대 줄 수(합계 줄 제외, 0 = 그 패널의 표는 넣지 않음),
+   first = 문서에서 맨 위 카드 바로 다음으로 올릴 패널(그 달 실적은 월별 추이 표보다 먼저 — 2026-12-02 사용자 지정. 화면 순서는 그대로) */
 const HX_REPORTS={
- inquiry:{name:'문의 · 미팅 전환',orient:'auto',skip:[/원장/],rows:{'담당자':10}},
+ inquiry:{name:'문의 · 미팅 전환',orient:'auto',skip:[/원장/],first:[/마케팅 · 소개별 전환/,/선택 기간 실적 비교/],rows:{'담당자':10}},
  bizType:{name:'사업형태',orient:'auto',only:[/한눈에 보는 경향/,/사업형태별 문의건수/,/월별 건수 · 비율/,/연도별 사업형태 비율 비교/],rows:{'문의건수':16}},
  corpFunnel:{name:'법인별 문의미팅계약',orient:'landscape',only:[/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/연도별 법인 문의 · 미팅 · 계약/],rows:{'집중':0,'사업형태별':12}}
 };
@@ -222,6 +223,15 @@ function hxCollect(root,spec){
  };
  walk([...root.children],{});
  return out;
+}
+/* 소제목(h2)으로 시작하는 묶음 단위로, spec.first 에 맞는 묶음을 첫 소제목 앞(= 맨 위 카드 바로 다음)으로 옮긴다 */
+function hxReorder(blocks,spec){
+ if(!spec.first||!spec.first.length)return blocks;
+ const at=blocks.findIndex(b=>b.type==='h2');if(at<0)return blocks;
+ const lead=blocks.slice(0,at),groups=[];blocks.slice(at).forEach(b=>{if(b.type==='h2')groups.push([b]);else groups[groups.length-1].push(b);});
+ const rank=g=>{const k=spec.first.findIndex(rx=>rx.test(g[0].text));return k<0?Infinity:k;};
+ const up=groups.filter(g=>rank(g)!==Infinity).sort((a,b)=>rank(a)-rank(b)),rest=groups.filter(g=>rank(g)===Infinity);
+ return [...lead,...up.flat(),...rest.flat()];
 }
 /* ---------- 높이 어림(mm) → 2쪽에 맞는 글자 배율 ---------- */
 const hxTextMm=(t,pt)=>[...String(t)].reduce((a,ch)=>a+(/[ㄱ-힝]/.test(ch)?0.95:/\s/.test(ch)?0.3:0.56),0)*pt*0.3528;
@@ -451,7 +461,7 @@ async function hxHwpBytes(blocks,page,title,basis,plain){
 /* 현재 화면 → 회의자료. 테스트와 버튼이 같이 쓴다. blob = .hwpx(예비), hxHwpBytes 로 .hwp 를 만든다. */
 function hxBuildView(root=document.getElementById('view')){
  const spec=hxReportOf(state.sect);if(!spec)throw new Error('이 화면은 한글 회의자료를 지원하지 않습니다.');
- const plan=hxPlan(hxCollect(root,spec),spec),{page,scale,blocks}=plan;
+ const plan=hxPlan(hxReorder(hxCollect(root,spec),spec),spec),{page,scale,blocks}=plan;
  const period=spec===HX_REPORTS.corpFunnel?(root.querySelector('.cf-period')?.innerText.trim()||`${DB.year}년`):`${DB.year}년 ${periodLabel()}`;
  const title=`문의 · 상담 | ${spec.name} — ${period}`;
  const basis=`그랜드썬 컨설팅 성과 대시보드 · 문의 접수월 기준 · ${v10Today()} 내려받음`;
