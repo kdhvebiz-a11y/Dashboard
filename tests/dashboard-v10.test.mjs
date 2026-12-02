@@ -458,14 +458,29 @@ assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxRep
  assert.ok(xmlBalanced(out.sec),'section0.xml 태그 짝');
  assert.ok(xmlBalanced(out.head),'header.xml 태그 짝');
  assert.deepEqual(out.missing,[[],[]],'본문이 쓰는 글자 모양 · 칸 바탕은 모두 header.xml 에 있다');
- assert.deepEqual(out.cnt,[0,0,'24'],'itemCnt 가 실제 개수와 같다 · 문단 모양 20+4');
+ assert.deepEqual(out.cnt,[0,0,'25'],'itemCnt 가 실제 개수와 같다 · 문단 모양 20+5');
+ assert.equal(run("hxMarkKeep([{type:'note'},{type:'table'},{type:'h2'},{type:'note'},{type:'table'},{type:'note'},{type:'h2'},{type:'li'},{type:'li'},{type:'h2'}]).map(b=>b.keep?1:0).join('')"),'1011001000','표 앞의 소제목 · 설명은 표와 함께(다음 문단과 함께), 표 뒤의 설명은 아님, 표 없는 묶음은 소제목만');
+ assert.equal(run("['월별 문의','컨설팅 담당자 월별 실적','마케팅 · 소개별 전환','선택 기간 실적 비교','2025년 월별 법인 문의'].map(t=>hxYearTitle(t,'2026')).join('|')"),
+  '2026년 월별 문의|2026년 컨설팅 담당자 월별 실적|마케팅 · 소개별 전환|선택 기간 실적 비교|2025년 월별 법인 문의','한 해 전체(월별) 표의 소제목 앞에 연도');
+ assert.ok(/<hh:paraPr id="24"[^>]*>.*?keepWithNext="1"/.test(out.head.slice(out.head.indexOf('<hh:paraPr id="24"'),out.head.indexOf('<hh:paraPr id="24"')+600)),'문단 모양 24 = 다음 문단과 함께');
  assert.equal(out.cols,'1,2/1,1/1,1,1/1,1,1','본문이 빈 「비율 비교」 열은 빠진다');
  assert.equal(out.minPt,1000,'덧붙인 글자 모양은 모두 10pt 이상(인쇄해서 읽히게)');
  assert.deepEqual([out.small,out.bigScale],[1,1],'문서가 길어도 글자는 줄이지 않는다');
  assert.ok(/^1\|[1-9]\d*\|true$/.test(out.plan),'2쪽을 넘으면 긴 표부터 줄을 뺀다(표마다 5줄은 남긴다): '+out.plan);
- assert.equal(out.fills,'#1F4E8C,#CCDDEE,#DCE8F7,#DD4444','머리글 남색 · 화면의 진한 머리글 색 · 칸 바탕 · 합계 줄');
- assert.equal(run("[hxHeadFill(''),hxHeadFill('#EEEEFF'),hxHeadFill('#99AABB'),hxHeadFill('#119977')].join()"),'#1F4E8C,#1F4E8C,#75828F,#119977','머리글 바탕: 옅으면 남색, 밝은 회색은 어둡게, 진한 색은 그대로');
- assert.deepEqual(out.ink,['1000 #FFFFFF','1000 #C62828','1000 #1558B0','1000 #117755','1000 #333333','1000 #000000'],'머리글 흰 글씨 · ▲ 빨강 · ▼ 파랑 · 화면 글자색 · 둘째 줄 · 합계');
+ assert.equal(out.fills,'#17365D,#CB3F3F,#E9ECEF,#FFDD80','머리글 남색 · 화면의 진한 머리글 색(흰 글씨가 읽히게 어둡게) · 합계 회색 · 비율 칸은 노랑~주황');
+ assert.equal(run("[hxHeadFill(''),hxHeadFill('#EEEEFF'),hxHeadFill('#99AABB'),hxHeadFill('#119977')].join()"),'#17365D,#17365D,#656F7A,#0F8264','머리글 바탕: 옅으면 남색, 그 밖은 흰 글씨가 4.5:1 이상 되도록 어둡게');
+ assert.ok(run("['#99AABB','#119977','#DD4444','#2266CC','#BB4477'].every(c=>hxContrast('#FFFFFF',hxHeadFill(c))>=4.5)"),'머리글 바탕과 흰 글씨의 명도 대비 4.5:1 이상');
+ assert.deepEqual(out.ink,['1000 #FFFFFF','1000 #C92A2A','1000 #1864AB','1000 #117755','1000 #333333','1000 #000000'],'머리글 흰 글씨 · ▲ 빨강 · ▼ 파랑 · 화면 글자색 · 둘째 줄 · 합계');
+ // 색 설계: 강조는 색 바탕 + 진한 글자, 어떤 조합이든 글자와 바탕의 명도 대비 4.5:1 이상(WCAG AA)
+ assert.equal(run(`(()=>{const cells=[];
+  for(const em of ['','max','min','rank1','rank2'])for(const bg of ['','#CCDDEE','#AABBDD','#FFEECC'])for(const kind of ['','head','total','on'])for(const c of ['','#117755','#2266CC','#CC4433','#FFFFFF','#FFE14D'])
+   cells.push(Object.assign(hxCell([{t:'152건',c},{t:'▲ 3.1p'},{t:'▼ 2.0p'},{t:'33.6%',c}],{kind,bg}),{em}));
+  cells.push(Object.assign(hxCell({t:'629 건',b:true,c:HX_COLOR.kpi,pt:HX_PT.kpi}),{fill:HX_COLOR.kpiFill}));
+  let worst=99;cells.forEach(cell=>{const look=hxCellLook(cell);look.lines.forEach(l=>{worst=Math.min(worst,hxContrast(l.color,look.fill||'#FFFFFF'));});});
+  const look=em=>hxCellLook(Object.assign(hxCell(['1,063건']),{em}));
+  return [worst>=4.5,look('max').fill,look('max').lines[0].bold,look('min').fill,look('min').lines[0].color,look('rank1').fill,look('rank2').fill,hxCellLook(hxCell(['27.8%'],{bg:'#DDEEFF'})).fill,hxCellLook(hxCell(['27.8%'],{bg:'#AACCEE'})).fill,hxCellLook(hxCell(['x'],{bg:'#FFEECC'})).fill,hxCellLook(hxCell([{t:'그랜드썬',c:'#2266CC'}],{kind:'head'})).fill].join('|');})()`),
+  'true|#FFE14D|true|#FFD9CF|#A3180B|#C4EBD7|#CFE6FA|#FFF1B8|#FFC247|#FFEECC|#2266CC','최고 노랑 · 최저 연빨강 · 1위 청록 · 2위 하늘 · 열 지도 노랑~주황 · 따뜻한 바탕은 그대로 · 법인 머리글은 그 색');
+ assert.deepEqual(JSON.parse(run("JSON.stringify(hxTitleParts('문의 · 상담 | 사업형태 — 2026년 11월'))")),{main:'문의 · 상담 | 사업형태 — ',period:'2026년 11월'},'제목 = 앞부분(남색) + 기간(주홍)');
  assert.deepEqual(out.trim,['사업형태,공장,토지,합계','건수가 많은 2줄만 넣었습니다 — 그 밖 1줄은 대시보드에서 확인','연도,2025년,2026년','최근 2개 연도만 넣었습니다 — 그 앞 1개 연도는 대시보드에서 확인'],'줄 빼기: 작은 값부터 · 연도는 오래된 해부터');
  assert.deepEqual(out.wide,['문의/(비중)','미팅/미팅률','1,530/(85.7%)','1/0.1%'],'넓은 표: 문의 = 건수/(비중), 미팅 · 계약 = 건수/비율');
  assert.ok(out.sec.includes('landscape="WIDELY"')&&out.sec.includes('header="0" footer="0"'),'세로 A4 · 머리말 없음');

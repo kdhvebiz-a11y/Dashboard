@@ -57,7 +57,7 @@ async function check(bytes,label){
 const tpl=await check(hwpB64(b64),'양식 파일(한글이 저장) 구조');
 // 2) 만든 문서
 const head=t=>hxCell(t,{kind:'head'});
-const blocks=[{type:'note',text:'설명 <특수> & "따옴표"'},{type:'h2',text:'사업형태별 문의건수'},{type:'li',head:'요약',text:'토지 33.6%'},{type:'p',text:''},
+const blocks=[{type:'note',text:'설명 <특수> & "따옴표"'},{type:'h2',text:'사업형태별 문의건수',keep:true},{type:'li',head:'요약',text:'토지 33.6%',keep:true},{type:'p',text:''},
  {type:'table',note:'건수가 많은 2줄만 넣었습니다',rows:[[hxCell('구분',{kind:'head',rs:2}),hxCell('2026년',{kind:'head',cs:2,bg:'#DD4444'}),head('증감')],[head('건수'),head('비율'),head('p')],
   [hxCell({t:'토지',b:true},{align:'left'}),hxCell(['152건','33.6%'],{bg:'#CCDDEE'}),hxCell('33.6%'),hxCell('▲ 11.4p')],[hxCell('임대',{align:'left'}),hxCell([{t:'20건',c:'#117755'}]),hxCell([]),hxCell('▼ 4.4p')],
   [hxCell('합계',{kind:'total'}),hxCell('172',{kind:'total'}),hxCell('100%',{kind:'total'}),hxCell([],{kind:'total'})]]},
@@ -69,6 +69,9 @@ for(const orient of ['portrait','landscape']){
  // 양식에서 건드리지 않는 스트림은 그대로(파일 머리말 = 한글 버전 표시 포함)
  for(const e of tpl.doc.entries){if(e.type!==2||/DocInfo|Section0|PrvText|PrvImage/.test(e.path))continue;assert.deepEqual(out.doc.entries.find(x=>x.path===e.path)?.data,e.data,'그대로 둔 스트림: '+e.path);}
  assert.deepEqual([out.tables,out.cells],[2,24],'표 2개 · 칸 24개(합친 칸 포함)');
+ {const t=out.recs[1].data,cs=out.recs.find(r=>r.tag===68).data,at=hwpU32(cs,8);
+  assert.equal(cs.length,16,'제목 = 글자 모양 2개(앞부분 남색 · 기간 주홍)');
+  let tail='';for(let o=at*2;o<t.length-2;o+=2)tail+=String.fromCharCode(hwpU16(t,o));assert.equal(tail,'2026년 11월','기간 글자 모양이 시작하는 자리');}
  assert.ok(out.texts[0].endsWith('문의 · 상담 | 사업형태 — 2026년 11월')&&out.texts.includes('설명 <특수> & "따옴표"')&&out.texts.includes('■ 사업형태별 문의건수')&&out.texts.includes('▪ 요약  토지 33.6%'),'제목 · 설명 · 소제목 · 요약 문장');
  assert.ok(out.texts.includes('전체 대비 81.2%')&&out.texts.includes('마케팅 · 461 · 소개 · 50'),'카드 설명은 줄마다 따로');
  // 쪽: A4, 여백 12mm, 가로면 방향 비트
@@ -77,10 +80,15 @@ for(const orient of ['portrait','landscape']){
  // 덧붙인 글자 모양: 모두 10pt 이상, 머리글 흰 글씨 · ▲ 빨강 · ▼ 파랑(COLORREF = BBGGRR)
  const added=out.info.filter(r=>r.tag===21).slice(tpl.nCS),colors=added.map(r=>hwpU32(r.data,52));
  assert.ok(added.length>=6&&added.every(r=>hwpU32(r.data,42)>=1000),'덧붙인 글자는 모두 10pt 이상');
- assert.ok([0xffffff,0x2828c6,0xb05815,0x557711].every(c=>colors.includes(c)),'흰색 · 빨강 · 파랑 · 화면 글자색');
+ assert.ok([0xffffff,0x2a2ac9,0xab6418,0x557711,0x0c59e8,0x0f48d9].every(c=>colors.includes(c)),'흰색 · ▲ 빨강 · ▼ 파랑 · 화면 글자색 · 소제목 표시(주황) · 제목의 기간(주홍)');
  // 덧붙인 칸 바탕: 남색 머리글 · 화면의 진한 머리글 색 · 칸 바탕 · 합계 줄
  const fills=out.info.filter(r=>r.tag===20).slice(tpl.nBF).filter(r=>r.data.length===53).map(r=>hwpU32(r.data,36));
- assert.deepEqual([...fills].sort((a,b)=>a-b),[0x8c4e1f,0xeeddcc,0xf7e8dc,0x4444dd].sort((a,b)=>a-b),'칸 바탕색'); // [...] = 테스트 쪽 배열로(vm 안에서 만든 배열은 원형이 달라 비교가 어긋난다)
+ assert.deepEqual([...fills].sort((a,b)=>a-b),[0x5d3617,0x80ddff,0xefece9,0x3f3fcb].sort((a,b)=>a-b),'칸 바탕색: 남색 머리글 · 열 지도 노랑 · 합계 회색 · 화면의 머리글 색(어둡게)'); // [...] = 테스트 쪽 배열로(vm 안에서 만든 배열은 원형이 달라 비교가 어긋난다)
+ // 표 앞의 소제목 · 요약은 「다음 문단과 함께」(문단 모양 속성 bit 17) — 표만 다음 쪽으로 넘어가고 제목이 앞 쪽에 남지 않게
+ const shapes=out.info.filter(r=>r.tag===25),keepIds=shapes.map((r,ix)=>(hwpU32(r.data,0)>>>17)&1?ix:-1).filter(ix=>ix>=tpl.nPS);
+ assert.equal(keepIds.length,1,'다음 문단과 함께 문단 모양 1개');
+ const shapeOf=text=>{const k=out.recs.findIndex(r=>r.tag===67&&hwpParaText(r.data)===text);return hwpU16(out.recs[k-1].data,8);};
+ assert.deepEqual([shapeOf('■ 사업형태별 문의건수'),shapeOf('▪ 요약  토지 33.6%'),shapeOf('설명 <특수> & "따옴표"')===keepIds[0]],[keepIds[0],keepIds[0],false],'소제목 · 요약은 표와 묶이고, 표와 무관한 글은 그대로');
  // 칸 안쪽 여백(위아래 넉넉하게)
  const cell=out.recs.find(r=>r.tag===72).data;assert.deepEqual([hwpU16(cell,24),hwpU16(cell,26),hwpU16(cell,28),hwpU16(cell,30)],[HX_PAD.x,HX_PAD.x,HX_PAD.y,HX_PAD.y],'칸 여백');
  assert.equal(HX_PAD.y,283,'칸 위아래 여백 1mm — 한글에서 Ctrl+↓ 한 번(줄마다 +1mm)에 맞춘 값');
