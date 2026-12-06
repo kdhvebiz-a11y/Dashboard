@@ -42,4 +42,11 @@ recs.forEach((r,k)=>{if(r.tag!==0x48)return;const n=r.data[0]|(r.data[1]<<8);let
 // 압축 스트림 끝에 CRC32 + 원본 크기(한글 형식)
 const z=b.entries.find(e=>e.path==='BodyText/Section0').data,sizeTrailer=(z[z.length-4]|(z[z.length-3]<<8)|(z[z.length-2]<<16)|(z[z.length-1]<<24))>>>0;
 assert.equal(sizeTrailer,(await hwpInflate(z)).length,'deflate trailer carries the uncompressed size');
+// 4. 특이사항에 적은 글이 여러 줄이면 줄마다 한 문단(' - …')으로 들어간다
+{
+ const out2=await hwpFillSalesMinutes(tpl,{...fill,special:{heading:'4. 특이사항',lines:[' - 첫째 건 회신 대기',' - 둘째 건 현장 재방문 예정']}});
+ const recs2=hwpRecords(await hwpInflate(cfbRead(out2).entries.find(e=>e.path==='BodyText/Section0').data)),paras2=hwpParagraphs(recs2),texts2=paras2.map(p=>p.text),k=texts2.lastIndexOf('4. 특이사항');
+ assert.ok(k>0&&texts2[k+1]===' - 첫째 건 회신 대기'&&texts2[k+2]===' - 둘째 건 현장 재방문 예정','typed special lines follow the heading in order');
+ const lv=paras2[k].level;assert.equal(paras2.filter(p=>p.level===lv).at(-1).text,' - 둘째 건 현장 재방문 예정','last typed line is the last paragraph of the cell');
+}
 console.log('PASS: hwp minutes template fill ('+checked+' paragraphs)');

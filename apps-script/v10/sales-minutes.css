@@ -230,6 +230,11 @@ body.sm-mode #periodbar,body.sm-mode #basisNote{display:none!important}
 .sm-src{font-style:normal;flex:none;font-size:11px;font-weight:800;padding:1px 6px;border-radius:8px;margin-left:auto}
 .sm-src-gs{background:#cdddf4;color:#1849a9}.sm-src-sp{background:#e9c6ec;color:#6b2a70}.sm-src-ref{background:#f5dcc4;color:#8a4b00}.sm-src-ugs{background:#fff0bd;color:#7a5a00}
 
-/* 4. 특이사항: 제목 + '-' 한 줄(한글에서 직접 적는 자리) */
+/* 4. 특이사항: 제목 + 직접 적는 글상자(주차별로 기억). 복사 · 한글 파일에는 줄마다 ' - ' 를 붙인 글이 들어간다(.minutes-special-copy 는 화면에서 숨김) */
 .sales-minutes-report .minutes-special-title{margin-top:26px}
 .sales-minutes-report .minutes-special{min-height:1.6em;padding-left:6px}
+.sales-minutes-report .minutes-special-edit{display:block;margin:4px 0 2px}
+.sales-minutes-report .minutes-special-edit textarea{display:block;width:100%;min-height:84px;padding:10px 12px;border:2px dashed #adc9ee;border-radius:10px;background:#f6f9ff;color:var(--ink);font-family:inherit;font-size:15px;font-weight:500;line-height:1.7;resize:vertical;box-sizing:border-box}
+.sales-minutes-report .minutes-special-edit textarea:focus{outline:none;border-style:solid;border-color:#2364d2;background:#fff}
+.sales-minutes-report .minutes-special-edit textarea::placeholder{color:#8a97a8;font-weight:500}
+@media print{.sales-minutes-report .minutes-special-edit{display:none}.sales-minutes-report .minutes-special-copy[hidden]{display:block!important}}

@@ -311,6 +311,18 @@ function smMinuteEntryParts(value){
 function smMinuteSummaryLine(label,rows){
  return `<li><b>${esc(label)}</b> - ${rows.map(([name,value])=>`${esc(name)} ${i(value)}건`).join(', ')||'자료 없음'}</li>`;
 }
+// 4. 특이사항: 회의록 미리보기의 글상자에 직접 적는다(2026-12-07). 주차(문의 주차 키)별로 따로 기억해 다음 주 보고에 지난 주 글이 따라오지 않는다.
+// 한 줄 = 한 가지. 줄 앞에 직접 넣은 「-」「·」는 떼고, 복사 · 한글 파일에서는 줄마다 「 - 」를 붙인다. 비어 있으면 전처럼 「 - 」 한 줄.
+salesMeetingState.special=store.get('v10_salesMeetingSpecial',{})||{};
+function smSpecialText(key){return String(salesMeetingState.special[key]||'');}
+function smSpecialLines(key){return smSpecialText(key).split(/\r?\n/).map(line=>line.replace(/^\s*[-–—·•ㆍ]\s*/,'').trim()).filter(Boolean);}
+function smSetSpecial(key,value){
+ if(!key)return;const text=String(value||'').slice(0,2000);
+ if(text.trim())salesMeetingState.special[key]=text;else delete salesMeetingState.special[key];
+ const keys=Object.keys(salesMeetingState.special).sort();while(keys.length>60)delete salesMeetingState.special[keys.shift()]; // 오래된 주차부터 정리(키가 연-월-주 순)
+ store.set('v10_salesMeetingSpecial',salesMeetingState.special);
+}
+const smSpecialCopyHtml=key=>{const lines=smSpecialLines(key);return (lines.length?lines:['']).map(line=>`<div class="minutes-special">&nbsp;-&nbsp;${esc(line)}</div>`).join('');};
 // 미팅가망 목록에서 뺄 번호(주차별로 기억). 회의록 미리보기·복사·한글 파일 모두 남긴 번호만 쓴다.
 salesMeetingState.hidden=store.get('v10_salesMeetingHidden',{})||{};
 const smHiddenKey=meeting=>`${meeting?.year||''}-${meeting?.week||''}`;
@@ -328,7 +340,7 @@ function smMinutesReport(inquiry,detail,meeting){
  const extra=salesMeetingState.extra?`<p class="minutes-extra">※${esc(salesMeetingState.extra)}</p>`:'';
  const actions=salesMeetingState.actions?`<h3>5. 후속 조치</h3><div class="minutes-actions">${esc(salesMeetingState.actions).replace(/\n/g,'<br>')}</div>`:'';
  const matched=smDetailMeetingMatch(detail,meeting),mismatch=matched?'':`<p class="minutes-period-warning">※ 문의 주차와 미팅 원본의 날짜가 다릅니다. 각 제목의 기간을 확인하세요.</p>`;
- return `<section id="salesMinutesCopy" class="sales-minutes-report"><h2 class="minutes-report-title"><span>■</span>컨설팅-${esc(salesMeetingState.reporter)}</h2><div class="minutes-report-box"><div class="minutes-box-title">* 컨설팅 내용</div><div class="minutes-period-basis"><b>문의 ${esc(detail.year)}년 ${i(detail.month)}월 ${i(detail.week)}주차</b><span>${esc(smPeriodLabel(detail.period))} · 월~금</span><b>미팅 ${esc(meeting.year)}년 ${i(meeting.week)}주차</b><span>${esc(smPeriodLabel(meeting.period))} · ${meeting.basis==='ledger'?'실제 미팅 원장':'원본 기준'}</span></div>${mismatch}<h3>1. 유입별 문의건수 <span>[ ${i(detail.month)}월 ${i(detail.week)}주 진행사항 (${esc(detail.period)}) ]</span></h3>${smMinuteInquiryTable(detail,sources)}<h3>2. 사업형태별 문의건수</h3>${smMinuteTopTable(detail,sources)}${extra}<h3>3. 미팅가망</h3><ol class="minutes-meeting-list">${entries.length?entries.map(entry=>`<li><span>${esc(entry.main)}</span>${entry.note?`<strong>${esc(entry.note)}</strong>`:''}</li>`).join(''):'<li><span>해당 기간 실제 미팅 없음</span></li>'}</ol><ul class="minutes-summary">${smMinuteSummaryLine('유입별 미팅가망',meeting.summary.source)}${smMinuteSummaryLine('지역별 대응예정',meeting.summary.branch)}${smMinuteSummaryLine('문의',meeting.summary.relation)}${smMinuteSummaryLine('설치장소',meeting.summary.site)}${smMinuteSummaryLine('미팅가망 및 확정',meeting.summary.status)}</ul><h3 class="minutes-special-title">4. 특이사항</h3><div class="minutes-special">&nbsp;-&nbsp;</div>${actions}</div></section>`;
+ return `<section id="salesMinutesCopy" class="sales-minutes-report"><h2 class="minutes-report-title"><span>■</span>컨설팅-${esc(salesMeetingState.reporter)}</h2><div class="minutes-report-box"><div class="minutes-box-title">* 컨설팅 내용</div><div class="minutes-period-basis"><b>문의 ${esc(detail.year)}년 ${i(detail.month)}월 ${i(detail.week)}주차</b><span>${esc(smPeriodLabel(detail.period))} · 월~금</span><b>미팅 ${esc(meeting.year)}년 ${i(meeting.week)}주차</b><span>${esc(smPeriodLabel(meeting.period))} · ${meeting.basis==='ledger'?'실제 미팅 원장':'원본 기준'}</span></div>${mismatch}<h3>1. 유입별 문의건수 <span>[ ${i(detail.month)}월 ${i(detail.week)}주 진행사항 (${esc(detail.period)}) ]</span></h3>${smMinuteInquiryTable(detail,sources)}<h3>2. 사업형태별 문의건수</h3>${smMinuteTopTable(detail,sources)}${extra}<h3>3. 미팅가망</h3><ol class="minutes-meeting-list">${entries.length?entries.map(entry=>`<li><span>${esc(entry.main)}</span>${entry.note?`<strong>${esc(entry.note)}</strong>`:''}</li>`).join(''):'<li><span>해당 기간 실제 미팅 없음</span></li>'}</ol><ul class="minutes-summary">${smMinuteSummaryLine('유입별 미팅가망',meeting.summary.source)}${smMinuteSummaryLine('지역별 대응예정',meeting.summary.branch)}${smMinuteSummaryLine('문의',meeting.summary.relation)}${smMinuteSummaryLine('설치장소',meeting.summary.site)}${smMinuteSummaryLine('미팅가망 및 확정',meeting.summary.status)}</ul><h3 class="minutes-special-title">4. 특이사항</h3><label class="minutes-special-edit"><textarea id="salesMeetingSpecial" data-sm-special-key="${esc(smDetailKey(detail))}" maxlength="2000" rows="${Math.max(3,smSpecialText(smDetailKey(detail)).split('\n').length+1)}" placeholder="여기에 특이사항을 적으세요 · 한 줄에 한 가지씩 (복사 · 한글 파일에는 줄마다 「 - 」가 붙습니다)" aria-label="4. 특이사항">${esc(smSpecialText(smDetailKey(detail)))}</textarea></label><div id="salesMeetingSpecialCopy" class="minutes-special-copy" hidden>${smSpecialCopyHtml(smDetailKey(detail))}</div>${actions}</div></section>`;
 }
 // 별도 사업 메모: 한전수전합리화사업 건수·제안 건수만 숫자로 입력 → "한전수전합리화사업 - N건 (제안M건)" 문장으로 회의록에 들어간다.
 function smKepco(){const m=txt(salesMeetingState.extra).match(/(\d+)\s*건\s*\(\s*제안\s*(\d+)\s*건\s*\)/);return {count:m?Number(m[1]):0,proposal:m?Number(m[2]):0};}
@@ -368,6 +380,7 @@ function easySalesMeeting(){
 function smPrepareClipboard(root){
  const clone=root.cloneNode(true);
  clone.querySelectorAll('select,label,.sales-note').forEach(node=>node.remove());
+ clone.querySelectorAll('.minutes-special-copy').forEach(node=>node.removeAttribute('hidden')); // 4. 특이사항: 화면의 글상자 대신 「 - 줄」로
  clone.querySelectorAll('section').forEach(node=>node.setAttribute('style','margin:0 0 22px;padding:18px;border:1px solid #b9c5d6;border-radius:8px;font-family:Malgun Gothic,Arial,sans-serif;color:#14243a;background:#fff;'));
  clone.querySelectorAll('h3').forEach(node=>node.setAttribute('style','margin:0 0 8px;font-size:20px;'));
  clone.querySelectorAll('h4').forEach(node=>node.setAttribute('style','margin:16px 0 7px;font-size:16px;'));
@@ -442,7 +455,7 @@ function smHwpFill(){
  const extra=txt(root.querySelector('.minutes-extra')?.textContent).replace(' - ',' – ');
  const items=[...root.querySelectorAll('.minutes-meeting-list li')].map(li=>({text:txt(li.querySelector('span')?.textContent),note:txt(li.querySelector('strong')?.textContent)})).filter(it=>it.text&&it.text!=='해당 기간 실제 미팅 없음');
  const summary=[...root.querySelectorAll('.minutes-summary li')].map(li=>'ㆍ'+txt(li.textContent).replace(/^유입별 미팅가망 -/,'유입별 미팅가망건 –').replace(/^지역별 대응예정 -/,'지역별 대응예정건 –').replace(' - ',' – '));
- return {reporter:salesMeetingState.reporter,heading1:h1,table1,table2,extra,items,summary,heading3:'3. 미팅가망',special:{heading:'4. 특이사항',lines:[' - ']},preview:txt(root.innerText||root.textContent).slice(0,1500)};
+ return {reporter:salesMeetingState.reporter,heading1:h1,table1,table2,extra,items,summary,heading3:'3. 미팅가망',special:{heading:'4. 특이사항',lines:(lines=>lines.length?lines.map(line=>' - '+line):[' - '])(smSpecialLines(root.querySelector('#salesMeetingSpecial')?.dataset.smSpecialKey||salesMeetingState.detailKey))},preview:txt(root.innerText||root.textContent).slice(0,1500)};
 }
 async function smDownloadHwp(){
  const status=$('#salesCopyStatus');
@@ -482,6 +495,12 @@ document.addEventListener('change',event=>{
  if(event.target.id==='salesMeetingWeek'){salesMeetingState.detailKey=txt(event.target.value);store.set('v10_salesMeetingDetailKey',salesMeetingState.detailKey);render();return;}
  const setting={salesMeetingReporter:['reporter','v10_salesMeetingReporter'],salesMeetingExtra:['extra','v10_salesMeetingExtra'],salesMeetingActions:['actions','v10_salesMeetingActions']}[event.target.id];
  if(!setting)return;salesMeetingState[setting[0]]=txt(event.target.value);store.set(setting[1],salesMeetingState[setting[0]]);render();
+});
+document.addEventListener('input',event=>{
+ const box=event.target;if(!box||box.id!=='salesMeetingSpecial')return;
+ const key=box.dataset.smSpecialKey;smSetSpecial(key,box.value);
+ const copy=document.getElementById('salesMeetingSpecialCopy');if(copy)copy.innerHTML=smSpecialCopyHtml(key);
+ box.style.height='auto';box.style.height=Math.max(84,box.scrollHeight+2)+'px'; // 줄이 늘면 글상자도 늘린다
 });
 document.addEventListener('click',event=>{const button=event.target.closest?.('[data-sales-copy]');if(button)smCopyReport(button.dataset.salesCopy);});
 document.addEventListener('change',event=>{if(event.target.id!=='smKepcoCount'&&event.target.id!=='smKepcoProposal')return;const k=smKepco();smSetKepco(event.target.id==='smKepcoCount'?event.target.value:k.count,event.target.id==='smKepcoProposal'?event.target.value:k.proposal);render();});

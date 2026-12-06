@@ -24,4 +24,20 @@ assert.ok(source.includes('미팅26 시트의 N1:AE70'),'missing-source error is
 assert.ok(source.includes('보고 주차 선택'),'sales meeting report exposes week selection above the preview');
 assert.ok(source.includes('smDetailMeetingMatch'),'inquiry and meeting periods are paired by dates');
 assert.ok(source.includes('minutes-period-basis'),'copied minutes state both inquiry and meeting week ranges');
+// 4. 특이사항: 미리보기에서 직접 적고(주차별 저장), 복사 · 한글 파일에는 줄마다 ' - ' 가 붙는다
+assert.ok(source.includes('id="salesMeetingSpecial"')&&source.includes('v10_salesMeetingSpecial')&&source.includes('data-sm-special-key'),'special notes are typed in the preview and stored per week');
+assert.ok(source.includes("clone.querySelectorAll('.minutes-special-copy')")&&source.includes("lines.map(line=>' - '+line):[' - ']"),'copy and hwp use dash-prefixed lines, a lone dash when empty');
+{
+ const vm=await import('node:vm');const saved={};
+ const ctx=vm.createContext({store:{get:(k,d)=>saved[k]??d,set:(k,v)=>{saved[k]=JSON.parse(JSON.stringify(v));}},esc:t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'),salesMeetingState:{}});
+ const from=source.indexOf("salesMeetingState.special=store.get"),to=source.indexOf('// 미팅가망 목록에서 뺄 번호');
+ vm.runInContext(source.slice(from,to),ctx);
+ const run=code=>vm.runInContext(code,ctx);
+ run("smSetSpecial('2026-12-1-2026-11-30','- 첫째 건 회신 대기\\n\\n  · 둘째 <건>\\n셋째')");
+ assert.equal(run("smSpecialLines('2026-12-1-2026-11-30').join('|')"),'첫째 건 회신 대기|둘째 <건>|셋째','one item per line, typed bullets stripped, blank lines dropped');
+ assert.equal(run("smSpecialLines('2026-12-2-2026-12-07').length"),0,'another week starts empty');
+ assert.equal(run("smSpecialCopyHtml('2026-12-1-2026-11-30')"),'<div class="minutes-special">&nbsp;-&nbsp;첫째 건 회신 대기</div><div class="minutes-special">&nbsp;-&nbsp;둘째 &lt;건></div><div class="minutes-special">&nbsp;-&nbsp;셋째</div>','copy lines are escaped');
+ assert.equal(run("smSpecialCopyHtml('none')"),'<div class="minutes-special">&nbsp;-&nbsp;</div>','empty note keeps the lone dash line');
+ run("smSetSpecial('2026-12-1-2026-11-30','  ')");assert.deepEqual(Object.keys(saved.v10_salesMeetingSpecial),[],'clearing the box removes the stored note');
+}
 console.log('PASS: sales meeting data source, navigation and Hangul copy UI');
