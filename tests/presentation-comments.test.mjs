@@ -75,7 +75,21 @@ assert.equal(afterClear.hasPrevious,true,'a save after clearing still keeps the 
 assert.equal(context.restorePresentationComment(2026,9).text,'수정된 9월 코멘트');
 
 // Validation and chunking.
-assert.throws(()=>context.savePresentationComment({year:2026,month:13,text:'x'}),/월을 확인/);
+assert.throws(()=>context.savePresentationComment({year:2026,month:14,text:'x'}),/월을 확인/);
+assert.throws(()=>context.savePresentationComment({year:2026,month:-1,text:'x'}),/월을 확인/);
+// Yearly records: month 0 = annual presentation comment, month 13 = that year's goals. They never show up as months.
+const monthsBeforeYearly=JSON.stringify(context.listPresentationCommentMonths(2026));
+assert.equal(context.savePresentationComment({year:2026,month:0,text:'연간 종합분석'}).text,'연간 종합분석');
+assert.equal(context.savePresentationComment({year:2027,month:13,text:'{"version":1,"meetingWeekly":20}'}).locked,true);
+assert.equal(get(2026,0).text,'연간 종합분석');
+assert.equal(get(2027,13).text,'{"version":1,"meetingWeekly":20}');
+assert.equal(get(2026,13).text,'','another year keeps its own goal record');
+assert.equal(JSON.stringify(context.listPresentationCommentMonths(2026)),monthsBeforeYearly,'yearly records are not listed as months');
+assert.deepEqual(JSON.parse(JSON.stringify(context.listPresentationCommentMonths(2027))),[],'a goal record alone is not a month');
+assert.throws(()=>context.savePresentationComment({year:2026,month:0,text:'몰래 바꿈'}),/2026년 연간 발표 코멘트는 확정 상태/);
+assert.throws(()=>context.savePresentationComment({year:2027,month:13,text:'{}'}),/2027년 목표는 확정 상태/);
+assert.equal(context.savePresentationComment({year:2027,month:13,text:'{"version":1,"meetingWeekly":18}',force:true}).hasPrevious,true);
+assert.equal(context.restorePresentationComment(2027,13).text,'{"version":1,"meetingWeekly":20}');
 assert.throws(()=>context.savePresentationComment({year:2026,month:9,text:'x'.repeat(10001),force:true}),/10000자/);
 const longText='한글😀'.repeat(1250);
 context.savePresentationComment({year:2026,month:9,text:longText,force:true});

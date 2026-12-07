@@ -84,4 +84,32 @@
  body.print-deck .main :is(.v10-table,.tblwrap) table{font-size:12px;min-width:0!important}
  body.print-deck .main :is(.v10-table,.tblwrap) :is(th,td){padding:5px 5px;font-size:12px}
  body.print-deck .v10-note{margin:6px 0}
+ /* 연간 실적발표 (2026-12-07) */
+ body.print-deck .perf-annual-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+ body.print-deck .perf-annual .perf-source-table :is(th,td){padding:4px 6px!important;font-size:13px!important}
+ body.print-deck .perf-annual .perf-source-table thead tr:first-child th[colspan]{font-size:14px!important;padding:5px!important}
+ body.print-deck .perf-annual .perf-source-table tbody tr:last-child :is(th,td){font-size:14px!important}
+ body.print-deck .perf-annual-compare .v10-note{margin:3px 0 0;font-size:10.5px}
+ body.print-deck .perf-annual-print .perf-inquiry-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+ body.print-deck .perf-annual-print .perf-inquiry-metrics dl>div{flex-wrap:nowrap}
+ body.print-deck .perf-annual-kpis .perf-source-card strong{font-size:24px}
+ body.print-deck .perf-annual-kpis .perf-source-card h3{font-size:14px}
+ body.print-deck .perf-annual-kpis .perf-source-card p{font-size:11px}
+ body.print-deck .perf-annual-gap{margin-top:10px}
+ body.print-deck .perf-annual-monthly .chartbox svg.chart{width:84%}
+ body.print-deck .perf-annual-monthly .perf-annual-table{break-before:page;padding-top:4mm}
+ body.print-deck .perf-annual-basis{margin:0 0 10px;padding:8px 12px;font-size:11.5px}
+ body.print-deck .perf-annual-table{break-inside:avoid}
+ body.print-deck .main .perf-annual-table :is(th,td){padding:3px 5px;font-size:12px}
+ body.print-deck .main .perf-annual-table tr.perf-total :is(th,td){font-size:12.5px}
+ body.print-deck .perf-annual-table th small{font-size:9.5px}
+ body.print-deck .perf-annual-table td small{font-size:10px;margin:0}
+ body.print-deck .perf-annual-bar{height:4px;margin-top:2px;width:70px}
+ body.print-deck .perf-annual-block{break-inside:avoid}
+ body.print-deck .perf-annual-staff th,body.print-deck .perf-annual-staff td{padding:4px 4px}
+ body.print-deck .perf-annual-staff td b{font-size:12px}
+ body.print-deck .perf-annual-staff td small{font-size:9.5px}
+ body.print-deck .perf-goal-editor{break-inside:avoid}
+ body.print-deck .main .perf-goal-table :is(th,td){padding:9px 8px;font-size:15px}
+ body.print-deck .perf-goal-table input,body.print-deck .perf-goal-value{font-size:17px}
 }

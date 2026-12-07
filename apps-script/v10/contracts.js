@@ -7,14 +7,17 @@ const contractCap=n=>n===null?'—':capS(n).replace('MW','MWp').replace(/kW$/,'k
 const contractSourceForYear=year=>CONTRACT_DATA.sources.find(s=>Number(s.reportYear)===Number(year));
 function contractGoal(category,months){
  const values=contractSourceForYear(DB.year)?.goals?.[category];
- return Array.isArray(values)?months.reduce((sum,m)=>sum+(Number(values[m-1])||0),0):null;
+ if(Array.isArray(values))return months.reduce((sum,m)=>sum+(Number(values[m-1])||0),0);
+ // 그 해 RPS 엑셀(정리base)에 월별 목표가 없으면, 연간 실적발표에서 저장한 연간 목표를 12로 나눠 쓴다. 2026-12-07
+ const annual=typeof easyYearContractGoal==='function'?easyYearContractGoal(DB.year,category):null;
+ return annual===null?null:annual*months.length/12;
 }
 function contractCategoryAggregate(months,category='전체'){
  const rows=CONTRACT_DATA.records.filter(r=>r.reportYear===Number(DB.year)&&months.includes(r.reportMonth)&&!r.cancelled&&(category==='전체'||r.category===category));
  return {rows,count:rows.length,capacity:v10Sum(rows,'capacity')};
 }
 function contractGoalProgress(){
- const year=Number(DB.year),annual=CONTRACT_ANNUAL_GOALS[year]??null;
+ const year=Number(DB.year),annual=CONTRACT_ANNUAL_GOALS[year]??(typeof easyYearContractGoal==='function'?easyYearContractGoal(year,'전체'):null);
  if(annual===null)return '';
  const ms=selMonths(),selected=contractAggregate(ms,{filtered:false}),all=contractAggregate(Array.from({length:12},(_,j)=>j+1),{filtered:false});
  const periodGoal=contractGoal('전체',ms);
@@ -169,16 +172,23 @@ v10Insights=function(){const c=contractAggregate(selMonths(),{filtered:false}),b
 VIEWS.report=VIEWS.insight=()=>{state.sect='presentation';return VIEWS.presentation();};
 const contractOldGoals=VIEWS.goal;
 // 목표관리: 마케팅(전체 문의) · 컨설팅(사업주 미팅) · 계약(직영·외주·입찰, 2026-10-29 '필드'에서 이름 변경) — 이번 주/이번 달/매월/올해 달성·미달성.
+// 기본값(2026년). 그 해 목표가 연간 실적발표에서 저장되어 있으면 그 값을 쓴다(goalBoardGoals).
 const GOAL_BOARD={marketing:{week:350,month:1516},consulting:{week:17,month:72}};
+function goalBoardGoals(){
+ const inquiry=typeof easyInquiryTargets==='function'?easyInquiryTargets():{weekly:GOAL_BOARD.marketing.week,monthly:GOAL_BOARD.marketing.month};
+ const week=typeof easyMeetingWeeklyGoal==='function'?easyMeetingWeeklyGoal():GOAL_BOARD.consulting.week;
+ return {marketing:{week:inquiry.weekly,month:inquiry.monthly},consulting:{week,month:typeof easyMeetingMonthlyGoal==='function'?easyMeetingMonthlyGoal():GOAL_BOARD.consulting.month}};
+}
 function goalBoardData(){
+ const board=goalBoardGoals();
  const year=Number(DB.year),today=v10Today(),thisYear=Number(today.slice(0,4))===year,nowM=thisYear?Number(today.slice(5,7)):12;
  const months=Array.from({length:12},(_,j)=>j+1),agg=months.map(m=>m<=nowM?v10Aggregate([m]):null);
  const ct=cat=>months.map(m=>m<=nowM?contractCategoryAggregate([m],cat).capacity:null),goal=cat=>months.map(m=>contractGoal(cat,[m]));
  const rows=[
-  {k:'marketing',team:'마케팅',label:'전체 문의',unit:'건',goals:months.map(()=>GOAL_BOARD.marketing.month),acts:agg.map(a=>a?a.total:null)},
-  {k:'consulting',team:'컨설팅',label:'사업주 미팅',unit:'건',goals:months.map(()=>GOAL_BOARD.consulting.month),acts:agg.map(a=>a?a.actual:null)},
+  {k:'marketing',team:'마케팅',label:'전체 문의',unit:'건',goals:months.map(()=>board.marketing.month),acts:agg.map(a=>a?a.total:null)},
+  {k:'consulting',team:'컨설팅',label:'사업주 미팅',unit:'건',goals:months.map(()=>board.consulting.month),acts:agg.map(a=>a?a.actual:null)},
   ...['전체','직영','외주','입찰'].map(cat=>({k:'field-'+cat,team:'계약',label:cat==='전체'?'계약 전체':cat,unit:'kW',sub:cat!=='전체',goals:goal(cat),acts:ct(cat)}))];
- return {year,thisYear,nowM,months,rows};
+ return {year,thisYear,nowM,months,rows,board};
 }
 const goalFmt=(n,unit)=>n===null||n===undefined?'—':unit==='kW'?(n>=1000?d1(n/1000)+'MW':i(Math.round(n))+'kW'):i(n)+'건';
 const goalCls=(rate,live)=>rate===null?'':rate>=100?'ok':live?'live':rate>=70?'warm':'low';
@@ -198,8 +208,8 @@ function goalBoard(){
  const annualNote=(r)=>{const g=sum(r.goals,D.months),a=sum(r.acts,ytd);return `연간 목표 ${goalFmt(g,r.unit)} 중 ${g?d1(a/g*100):'—'}%`;};
  const wkLabel=wk?`이번 주 (${wk.w}주)`:'이번 주';
  const cards=`<div class="gb-cards">`
-  +card('마케팅','전체 문의 · 주 350건 · 월 1,516건',V10.colors[0],(wk?line(wkLabel,wk.inq,GOAL_BOARD.marketing.week,'건',true,`${cwLabel(wk.range.start,wk.range.end)} 월~금 · 말 시트 주차 표`):'')+line(label,sum(mk.acts,sel),sum(mk.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(mk.acts,ytd),sum(mk.goals,ytd),'건',false,annualNote(mk)))
-  +card('컨설팅','사업주 미팅 · 주 17건 · 월 72건',V10.colors[3],(wk?line(wkLabel,wk.meet,GOAL_BOARD.consulting.week,'건',true,`${cwLabel(wk.range.meetingStart,wk.range.meetingEnd)} 금~목 · 주간 업무 진행사항`):'')+line(label,sum(cs.acts,sel),sum(cs.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(cs.acts,ytd),sum(cs.goals,ytd),'건',false,annualNote(cs)))
+  +card('마케팅',`전체 문의 · 주 ${i(D.board.marketing.week)}건 · 월 ${i(D.board.marketing.month)}건`,V10.colors[0],(wk?line(wkLabel,wk.inq,D.board.marketing.week,'건',true,`${cwLabel(wk.range.start,wk.range.end)} 월~금 · 말 시트 주차 표`):'')+line(label,sum(mk.acts,sel),sum(mk.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(mk.acts,ytd),sum(mk.goals,ytd),'건',false,annualNote(mk)))
+  +card('컨설팅',`사업주 미팅 · 주 ${i(D.board.consulting.week)}건 · 월 ${i(D.board.consulting.month)}건`,V10.colors[3],(wk?line(wkLabel,wk.meet,D.board.consulting.week,'건',true,`${cwLabel(wk.range.meetingStart,wk.range.meetingEnd)} 금~목 · 주간 업무 진행사항`):'')+line(label,sum(cs.acts,sel),sum(cs.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(cs.acts,ytd),sum(cs.goals,ytd),'건',false,annualNote(cs)))
   +card('계약','계약 용량 · 직영·외주·입찰 월 목표',V10.colors[4],line(`${label} 계약 전체`,sum(fa.acts,sel),sum(fa.goals,sel),'kW',live)
     +`<div class="gb-teams">${['직영','외주','입찰'].map(cat=>{const r=R('field-'+cat),g=sum(r.goals,sel),a=sum(r.acts,sel),rate=g?a/g*100:null,yg=sum(r.goals,ytd),ya=sum(r.acts,ytd),yr=yg?ya/yg*100:null;return `<div class="gb-team"><b>${cat}</b><span>${label} <em class="${goalCls(rate,live)}">${rate===null?'—':d1(rate)+'%'}</em><small>${goalFmt(a,'kW')} / ${goalFmt(g,'kW')}</small></span><span>누적 <em class="${goalCls(yr,false)}">${yr===null?'—':d1(yr)+'%'}</em><small>${goalFmt(ya,'kW')} / ${goalFmt(yg,'kW')}</small></span></div>`;}).join('')}</div>`
     +line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(fa.acts,ytd),sum(fa.goals,ytd),'kW',false,annualNote(fa)))

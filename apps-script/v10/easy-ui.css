@@ -591,3 +591,63 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 /* 한글 파일 내려받기 버튼: 오른쪽 위 「시트 연결」 옆 (2026-12-01) */
 .topbar .easy-hwpx-download{margin-right:10px;min-height:40px;padding:10px 16px;font-size:15px;font-weight:800;background:#1849a9;color:#fff;border-color:#1849a9}
 .topbar .easy-hwpx-download:hover{background:#2364d2;border-color:#2364d2}
+/* 연간 실적발표 (annual-deck.js) 2026-12-07 */
+.perf-mode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.perf-mode .easy-goalmode{margin-bottom:0}
+.perf-mode .easy-goalmode button{font-size:16px;font-weight:700;padding:11px 22px}
+.perf-mode>span{color:var(--muted);font-size:14px}
+.perf-rate{font-weight:800;font-variant-numeric:tabular-nums}.perf-rate.ok{color:#0e6c4c}.perf-rate.warm{color:#a86b00}.perf-rate.low{color:#c0392b}
+.perf-annual-gap{margin-top:22px}
+.perf-sub-title>small{margin-left:12px;font-size:12.5px;font-weight:500;color:var(--muted)}
+.perf-annual-table th small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+.perf-annual-table td small.perf-inline{display:inline;margin:0 0 0 4px}
+.perf-annual-staff tbody tr:not(.perf-staff-month-total) td :is(b,small){display:inline}
+.perf-annual-staff tbody tr:not(.perf-staff-month-total) td small{margin-left:6px}
+.perf-annual-staff tbody tr:not(.perf-staff-month-total) td{white-space:nowrap}
+.perf-annual-staff thead tr:nth-child(2) th:first-child{width:auto}
+.perf-annual-print-top{grid-column:1/-1}
+.perf-annual-basis{margin:0 0 16px}
+.perf-annual-table{margin-bottom:6px}
+.perf-annual-table table{width:100%}
+.perf-annual-table th,.perf-annual-table td{text-align:center!important;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px;padding:9px 8px}
+.perf-annual-table thead th{font-size:14px}
+.perf-annual-table tbody td:first-child,.perf-annual-table tbody th:first-child{font-weight:750;color:#193e71}
+.perf-annual-table td small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin:2px 0}
+.perf-annual-table tbody td:first-child small{display:inline-block;margin:0 0 0 6px;padding:1px 6px;border-radius:5px;background:#fff3cd;color:#8a5a00;font-size:11px;font-weight:700}
+.perf-annual-table tr.perf-annual-all td{background:#f1f6fd;font-weight:700}
+.perf-annual-table tr.perf-future td{color:#9aa5b1}
+.perf-annual-table tr.perf-goal-met td{background:#eef9f3;color:inherit}
+.perf-annual-table tr.perf-total :is(th,td){font-size:16px;font-weight:800}
+.perf-annual-best,.perf-annual-worst{display:inline-block;padding:2px 9px;border-radius:6px;font-weight:800}
+.perf-annual-best{background:#d9f2e5;color:#0e6c4c}.perf-annual-worst{background:#fde3df;color:#b3261e}
+.perf-annual-bar{display:block;width:92px;max-width:100%;height:6px;border-radius:4px;background:#e4e9f0;margin:5px auto 0;overflow:hidden}
+.perf-annual-bar>i{display:block;height:100%;border-radius:4px;background:#c0392b}.perf-annual-bar>i.ok{background:#139b78}.perf-annual-bar>i.warm{background:#d38a00}
+.perf-annual-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.perf-annual-kpis .perf-source-card h3{font-size:17px}.perf-annual-kpis .perf-source-card strong{font-size:34px}.perf-annual-kpis .perf-source-card p{font-size:13px}.perf-annual-kpis .perf-source-card>span{font-size:12px}
+.perf-annual-staff td b{font-size:15px}
+.perf-annual-staff th,.perf-annual-staff td{padding:8px 7px}
+.perf-goal-editor{padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--plane)}
+.perf-goal-table table{width:100%}
+.perf-goal-table th,.perf-goal-table td{text-align:center!important;font-size:17px;padding:12px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.perf-goal-table thead th{font-size:15px}.perf-goal-table thead th small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+.perf-goal-table tbody th{font-weight:750;color:#193e71}
+.perf-goal-table tbody th small{display:inline-block;margin-left:8px;font-size:12px;font-weight:500;color:var(--muted)}
+.perf-goal-table :is(th,td).perf-goal-next{background:#fff8e1;border-left:2px solid #e2b33c;border-right:2px solid #e2b33c}
+.perf-goal-table thead th.perf-goal-next{background:#f7d774;color:#5a4300;font-size:17px}
+.perf-goal-table tr.perf-goal-sum :is(th,td){background:#eaf1fb;font-weight:800;border-top:2px solid #9ab2cf}
+.perf-goal-table tr.perf-goal-sum td.perf-goal-next{background:#fdeeb5}
+.perf-goal-table td.perf-goal-next small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+.perf-goal-table input{width:130px;max-width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #c9a53a;border-radius:8px;background:#fff;color:#14263d;font:inherit;font-size:19px;font-weight:800;text-align:center}
+.perf-goal-table input:focus{outline:2px solid #2364d2;outline-offset:1px}
+.perf-goal-value{font-size:20px;font-weight:800;color:#14263d}
+.perf-goal-note{display:block;margin-top:16px}.perf-goal-note>strong{display:block;font-size:15px;margin-bottom:6px;color:var(--ink)}
+.perf-goal-note textarea{width:100%;box-sizing:border-box;resize:vertical;padding:12px 14px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;line-height:1.7}
+.perf-goal-note textarea[readonly]{background:var(--plane);border-style:dashed}
+.perf-goal-note-print{display:none;white-space:pre-wrap;margin:0;font-size:14px;line-height:1.7}
+html[data-theme="dark"] .perf-goal-table :is(th,td).perf-goal-next{background:#3a3212;color:#ffe9a8}
+html[data-theme="dark"] .perf-goal-table thead th.perf-goal-next{background:#6b5714;color:#fff3c4}
+html[data-theme="dark"] .perf-goal-table input{background:#1c2430;color:#f2f5f9}
+html[data-theme="dark"] .perf-goal-value{color:#f2f5f9}
+html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2c42}
+@media(max-width:1050px){.perf-annual-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.perf-mode{display:none!important}.perf-goal-editor{border:0;padding:0;background:transparent}.perf-goal-table input{border:0;background:transparent;padding:0;width:auto;-moz-appearance:textfield;appearance:textfield}.perf-goal-table input::placeholder{color:transparent}.perf-goal-table input::-webkit-outer-spin-button,.perf-goal-table input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.perf-goal-note textarea{display:none}.perf-goal-note-print{display:block}.perf-goal-note:has(.perf-goal-note-print:empty){display:none}}

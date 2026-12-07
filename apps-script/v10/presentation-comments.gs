@@ -1,4 +1,7 @@
-/* Monthly performance-presentation comments shared by every dashboard browser. */
+/* Monthly performance-presentation comments shared by every dashboard browser.
+   Besides months 1-12 the same store keeps two yearly records (2026-12-07):
+   month 0  = the annual presentation comment of that year,
+   month 13 = the yearly goals of that year (typed in the annual presentation). */
 var PRESENTATION_COMMENT_PREFIX = 'performance_presentation_comment_v1_';
 var PRESENTATION_COMMENT_MAX = 10000;
 
@@ -51,11 +54,17 @@ function presentationCommentPeriod_(year, month) {
   if (!isFinite(y) || Math.floor(y) !== y || y < 2018 || y > 2100) {
     throw new Error('코멘트 연도를 확인하세요.');
   }
-  if (!isFinite(m) || Math.floor(m) !== m || m < 1 || m > 12) {
+  if (!isFinite(m) || Math.floor(m) !== m || m < 0 || m > 13) {
     throw new Error('코멘트 월을 확인하세요.');
   }
   var id = y + '-' + (m < 10 ? '0' : '') + m;
   return { year: y, month: m, id: id, key: PRESENTATION_COMMENT_PREFIX + id };
+}
+
+function presentationCommentLabel_(period) {
+  if (period.month === 0) return period.year + '년 연간 발표 코멘트';
+  if (period.month === 13) return period.year + '년 목표';
+  return period.year + '년 ' + period.month + '월 코멘트';
 }
 
 function presentationCommentBlank_(period) {
@@ -123,7 +132,7 @@ function listPresentationCommentMonths(year) {
   var head = PRESENTATION_COMMENT_PREFIX + y + '-';
   keys.forEach(function(key) {
     var m = key.indexOf(head) === 0 ? key.slice(head.length, head.length + 2) : '';
-    if (/^\d\d$/.test(m) && key.length === head.length + 2) out[Number(m)] = true;
+    if (/^\d\d$/.test(m) && key.length === head.length + 2 && Number(m) >= 1 && Number(m) <= 12) out[Number(m)] = true;
   });
   Object.keys(PRESENTATION_COMMENT_SEEDS).forEach(function(id) {
     if (id.indexOf(y + '-') === 0) out[Number(id.slice(5, 7))] = true;
@@ -177,7 +186,7 @@ function savePresentationComment(input) {
     var oldParts = pointer.parts || [], oldPrev = pointer.prevParts || [];
     var previousLocked = previous ? previous.locked !== false : false;
     if (previousLocked && !input.force && String(previous.text || '') !== text) {
-      throw new Error(period.year + '년 ' + period.month + '월 코멘트는 확정 상태입니다. 수정하기를 누른 뒤 저장하세요.');
+      throw new Error(presentationCommentLabel_(period) + '는 확정 상태입니다. 수정하기를 누른 뒤 저장하세요.');
     }
     // A legacy single-property record has no chunks yet; chunk it so it survives as the previous version.
     if (previous && previous.text && !pointer.parts) oldParts = presentationCommentWriteParts_(props, period, previous);

@@ -6,7 +6,7 @@ const EASY_NAV=[
  {k:'owner',label:'담당자별 실적',sub:'현장 · 컨설팅 담당'},
  {k:'source',label:'지역 · 용량 · 법인',sub:'어느 지역·용량·법인의 문의인가'},
  {k:'goal',label:'목표 관리',sub:'목표와 남은 실적'},
- {k:'presentation',label:'실적발표',sub:'월간 · 분기 · 누적 발표'}
+ {k:'presentation',label:'실적발표',sub:'월간 · 연간 발표'}
 ];
 /*
  * Keep every existing workspace, but expose only six task-oriented groups in
@@ -19,7 +19,7 @@ const EASY_MENU=[
  {k:'meetings',label:'미팅실적',sub:'사업주 미팅과 담당자 성과',open:'meetExe',items:[['meetExe','미팅 현황'],['owner','담당자별 실적']]},
  {k:'contracts',label:'계약실적',sub:'계약 건수 · 용량 · 위치',open:'contract',items:[['contract','실제 계약 실적']]},
  {k:'goals',label:'목표관리',sub:'목표와 남은 실적',open:'goal',items:[['goal','목표 관리']]},
- {k:'presentation',label:'실적발표',sub:'월간 · 분기 · 누적 발표',open:'presentation',items:[]},
+ {k:'presentation',label:'실적발표',sub:'월간 · 연간 발표',open:'presentation',items:[]},
  {k:'salesMeeting',label:'영업회의 자료',sub:'주간 영업회의 보고',open:'salesMeeting',items:[]},
  {k:'followups',label:'상담 후속관리',sub:'미팅 후 피드백 · 연락 일정',open:'followup',items:[]}
 ];
@@ -272,7 +272,8 @@ function easyGoalWeek(){
 function easyWeekDefaultGoals(){
  const months=Array.from({length:12},(_,i)=>v10GoalMonth(i+1)),out={};
  for(const k of ['total','power','meeting','contractCount','contractCap'])out[k]=months.every(x=>x[k]!==null&&x[k]!==undefined)?v10Sum(months,k)/52:null;
- return {...out,total:EASY_INQUIRY_TARGETS.weekly,source:'전체 문의 주 350건 · 그 외 연간 목표 ÷ 52'};
+ const inquiry=easyInquiryTargets();
+ return {...out,total:inquiry.weekly,source:`전체 문의 주 ${i(inquiry.weekly)}건 · 그 외 연간 목표 ÷ 52`};
 }
 function easyWeekGoals(week){
  const saved=easyGoalState.goals[`${DB.year}-W${easyPad(week)}`];
@@ -288,7 +289,7 @@ function easyWeeklyGoals(){
  const option=Array.from({length:52},(_,i)=>{const r=easyWeekRange(DB.year,i+1);return `<option value="${i+1}" ${week===i+1?'selected':''}>${i+1}주차 · ${r.label}</option>`;}).join('');
  const rows=Array.from({length:52},(_,i)=>{const w=i+1,r=easyWeekRange(DB.year,w),g=easyWeekGoals(w);return [`${w}주차`,r.label,g.total===null?'—':d1(g.total),g.power===null?'—':d1(g.power),g.meeting===null?'—':d1(g.meeting),g.contractCount===null?'—':d1(g.contractCount),g.contractCap===null?'—':d1(g.contractCap),esc(g.source)];});
  return `<div class="easy-week-select"><button class="btn" data-easy-week-step="-1" ${week===1?'disabled':''}>이전 주</button><label>조회 주차<select id="v10GoalWeek">${option}</select></label><button class="btn" data-easy-week-step="1" ${week===52?'disabled':''}>다음 주</button><strong>${DB.year}년 ${week}주차 · ${range.label}</strong></div>`
- +`<div class="easy-summary"><strong>월~금 5일을 1주로 집계</strong><span>전체 문의 기본 목표는 주 350건입니다. 일 50건·월 1,516건과 별도로 설정한 값입니다. 그 외 주간 목표는 연간 목표÷52이며, 아래에서 주차별로 조정할 수 있습니다.</span></div>`
+ +`<div class="easy-summary"><strong>월~금 5일을 1주로 집계</strong><span>전체 문의 기본 목표는 주 ${i(easyInquiryTargets().weekly)}건입니다. 일 ${i(easyInquiryTargets().daily)}건·월 ${i(easyInquiryTargets().monthly)}건과 별도로 설정한 값입니다. 그 외 주간 목표는 연간 목표÷52이며, 아래에서 주차별로 조정할 수 있습니다.</span></div>`
  +`<div class="v10-kpis">${v10Card('주간 사업주 미팅',i(actual.meeting)+' 건',`${range.label} · 미팅일 원장`,V10.colors[3],'meetExe')}${v10Card('주간 미팅 용량',capS(actual.capacity),'월~금 사업주 미팅',V10.colors[0],'capacity')}${v10Card('주간 계약','—','계약은 원장 보고 월 단위로 집계',V10.colors[4],'contract')}${v10Card('주간 계약 용량','—','계약일로 주간 실적을 나누지 않음',V10.colors[5],'contract')}</div>`
  +v10Panel('선택 주 목표 달성','미팅은 실제 미팅일 기준입니다. 문의 접수일과 계약 보고 일자가 없어 문의·계약 주간 실적은 표시하지 않습니다.',v10GoalBar('전체 문의',null,goal.total,'건',V10.colors[0])+v10GoalBar('전체 사업 문의',null,goal.power,'건',V10.colors[1])+v10GoalBar('사업주 미팅',scoped?null:actual.meeting,goal.meeting,'건',V10.colors[3]))
  +`<div class="v10-callout">주간 문의 실적은 현재 대시보드 자료에 문의 접수 ‘일자’가 없어 임의로 나누지 않았습니다. 원본에 정확한 접수일 열을 연결하면 주간 문의 달성률도 계산할 수 있습니다.</div>`
@@ -374,6 +375,8 @@ const easyPresentationComments={
  loaded:{},loading:{},saving:{},message:{},error:{},drafts:{},dirty:{},loadSeq:{},editing:{},available:{},availableLoading:{},months:store.get('v10_presentation_comment_months',{})
 };
 const easyPresentationCommentKey=(year,month)=>`${Number(year)}-${String(Number(month)).padStart(2,'0')}`;
+// 같은 저장소에 1~12월 말고 두 칸이 더 있다(서버 presentation-comments.gs 와 같은 약속): 0 = 그 해 연간 발표 코멘트, 13 = 그 해 연간 목표. 2026-12-07
+const easyPresentationSlotLabel=(year,month)=>Number(month)===0?`${Number(year)}년 연간 발표 코멘트`:Number(month)===13?`${Number(year)}년 목표`:`${Number(year)}년 ${Number(month)}월 코멘트`;
 const easyPresentationPeriodSig=(ms=selMonths())=>[...new Set(ms.map(Number))].sort((a,b)=>a-b).join(',');
 function easyPresentationCommentMonth(ms=selMonths()){
  const months=[...new Set(ms.map(Number).filter(m=>m>=1&&m<=12))].sort((a,b)=>a-b);
@@ -448,7 +451,7 @@ function easyEnsurePresentationComment(year,month){
    if(tries[key]<=2){retrying=true;setTimeout(()=>{if(easyPresentationComments.loadSeq[key]!==seq)return;easyPresentationComments.loading[key]=false;easyEnsurePresentationComment(year,month);},1500);return;}
    easyPresentationComments.loaded[key]=true;easyPresentationComments.error[key]='저장된 코멘트를 불러오지 못했습니다. 저장 내용은 그대로 있으니 「저장 내용 다시 불러오기」를 눌러 주세요. ('+(error.message||String(error))+')';
   }
-  finally{if(!retrying&&easyPresentationComments.loadSeq[key]===seq){easyPresentationComments.loading[key]=false;if(state.sect==='presentation')render();}}
+  finally{if(!retrying&&easyPresentationComments.loadSeq[key]===seq){easyPresentationComments.loading[key]=false;if(state.sect==='presentation'||(Number(month)===13&&easyPresentationComments.records[key]?.text))render();}}
  },0);
 }
 const easyPresentationStamp=at=>at?new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';
@@ -479,8 +482,10 @@ function easyPresentationCommentEditor(ms){
  const guide=locked?'확정된 코멘트는 그대로 유지됩니다. 고치려면 <b>수정하기</b>를 누른 뒤 저장하세요.':'저장하면 확정되어 다시 <b>수정하기</b>를 누르기 전에는 바뀌지 않습니다. 같은 연도·월을 다시 열면 저장한 내용이 표시됩니다.';
  return `<div class="perf-comment-editor v10-no-print${locked?' perf-comment-readonly':''}"><div class="perf-comment-head"><div><h3>발표 코멘트 작성·저장</h3><p>왼쪽 위에는 자동 집계된 문의 분석을 표시하고, 그 아래 종합분석과 오른쪽 개선방안을 직접 작성합니다. ${guide}</p></div><label>코멘트 월<select id="easyPresentationCommentMonth" aria-label="코멘트 월">${options}</select></label></div><form id="easyPresentationCommentForm" data-year="${DB.year}" data-month="${month}" data-locked="${locked?'1':'0'}"><div class="perf-comment-columns"><div class="perf-comment-analysis-stack"><section class="perf-auto-inquiry"><div class="perf-comment-block-title"><strong>문의 분석</strong><span>문의·미팅·계약 실적 자동 집계</span></div>${inquiryAnalysis}</section><label><strong>종합분석</strong><span>목표 대비 실적의 원인과 발표 핵심</span><textarea name="analysis" maxlength="1600" ${readonly?'readonly':''} ${pending?`placeholder="${esc(pendingNote)}"`:''}>${esc(parts.analysis)}</textarea></label></div><label class="perf-comment-improvement"><strong>개선방안</strong><span>마케팅·컨설팅·사업·교육별 실행 계획</span><textarea name="improvement" maxlength="1600" ${readonly?'readonly':''} ${pending?`placeholder="${esc(pendingNote)}"`:''}>${esc(parts.improvement)}</textarea></label></div><div class="perf-comment-actions">${actions}${easyPresentationCommentStatus(record,key)}<small id="easyPresentationCommentCount">${(parts.analysis.length+parts.improvement.length).toLocaleString()} / 3,200자</small></div></form></div><div class="perf-comment-print"><div><h3>문의 분석</h3>${inquiryAnalysis}<h3>종합분석</h3><p>${saved.analysis?esc(saved.analysis):'저장된 종합분석이 없습니다.'}</p></div><div><h3>개선방안</h3><p>${saved.improvement?esc(saved.improvement):'저장된 개선방안이 없습니다.'}</p></div>${record.updatedAt?`<small>${record.seeded?'발표 확정본 ':'저장 '}${esc(easyPresentationStamp(record.updatedAt))}</small>`:''}</div>`;
 }
-async function easySavePresentationComment(form){
- const year=Number(form.dataset.year),month=Number(form.dataset.month),key=easyPresentationCommentKey(year,month),text=easyPresentationCommentFormText(form);
+function easySavePresentationComment(form){return easySavePresentationRecord(Number(form.dataset.year),Number(form.dataset.month),easyPresentationCommentFormText(form));}
+// 월 코멘트 · 연간 코멘트(0) · 연간 목표(13)가 같이 쓰는 저장. text 는 그 칸에 넣을 글 전체.
+async function easySavePresentationRecord(year,month,text){
+ const key=easyPresentationCommentKey(year,month),label=easyPresentationSlotLabel(year,month),monthly=month>=1&&month<=12;
  if(easyPresentationComments.saving[key])return;
  const record=easyPresentationComments.records[key];
  if(easyPresentationCommentLocked(record,key))return; // a confirmed comment is never overwritten by an Enter key or stray submit
@@ -488,8 +493,8 @@ async function easySavePresentationComment(form){
  try{
   const force=!!(record?.locked&&easyPresentationComments.editing[key]);
   const saved=RUN_MODE?await easyPresentationCommentRPC('savePresentationComment',{year,month,text,force}):{...easyPresentationCommentBlank(year,month),text,locked:!!text,updatedAt:new Date().toISOString()};
-  easyPresentationComments.records[key]=saved;easyPresentationComments.drafts[key]=saved.text||'';easyPresentationComments.dirty[key]=false;easyPresentationComments.loaded[key]=true;easyPresentationComments.editing[key]=false;easyPresentationComments.message[key]=text?`${year}년 ${month}월 코멘트를 저장하고 확정했습니다.`:`${year}년 ${month}월 저장 코멘트를 비웠습니다.`;
-  if(easyPresentationComments.available[year]){const set=new Set(easyPresentationComments.available[year]);if(text)set.add(month);else set.delete(month);easyPresentationComments.available[year]=[...set].sort((a,b)=>a-b);}
+  easyPresentationComments.records[key]=saved;easyPresentationComments.drafts[key]=saved.text||'';easyPresentationComments.dirty[key]=false;easyPresentationComments.loaded[key]=true;easyPresentationComments.editing[key]=false;easyPresentationComments.message[key]=text?`${label}를 저장하고 확정했습니다.`:monthly?`${year}년 ${month}월 저장 코멘트를 비웠습니다.`:`${label} 저장 내용을 비웠습니다.`;
+  if(monthly&&easyPresentationComments.available[year]){const set=new Set(easyPresentationComments.available[year]);if(text)set.add(month);else set.delete(month);easyPresentationComments.available[year]=[...set].sort((a,b)=>a-b);}
   if(!RUN_MODE){store.set('v10_presentation_comments_local',easyPresentationComments.records);}
  }catch(error){easyPresentationComments.error[key]=error.message||String(error);}
  finally{easyPresentationComments.saving[key]=false;render();}
@@ -500,14 +505,14 @@ async function easyRestorePresentationComment(year,month){
  easyPresentationComments.saving[key]=true;easyPresentationComments.message[key]='';easyPresentationComments.error[key]='';render();
  try{
   const saved=await easyPresentationCommentRPC('restorePresentationComment',Number(year),Number(month));
-  easyPresentationComments.records[key]=saved;easyPresentationComments.drafts[key]=saved.text||'';easyPresentationComments.dirty[key]=false;easyPresentationComments.loaded[key]=true;easyPresentationComments.editing[key]=false;easyPresentationComments.message[key]=`${year}년 ${month}월 코멘트를 이전 저장본으로 되돌렸습니다.`;
+  easyPresentationComments.records[key]=saved;easyPresentationComments.drafts[key]=saved.text||'';easyPresentationComments.dirty[key]=false;easyPresentationComments.loaded[key]=true;easyPresentationComments.editing[key]=false;easyPresentationComments.message[key]=`${easyPresentationSlotLabel(year,month)}를 이전 저장본으로 되돌렸습니다.`;
  }catch(error){easyPresentationComments.error[key]=error.message||String(error);}
  finally{easyPresentationComments.saving[key]=false;render();}
 }
 // PDF 저장 파일 이름은 브라우저가 "맨 바깥 창"의 제목으로 정한다. Apps Script 화면은 iframe 안이라 안쪽 제목을 바꿔도
 // 바깥(그랜드썬 컨설팅 성과 대시보드)이 쓰인다. 그래서 발표 덱만 새 창에 복사해 그 창의 제목을 "YYYY.MM 컨설팅 실적발표"로 두고 인쇄한다.
 function easyDownloadPresentationPdf(){
- const month=easyPresentationCommentMonth(),title=`${DB.year}.${String(month).padStart(2,'0')} 컨설팅 실적발표`;
+ const month=easyPresentationCommentMonth(),title=easyPresentationIsAnnual()?`${DB.year} 연간 컨설팅 실적발표`:`${DB.year}.${String(month).padStart(2,'0')} 컨설팅 실적발표`;
  const deck=document.querySelector('.perf-deck');
  let win=null;
  try{win=deck?window.open('','_blank'):null;}catch(e){win=null;}
@@ -516,12 +521,13 @@ function easyDownloadPresentationPdf(){
 }
 // 종합분석·개선방안은 서버에서 따로 불러오므로(비동기) 다 받은 뒤에 덱을 복사한다. 그 전에 복사하면 "저장된 종합분석이 없습니다"로 찍힌다.
 async function easyBuildPresentationPdf(win,title){
- const month=easyPresentationCommentMonth(),key=easyPresentationCommentKey(DB.year,month);
+ // 연간 발표는 연간 코멘트(0)와 다음 해 목표(13) 두 칸을 다 받은 뒤에 복사한다.
+ const slots=easyPresentationIsAnnual()?[[Number(DB.year),0],[Number(DB.year)+1,13]]:[[Number(DB.year),easyPresentationCommentMonth()]],keys=slots.map(([y,m])=>easyPresentationCommentKey(y,m));
  try{win.document.write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(title)+'<\/title><\/head><body style="font:16px sans-serif;padding:40px">발표 자료를 준비하는 중입니다…<\/body><\/html>');}catch(e){}
- easyEnsurePresentationComment(DB.year,month);
- for(let n=0;n<600&&!easyPresentationComments.loaded[key];n++)await new Promise(r=>setTimeout(r,100));
+ slots.forEach(([y,m])=>easyEnsurePresentationComment(y,m));
+ for(let n=0;n<600&&!keys.every(k=>easyPresentationComments.loaded[k]);n++)await new Promise(r=>setTimeout(r,100));
  if(win.closed)return;
- if(RUN_MODE&&(!easyPresentationComments.loaded[key]||easyPresentationComments.error[key])){try{win.document.body.textContent='저장된 종합분석·개선방안을 불러오지 못해 PDF를 만들지 않았습니다. 이 창을 닫고 잠시 뒤 다시 눌러 주세요.';}catch(e){}return;}
+ if(RUN_MODE&&keys.some(k=>!easyPresentationComments.loaded[k]||easyPresentationComments.error[k])){try{win.document.body.textContent='저장된 종합분석·개선방안을 불러오지 못해 PDF를 만들지 않았습니다. 이 창을 닫고 잠시 뒤 다시 눌러 주세요.';}catch(e){}return;}
  const y=window.scrollY;render();window.scrollTo({top:y,behavior:'instant'});
  const deck=document.querySelector('.perf-deck');
  if(!deck){win.close();return;}
@@ -556,11 +562,11 @@ function easyPresentationSource(a){
  return {mkAll:a.total,mkPower:a.pwrMk,mkMeet:powerRows.filter(r=>v10Source(r.src)==='마케팅').length,refAll:a.inqRef,refPower:a.pwrRef,refMeet:powerRows.filter(r=>v10Source(r.src)==='소개').length};
 }
 function easyPresentationInsights(month){
- const a=v10Aggregate([month]),s=easyPresentationSource(a),weeks=easyPresentationWeeks(month),goal=weeks.length*17,c=contractAggregate([month],{filtered:false});
+ const a=v10Aggregate([month]),s=easyPresentationSource(a),weeks=easyPresentationWeeks(month),weekly=easyMeetingWeeklyGoal(),goal=weeks.length*weekly,c=contractAggregate([month],{filtered:false});
  const cards=[
   ['marketing','마케팅 문의 → 미팅',[['전체 문의',v10Number(s.mkAll)+'건'],['발전사업 문의',v10Number(s.mkPower)+'건'],['미팅',i(s.mkMeet)+'건'],['전환율',v10Rate(s.mkMeet,s.mkPower)]]],
   ['referral','소개 문의 → 미팅',[['전체 문의',v10Number(s.refAll)+'건'],['발전사업 문의',v10Number(s.refPower)+'건'],['미팅',i(s.refMeet)+'건'],['전환율',v10Rate(s.refMeet,s.refPower)]]],
-  ['meeting','사업주 미팅 목표',[['주 목표','17건'],['보고 주차',i(weeks.length)+'주'],['월 목표',goal?i(goal)+'건':'—'],['진행 미팅',i(a.actual)+'건'],['달성률',goal?v10Rate(a.actual,goal):'—'],['잔여',goal?i(Math.max(goal-a.actual,0))+'건':'—'],['보고 기간',v10ReportPeriodLabel([month]).replace('보고 주차 기준 · ','')]]],
+  ['meeting','사업주 미팅 목표',[['주 목표',i(weekly)+'건'],['보고 주차',i(weeks.length)+'주'],['월 목표',goal?i(goal)+'건':'—'],['진행 미팅',i(a.actual)+'건'],['달성률',goal?v10Rate(a.actual,goal):'—'],['잔여',goal?i(Math.max(goal-a.actual,0))+'건':'—'],['보고 기간',v10ReportPeriodLabel([month]).replace('보고 주차 기준 · ','')]]],
   ['contract','계약 실적',c.covered?[['계약 건수',i(c.count)+'건'],['계약 용량',easyPerfMW(c.capacity)+' MW'],['공사금액',contractMoney(c.amount)]]:[['계약 건수','—'],['계약 용량','—'],['공사금액','—']]]
  ];
  return `<div class="perf-inquiry-metrics">${cards.map(([kind,title,items])=>`<article class="${kind}"><h4>${esc(title)}</h4><dl>${items.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl></article>`).join('')}</div>`;
@@ -585,7 +591,7 @@ function easyPresentationCapacityMatrix(last){
 }
 function easyPresentationMeetingMonth(month){
  const selected=v10Aggregate([month]),weeks=easyPresentationWeeks(month);
- const weeklyGoal=17;
+ const weeklyGoal=easyMeetingWeeklyGoal();
  const totals={n:weeks.reduce((s,w)=>s+w.n,0),cap:weeks.reduce((s,w)=>s+w.cap,0),goal:weeks.length*weeklyGoal};
  const rateCls=r=>r>=100?'ok':r>=70?'warm':'low';
  const weekTable=`<div class="v10-table perf-week-table"><table><thead><tr>${['주차','기간','주 목표','미팅 건수','마케팅 · 소개','미팅 용량 (kW)','달성률'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${weeks.map(w=>{const rate=w.n/weeklyGoal*100,c=rateCls(rate);return `<tr class="perf-week-${c}${w.n>=weeklyGoal?' perf-goal-met':''}"><td><b>${esc(w.week)}</b></td><td>${esc(w.label)}</td><td>${i(weeklyGoal)}건</td><td><b class="perf-week-n">${i(w.n)}건</b></td><td><span style="color:#eb6834;font-weight:700">${i(w.mkN)}</span> · <span style="color:#2364d2;font-weight:700">${i(w.refN)}</span></td><td>${d1(w.cap)}</td><td><b class="perf-week-rate ${c}">${d1(rate)}%</b>${w.n>=weeklyGoal?'<span class="perf-achieved">목표 달성</span>':''}</td></tr>`;}).join('')}<tr class="perf-total"><th colspan="2">전체 합계</th><td>${i(totals.goal)}건</td><td>${i(totals.n)}건</td><td>${i(weeks.reduce((s,w)=>s+w.mkN,0))} · ${i(weeks.reduce((s,w)=>s+w.refN,0))}</td><td>${d1(totals.cap)}</td><td><b class="perf-week-rate ${rateCls(totals.n/totals.goal*100)}">${v10Rate(totals.n,totals.goal)}</b></td></tr></tbody></table></div>`;
@@ -596,24 +602,15 @@ function easyPresentationMeetingMonth(month){
 function easyPresentationHighlightMonthTable(table,month){
  return table.replace(new RegExp(`(<tr><td>${Number(month)}월</td>)([\\s\\S]*?)(</tr>)`),(_,start,cells,end)=>start+cells.replace(/(<td[^>]*>)([\s\S]*?)(<\/td>)/g,(_,open,value,close)=>open+(/\d/.test(value)?`<span class="perf-value-highlight">${value}</span>`:value)+close)+end);
 }
-function easyPresentation(){
- const ms=selMonths(),month=easyPresentationCommentMonth(ms),monthSet=[month],axis=easyTrendAxis().filter(g=>Math.min(...g.months)<=month),monthly=axis.map(g=>v10Aggregate(g.months));
- const ytdMonths=Array.from({length:month},(_,j)=>j+1),selected=v10Aggregate(monthSet);
+// 연간 카드 + 분기별 목표 · 실적 차트와 표. 월간 발표 1번 장과 연간 발표 1번 장이 같이 쓴다. 2026-12-07
+function easyPresentationQuarterBlock(){
  const now=v10Today(),nowYear=Number(now.slice(0,4)),nowMonth=Number(now.slice(5,7));
  const quarters=Array.from({length:4},(_,q)=>({label:`${q+1}분기`,months:[q*3+1,q*3+2,q*3+3]}));
  const quarterData=quarters.map(q=>{const actual=contractAggregate(q.months,{filtered:false}),goal=contractGoal('전체',q.months),future=Number(DB.year)===nowYear&&q.months[0]>nowMonth;return {...q,actual:future?null:actual.capacity,goal};});
- const sourceMonthly=monthly.map(easyPresentationSource);
- const {mkMeet:selectedMkMeet,refMeet:selectedRefMeet}=easyPresentationSource(selected);
- const mkCards=`<div class="perf-source-stack"><article class="perf-source-card inquiry marketing"><span>발전사업 문의 · ${month}월</span><h3>마케팅 문의</h3><strong>${v10Number(selected.pwrMk)}<small>건</small></strong><p>마케팅으로 접수된 발전사업 문의</p></article><article class="perf-source-card meeting marketing"><span>마케팅 문의 → 미팅</span><h3>마케팅 미팅</h3><strong>${i(selectedMkMeet)}<small>건</small></strong><p><b>${v10Rate(selectedMkMeet,selected.pwrMk)} 전환</b> · 마케팅 발전사업 문의 대비</p></article></div>`;
- const refCards=`<div class="perf-source-stack"><article class="perf-source-card inquiry referral"><span>발전사업 문의 · ${month}월</span><h3>소개 문의</h3><strong>${v10Number(selected.pwrRef)}<small>건</small></strong><p>소개로 접수된 발전사업 문의</p></article><article class="perf-source-card meeting referral"><span>소개 문의 → 미팅</span><h3>소개 미팅</h3><strong>${i(selectedRefMeet)}<small>건</small></strong><p><b>${v10Rate(selectedRefMeet,selected.pwrRef)} 전환</b> · 소개 발전사업 문의 대비</p></article></div>`;
- const marketingSeries=[{name:'전체 문의',color:'#8793a3',values:sourceMonthly.map(x=>x.mkAll)},{name:'발전사업 문의',color:'#2a78d6',values:sourceMonthly.map(x=>x.mkPower)},{name:'미팅',color:'#eb6834',values:sourceMonthly.map(x=>x.mkMeet)}];
- const referralSeries=[{name:'전체 문의',color:'#8793a3',values:sourceMonthly.map(x=>x.refAll)},{name:'발전사업 문의',color:'#d38a00',values:sourceMonthly.map(x=>x.refPower)},{name:'미팅',color:'#2364d2',values:sourceMonthly.map(x=>x.refMeet)}];
- const sourceTable=`<div class="v10-table perf-source-table"><table><thead><tr><th rowspan="2">월</th><th colspan="4" class="perf-marketing-head">마케팅</th><th colspan="4" class="perf-referral-head perf-source-divider">소개</th></tr><tr>${['마케팅','소개'].map((src,j)=>['전체 문의','발전사업 문의','미팅','전환율'].map((h,k)=>`<th class="${j?'perf-referral-head':'perf-marketing-head'} ${j&&k===0?'perf-source-divider':''}">${h}</th>`).join('')).join('')}</tr></thead><tbody>${axis.map((g,j)=>{const x=sourceMonthly[j];return `<tr><td>${esc(g.label)}</td><td>${v10Number(x.mkAll)}</td><td class="perf-mk-inquiry">${v10Number(x.mkPower)}</td><td class="perf-mk-meeting">${i(x.mkMeet)}</td><td><b>${v10Rate(x.mkMeet,x.mkPower)}</b></td><td class="perf-source-divider">${v10Number(x.refAll)}</td><td class="perf-ref-inquiry">${v10Number(x.refPower)}</td><td class="perf-ref-meeting">${i(x.refMeet)}</td><td><b>${v10Rate(x.refMeet,x.refPower)}</b></td></tr>`;}).join('')}</tbody></table></div>`;
  const yearMonths=Array.from({length:12},(_,j)=>j+1),annualGoal=contractGoal('전체',yearMonths),annualAgg=contractAggregate(yearMonths,{filtered:false}),annualActual=annualAgg.capacity;
  const quarterRows=quarterData.map(q=>[q.label,easyPerfMW(q.goal),easyPerfMW(q.actual),v10Rate(q.actual,q.goal),q.actual===null||q.goal===null?'—':easyPerfMW(Math.max(q.goal-q.actual,0))]);
  quarterRows.push(['연간 합계',easyPerfMW(annualGoal),easyPerfMW(annualActual),v10Rate(annualActual,annualGoal),annualGoal===null?'—':easyPerfMW(Math.max(annualGoal-annualActual,0))].map(v=>`<strong>${v}</strong>`));
  const quarterTable=`<details class="perf-fold"><summary>분기별 목표·실적 표 펼치기</summary><div class="perf-quarter-table"><p class="v10-note">단위: MW · 연간 합계는 해당 계약연도 전체 원장 실적입니다.</p>${v10Table(['분기','계약 목표','실제 계약 용량','달성률','잔여'],quarterRows)}</div></details>`;
- const region=easyPresentationRegion(monthSet);
  // 그래프 위 분기별 달성률: 막대 묶음마다 '99.4%' 한 줄(100% 이상 초록, 70% 이상 노랑, 그 아래 빨강, 아직 안 온 분기 회색).
  const nowQ=Number(DB.year)===Number(v10Today().slice(0,4))?Math.ceil(Number(v10Today().slice(5,7))/3):4;
  const rateColor=(rate,future)=>future?'#8793a3':rate>=100?'#0e6c4c':rate>=70?'#a86b00':'#c0392b';
@@ -622,18 +619,42 @@ function easyPresentation(){
  const annualRate=annualGoal&&annualActual!==null?annualActual/annualGoal*100:null;
  const yearCard=`<div class="perf-year-card" style="--rate-color:${rateColor(annualRate===null?0:annualRate,false)}"><span class="perf-year-eyebrow">연간 실적</span><div class="perf-year-rate"><strong>${annualRate===null?'—':d1(annualRate)+'%'}</strong><small>연간 달성률</small></div><dl><div><dt>연간 목표</dt><dd>${easyPerfMW(annualGoal)} MW</dd></div><div><dt>계약 실적</dt><dd>${easyPerfMW(annualActual)} MW</dd></div><div><dt>계약 건수</dt><dd>${annualAgg.count===null?'—':i(annualAgg.count)+'건'}</dd></div><div><dt>잔여 목표</dt><dd>${annualGoal===null||annualActual===null?'—':easyPerfMW(Math.max(annualGoal-annualActual,0))+' MW'}</dd></div></dl></div>`;
  const quarterChart=v10Panel('연간·분기별 계약 용량',`왼쪽은 ${esc(DB.year)}년 전체, 오른쪽은 분기마다 목표와 실적을 나란히 비교합니다. 단위: MW · 막대 위 큰 숫자는 분기 달성률`,`<div class="perf-year-wrap"><div class="perf-year-col"><h4 class="perf-sub-title">${esc(DB.year)}년 연간</h4>${yearCard}</div><div class="perf-year-chart"><h4 class="perf-sub-title">분기별</h4>`+chartBars({labels:quarters.map(q=>q.label),topLabels,series:[{name:'목표',color:V10.colors[1],values:quarterData.map(q=>q.goal===null?null:q.goal/1000)},{name:'실적',color:V10.colors[4],values:quarterData.map(q=>q.actual===null?null:q.actual/1000)}],unit:'MW',fmt:v=>Number(v).toFixed(2),height:300,stacked:false,noTable:true,horizontalValues:true,barLabels:true})+'</div></div>');
+ return {quarterChart,quarterTable,annualGoal,annualActual,annualRate,annualAgg};
+}
+// 마케팅 · 소개 문의 → 미팅: 왼쪽 카드(months 합계) + 월별 추세선 + 숫자 표. 월간 발표 3번 장과 연간 발표 3번 장이 같이 쓴다.
+// label = 카드에 적는 기간 이름, highlight = 강조할 달(연간은 null), totalLabel = 표 맨 아래 합계 줄 이름(월간은 빈 글자).
+function easyPresentationFunnelBlock(axis,months,label,highlight,totalLabel){
+ const sourceMonthly=axis.map(g=>easyPresentationSource(v10Aggregate(g.months))),selected=v10Aggregate(months),total=easyPresentationSource(selected);
+ const {mkMeet:selectedMkMeet,refMeet:selectedRefMeet}=total,lineOptions=highlight?{noTable:true,highlightLabel:highlight+'월'}:{noTable:true};
+ const cells=(x,head)=>`${head}<td>${v10Number(x.mkAll)}</td><td class="perf-mk-inquiry">${v10Number(x.mkPower)}</td><td class="perf-mk-meeting">${i(x.mkMeet)}</td><td><b>${v10Rate(x.mkMeet,x.mkPower)}</b></td><td class="perf-source-divider">${v10Number(x.refAll)}</td><td class="perf-ref-inquiry">${v10Number(x.refPower)}</td><td class="perf-ref-meeting">${i(x.refMeet)}</td><td><b>${v10Rate(x.refMeet,x.refPower)}</b></td></tr>`;
+ const mkCards=`<div class="perf-source-stack"><article class="perf-source-card inquiry marketing"><span>발전사업 문의 · ${esc(label)}</span><h3>마케팅 문의</h3><strong>${v10Number(selected.pwrMk)}<small>건</small></strong><p>마케팅으로 접수된 발전사업 문의</p></article><article class="perf-source-card meeting marketing"><span>마케팅 문의 → 미팅</span><h3>마케팅 미팅</h3><strong>${i(selectedMkMeet)}<small>건</small></strong><p><b>${v10Rate(selectedMkMeet,selected.pwrMk)} 전환</b> · 마케팅 발전사업 문의 대비</p></article></div>`;
+ const refCards=`<div class="perf-source-stack"><article class="perf-source-card inquiry referral"><span>발전사업 문의 · ${esc(label)}</span><h3>소개 문의</h3><strong>${v10Number(selected.pwrRef)}<small>건</small></strong><p>소개로 접수된 발전사업 문의</p></article><article class="perf-source-card meeting referral"><span>소개 문의 → 미팅</span><h3>소개 미팅</h3><strong>${i(selectedRefMeet)}<small>건</small></strong><p><b>${v10Rate(selectedRefMeet,selected.pwrRef)} 전환</b> · 소개 발전사업 문의 대비</p></article></div>`;
+ const marketingSeries=[{name:'전체 문의',color:'#8793a3',values:sourceMonthly.map(x=>x.mkAll)},{name:'발전사업 문의',color:'#2a78d6',values:sourceMonthly.map(x=>x.mkPower)},{name:'미팅',color:'#eb6834',values:sourceMonthly.map(x=>x.mkMeet)}];
+ const referralSeries=[{name:'전체 문의',color:'#8793a3',values:sourceMonthly.map(x=>x.refAll)},{name:'발전사업 문의',color:'#d38a00',values:sourceMonthly.map(x=>x.refPower)},{name:'미팅',color:'#2364d2',values:sourceMonthly.map(x=>x.refMeet)}];
+ const sourceTable=`<div class="v10-table perf-source-table"><table><thead><tr><th rowspan="2">월</th><th colspan="4" class="perf-marketing-head">마케팅</th><th colspan="4" class="perf-referral-head perf-source-divider">소개</th></tr><tr>${['마케팅','소개'].map((src,j)=>['전체 문의','발전사업 문의','미팅','전환율'].map((h,k)=>`<th class="${j?'perf-referral-head':'perf-marketing-head'} ${j&&k===0?'perf-source-divider':''}">${h}</th>`).join('')).join('')}</tr></thead><tbody>${axis.map((g,j)=>cells(sourceMonthly[j],`<tr><td>${esc(g.label)}</td>`)).join('')}${totalLabel?cells(total,`<tr class="perf-total"><th>${esc(totalLabel)}</th>`):''}</tbody></table></div>`;
+ const rows=`<div class="perf-source-row">${mkCards}<div class="perf-source-chart">${v10Line('마케팅 신규 문의와 미팅','전체 문의·발전사업 문의·미팅의 월별 추세',axis,marketingSeries,'건',lineOptions)}</div></div><div class="perf-source-row">${refCards}<div class="perf-source-chart">${v10Line('소개 신규 문의와 미팅','전체 문의·발전사업 문의·미팅의 월별 추세',axis,referralSeries,'건',lineOptions)}</div></div>`;
+ return {rows,table:'<div class="perf-source-table">'+(highlight?easyPresentationHighlightMonthTable(sourceTable,highlight):sourceTable)+'</div>',total};
+}
+function easyPresentationMonthly(){
+ const ms=selMonths(),month=easyPresentationCommentMonth(ms),monthSet=[month],axis=easyTrendAxis().filter(g=>Math.min(...g.months)<=month);
+ const ytdMonths=Array.from({length:month},(_,j)=>j+1);
+ const {quarterChart,quarterTable}=easyPresentationQuarterBlock();
+ const funnel=easyPresentationFunnelBlock(axis,monthSet,`${month}월`,month,'');
+ const region=easyPresentationRegion(monthSet);
  return `<div class="perf-deck"><div class="perf-cover"><div><span class="perf-eyebrow">GRANDSUN · CONSULTING PERFORMANCE</span><h2>${esc(DB.year)}년 ${month}월<br>컨설팅 실적발표</h2><p>계약·문의·사업주 미팅 실적을 실제 원본과 선택 월에 맞춰 구성했습니다.</p></div>${v10Scoped()?'<div class="perf-cover-actions"><span>상세 조건 적용</span></div>':''}</div>`
  +easyPerfSlide(1,'분기별 계약 목표와 실적',`${DB.year}년 계약 원장 연도·보고 월 기준`,quarterChart+quarterTable)
  +easyPerfSlide(2,`${month}월과 누적 계약 실적`,'전체·직영·외주·입찰의 목표와 계약 용량을 같은 기준으로 비교합니다.',`<div class="perf-teams">${contractTeamCards(monthSet,`${month}월`,ytdMonths,`1~${month}월 누적`,{big2:true,digits:2})}</div><details class="perf-fold"><summary>${month}월·1~${month}월 누적 목표·실적 표 펼치기</summary><div class="perf-two">${easyPresentationContractComparison(`${month}월`,monthSet,{chart:false})}${easyPresentationContractComparison(`1~${month}월 누적`,ytdMonths,{chart:false})}</div></details>`)
- +easyPerfSlide(3,'발전사업 신규 문의와 미팅','마케팅과 소개를 분리하고, 문의 접수월 기준으로 후속 미팅을 연결합니다.',`<p class="v10-note">선택한 보고 월: ${month}월 · 해당 월의 숫자만 강조했습니다.</p><div class="perf-source-row">${mkCards}<div class="perf-source-chart">${v10Line('마케팅 신규 문의와 미팅','전체 문의·발전사업 문의·미팅의 월별 추세',axis,marketingSeries,'건',{noTable:true,highlightLabel:month+'월'})}</div></div><div class="perf-source-row">${refCards}<div class="perf-source-chart">${v10Line('소개 신규 문의와 미팅','전체 문의·발전사업 문의·미팅의 월별 추세',axis,referralSeries,'건',{noTable:true,highlightLabel:month+'월'})}</div></div>`+'<div class="perf-source-table">'+easyPresentationHighlightMonthTable(sourceTable,month)+'</div>')
+ +easyPerfSlide(3,'발전사업 신규 문의와 미팅','마케팅과 소개를 분리하고, 문의 접수월 기준으로 후속 미팅을 연결합니다.',`<p class="v10-note">선택한 보고 월: ${month}월 · 해당 월의 숫자만 강조했습니다.</p>`+funnel.rows+funnel.table)
  +easyPerfSlide(4,`${month}월 지역별 발전사업 신규 문의·미팅`,'마케팅·소개 발전사업 문의만 집계하며 문의월 기준 후속 미팅을 연결합니다.',`<div class="perf-region-table">${v10Table(['권역','발전사업 문의','미팅','전환율','미팅 용량','평균 용량'],region.rows)}</div>`+`<p class="perf-region-guide"><strong>권역 구분</strong> 수도권: 서울·경기·인천 / 충청권: 대전·세종·충북·충남 / 강원권: 강원<br>영남권: 부산·대구·울산·경북·경남 / 호남권: 광주·전북·전남 / 제주: 제주</p><div class="perf-data-comment"><strong>지역별 코멘트</strong><span>${esc(easyPresentationRegionComment(region))}</span></div>`)
  +easyPerfSlide(5,`${month}월 사업주 미팅 현황`,`${month}월 ${v10ReportPeriodLabel([month])}. 앞뒤 달의 날짜도 해당 보고 주차에 속하면 ${month}월 실적에 포함합니다.`,easyPresentationMeetingMonth(month))
  +easyPerfSlide(6,`${month}월 담당자별 사업주 미팅`,'기본 담당자 4명의 마케팅·소개 미팅을 주차별로 표시하며 다른 담당자를 추가할 수 있습니다.',easyPresentationStaffPanel(month))
  +easyPerfSlide(7,'종합분석 및 개선방안','자동 집계된 문의 분석을 확인하고 종합분석과 개선방안을 직접 작성합니다.',easyPresentationCommentEditor(monthSet)+`<div class="perf-next"><strong>집계 기준</strong><span>문의 후속 미팅은 문의월 기준, 사업주 미팅은 월별 보고 주차 기준, 계약은 RPS 원장의 계약연도·보고 월 기준입니다.</span></div>`)
  +'</div>';
 }
+// 06 실적발표: 맨 위 [월간 발표 | 연간 발표] 버튼(annual-deck.js)으로 고른 덱을 그린다.
+function easyPresentation(){return easyPresentationModeBar()+(easyPresentationIsAnnual()?easyPresentationAnnual():easyPresentationMonthly());}
 function easyGoals(){
- const targets=`<div class="v10-kpis">${v10Card('전체 문의 · 일 목표',i(EASY_INQUIRY_TARGETS.daily)+' 건','하루 목표',V10.colors[0],'goal')}${v10Card('전체 문의 · 주 목표',i(EASY_INQUIRY_TARGETS.weekly)+' 건','월~금 조회 · 독립 설정',V10.colors[1],'goal')}${v10Card('전체 문의 · 월 목표',i(EASY_INQUIRY_TARGETS.monthly)+' 건','월 기본 목표',V10.colors[3],'goal')}</div>`;
+ const targets=`<div class="v10-kpis">${v10Card('전체 문의 · 일 목표',i(easyInquiryTargets().daily)+' 건','하루 목표',V10.colors[0],'goal')}${v10Card('전체 문의 · 주 목표',i(easyInquiryTargets().weekly)+' 건','월~금 조회 · 독립 설정',V10.colors[1],'goal')}${v10Card('전체 문의 · 월 목표',i(easyInquiryTargets().monthly)+' 건','월 기본 목표',V10.colors[3],'goal')}</div>`;
  const nav=`<div class="easy-goalmode"><button class="${easyGoalState.mode==='week'?'on':''}" data-easy-goal-mode="week">주간 목표 · 52주</button><button class="${easyGoalState.mode==='month'?'on':''}" data-easy-goal-mode="month">월간 목표</button></div>`;
  if(easyGoalState.mode==='week')return targets+nav+easyWeeklyGoals();
  const html=easyGoalOriginal();
@@ -740,9 +761,10 @@ function easyInstall(){
  document.addEventListener('click',e=>{const mode=e.target.closest('[data-easy-goal-mode]');if(mode){easyGoalState.mode=mode.dataset.easyGoalMode;store.set('v10_goalMode',easyGoalState.mode);render();return;}const step=e.target.closest('[data-easy-week-step]');if(step){easyGoalState.weeks[DB.year]=Math.max(1,Math.min(52,easyGoalWeek()+Number(step.dataset.easyWeekStep)));store.set('v10_goalWeeks',easyGoalState.weeks);render();return;}const restore=e.target.closest('[data-easy-week-action="restore"]');if(restore){delete easyGoalState.goals[`${DB.year}-W${easyPad(easyGoalWeek())}`];store.set('v10_weekGoals',easyGoalState.goals);render();}});
  document.addEventListener('submit',e=>{if(e.target.id!=='v10WeekGoalForm')return;e.preventDefault();const data=new FormData(e.target),goals={};for(const k of ['total','power','meeting','contractCount','contractCap']){const raw=txt(data.get(k));goals[k]=raw===''?null:Number(raw);if(goals[k]!==null&&(!Number.isFinite(goals[k])||goals[k]<0))return;}const week=Number(e.target.dataset.week);easyGoalState.goals[`${DB.year}-W${easyPad(week)}`]={...goals};store.set('v10_weekGoals',easyGoalState.goals);render();const status=$('#v10WeekGoalStatus');if(status)status.textContent=`${week}주차 목표를 저장했습니다.`;});
  document.addEventListener('submit',e=>{if(e.target.id!=='easyPresentationCommentForm')return;e.preventDefault();easySavePresentationComment(e.target);});
+ easyAnnualInstall();
  document.addEventListener('input',e=>{if(!e.target.matches?.('#easyPresentationCommentForm textarea'))return;const form=e.target.form,year=Number(form.dataset.year),month=Number(form.dataset.month),key=easyPresentationCommentKey(year,month),value=easyPresentationCommentFormText(form),parts=easyPresentationCommentParts(value);easyPresentationComments.drafts[key]=value;easyPresentationComments.dirty[key]=value!==(easyPresentationComments.records[key]?.text||'');const count=$('#easyPresentationCommentCount');if(count)count.textContent=`${(parts.analysis.length+parts.improvement.length).toLocaleString()} / 3,200자`;});
  document.addEventListener('change',e=>{if(!e.target.matches?.('[data-perf-staff]'))return;const name=e.target.dataset.perfStaff;if(e.target.checked&&!easyPresentationStaff.extra.includes(name))easyPresentationStaff.extra.push(name);if(!e.target.checked)easyPresentationStaff.extra=easyPresentationStaff.extra.filter(n=>n!==name);store.set('v10_presentation_staff_extra',easyPresentationStaff.extra);render();});
- document.addEventListener('click',e=>{if(e.target.closest('[data-v10-action="presentationPdf"]')){easyDownloadPresentationPdf();return;}const edit=e.target.closest('[data-v10-action="presentationCommentEdit"]');if(edit){const key=easyPresentationCommentKey(edit.dataset.year,edit.dataset.month);if(!window.confirm(`${edit.dataset.year}년 ${edit.dataset.month}월 확정 코멘트를 수정합니다. 저장하기 전까지는 기존 내용이 유지됩니다.`))return;easyPresentationComments.editing[key]=true;easyPresentationComments.message[key]='';render();return;}const cancel=e.target.closest('[data-v10-action="presentationCommentCancel"]');if(cancel){const key=easyPresentationCommentKey(cancel.dataset.year,cancel.dataset.month);easyPresentationComments.editing[key]=false;easyPresentationComments.drafts[key]=easyPresentationComments.records[key]?.text||'';easyPresentationComments.dirty[key]=false;render();return;}const restore=e.target.closest('[data-v10-action="presentationCommentRestore"]');if(restore){if(!window.confirm(`${restore.dataset.year}년 ${restore.dataset.month}월 코멘트를 직전 저장본으로 되돌립니다. 지금 내용은 다시 되돌리기로 복구할 수 있습니다.`))return;easyRestorePresentationComment(restore.dataset.year,restore.dataset.month);return;}const retry=e.target.closest('[data-v10-action="presentationCommentRetry"]');if(!retry)return;const year=Number(retry.dataset.year),month=Number(retry.dataset.month),key=easyPresentationCommentKey(year,month);easyPresentationComments.loaded[key]=false;easyPresentationComments.error[key]='';easyPresentationComments.message[key]='';if(easyPresentationComments.tries)easyPresentationComments.tries[key]=0;easyEnsurePresentationComment(year,month);render();});
+ document.addEventListener('click',e=>{if(e.target.closest('[data-v10-action="presentationPdf"]')){easyDownloadPresentationPdf();return;}const edit=e.target.closest('[data-v10-action="presentationCommentEdit"]');if(edit){const key=easyPresentationCommentKey(edit.dataset.year,edit.dataset.month);if(!window.confirm(Number(edit.dataset.month)>=1&&Number(edit.dataset.month)<=12?`${edit.dataset.year}년 ${edit.dataset.month}월 확정 코멘트를 수정합니다. 저장하기 전까지는 기존 내용이 유지됩니다.`:`${easyPresentationSlotLabel(edit.dataset.year,edit.dataset.month)} 확정본을 수정합니다. 저장하기 전까지는 기존 내용이 유지됩니다.`))return;easyPresentationComments.editing[key]=true;easyPresentationComments.message[key]='';render();return;}const cancel=e.target.closest('[data-v10-action="presentationCommentCancel"]');if(cancel){const key=easyPresentationCommentKey(cancel.dataset.year,cancel.dataset.month);easyPresentationComments.editing[key]=false;easyPresentationComments.drafts[key]=easyPresentationComments.records[key]?.text||'';easyPresentationComments.dirty[key]=false;render();return;}const restore=e.target.closest('[data-v10-action="presentationCommentRestore"]');if(restore){if(!window.confirm(`${easyPresentationSlotLabel(restore.dataset.year,restore.dataset.month)}를 직전 저장본으로 되돌립니다. 지금 내용은 다시 되돌리기로 복구할 수 있습니다.`))return;easyRestorePresentationComment(restore.dataset.year,restore.dataset.month);return;}const retry=e.target.closest('[data-v10-action="presentationCommentRetry"]');if(!retry)return;const year=Number(retry.dataset.year),month=Number(retry.dataset.month),key=easyPresentationCommentKey(year,month);easyPresentationComments.loaded[key]=false;easyPresentationComments.error[key]='';easyPresentationComments.message[key]='';if(easyPresentationComments.tries)easyPresentationComments.tries[key]=0;easyEnsurePresentationComment(year,month);render();});
  document.addEventListener('click',e=>{if(!e.target.closest('[data-v10-action="reportMore"]'))return;easyReportMore.open=!easyReportMore.open;store.set('v10_reportMore',easyReportMore.open);render();});
  document.addEventListener('change',e=>{if(e.target.dataset.reportPart){easyReportOptions[e.target.dataset.reportPart]=e.target.checked;store.set('v10_reportParts',easyReportOptions);render();}});
  document.addEventListener('input',e=>{if(e.target.id==='v10ReportNote'){const output=document.querySelector('.easy-report-note');if(output)output.textContent=e.target.value;}});

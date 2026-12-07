@@ -228,9 +228,11 @@ function v10GoalMonth(m){
  const saved=V10.localGoals[`${DB.year}-${m}`];if(saved)return {...saved,source:'직접 설정 · 이 브라우저'};
  const x=DB.msum?.find(x=>x.m===m);
  const reportWeeks=DB.months?.find(x=>x.m===m)?.wmeet?.length||0;
- const stated=reportWeeks?reportWeeks*17:num(V10.payload?.mal?.[0]?.[86]);
+ // 그 해 목표가 연간 실적발표에서 저장되어 있으면 그 값(annual-deck.js), 없으면 지금까지의 기본값(문의 월 1,516건 · 미팅 주 17건 · 월 72건).
+ const weekly=typeof easyMeetingWeeklyGoal==='function'?easyMeetingWeeklyGoal():17,monthlyMeeting=typeof easyMeetingMonthlyGoal==='function'?easyMeetingMonthlyGoal():72,inquiryMonthly=typeof easyInquiryTargets==='function'?easyInquiryTargets().monthly:EASY_INQUIRY_TARGETS.monthly,powerMonthly=typeof easyPowerInquiryMonthlyGoal==='function'?easyPowerInquiryMonthlyGoal():GOAL.inqPwr;
+ const stated=reportWeeks?reportWeeks*weekly:num(V10.payload?.mal?.[0]?.[86]);
  const sourceGoal=typeof contractGoal==='function'?contractGoal('전체',[m]):null;
- return {total:EASY_INQUIRY_TARGETS.monthly,power:DB.rawYear?null:GOAL.inqPwr,meeting:DB.rawYear?null:72,contractCount:null,contractCap:sourceGoal??(x?.goalCtr>0?x.goalCtr:null),source:sourceGoal!==null?'전체 문의 월 1,516건 / 사업주 미팅 월 72건 / RPS 원장 월별 계약 목표':'전체 문의 월 1,500건 / 주 17건 × 보고 주차 수 / CE 계약 용량'};
+ return {total:inquiryMonthly,power:DB.rawYear?null:powerMonthly,meeting:DB.rawYear?null:monthlyMeeting,contractCount:null,contractCap:sourceGoal??(x?.goalCtr>0?x.goalCtr:null),source:sourceGoal!==null?`전체 문의 월 ${i(inquiryMonthly)}건 / 사업주 미팅 월 ${i(monthlyMeeting)}건 / RPS 원장 월별 계약 목표`:`전체 문의 월 1,500건 / 주 ${i(weekly)}건 × 보고 주차 수 / CE 계약 용량`};
 }
 function v10Goals(ms){
  if(v10Scoped())return {total:null,power:null,meeting:null,contractCount:null,contractCap:null};
