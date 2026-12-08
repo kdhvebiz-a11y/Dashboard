@@ -24,3 +24,19 @@
 @media(max-width:1100px){.business-wordmark{display:none}.business-header{gap:20px;padding-right:20px}.business-tabs button{min-width:88px;padding-inline:20px}}
 @media(max-width:650px){:root{--business-header-height:132px}.business-header{height:var(--business-header-height);display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px}.business-brand{width:auto;padding:0;gap:10px}.business-brand-mark{width:30px;height:30px;font-size:16px;border-radius:8px}.business-brand small{font-size:11px}.business-brand strong{font-size:16px}.business-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.business-tabs button{min-width:0;min-height:44px;font-size:17px;padding:8px 4px}.business-placeholder{padding:24px 16px}.business-empty{padding:48px 16px}.business-empty h1{font-size:29px}.business-empty p{font-size:16px}.business-return{font-size:14px;gap:12px}}
 @media print{.business-header{display:none!important}.business-panel.shell{min-height:0}.business-panel .rail{top:0}}
+/* 다른 파트 대시보드를 탭 안에 띄우는 화면(2026-12-08 외주 연결). 위 한 줄 = 이름 · 상태 · 새 창에서 열기 */
+.business-embed{display:flex;flex-direction:column;height:calc(100vh - var(--business-header-height));background:var(--plane)}
+.business-embed-bar{flex:none;display:flex;align-items:center;gap:14px;min-height:46px;padding:6px 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.business-embed-bar strong{font-size:16px;color:var(--ink);white-space:nowrap}
+.business-embed-note{color:var(--muted);font-size:13.5px}
+.business-embed-open{margin-left:auto;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9px;padding:7px 14px;font-size:14px;font-weight:650;background:var(--surface);color:var(--s1);text-decoration:none;white-space:nowrap}
+.business-embed-open:hover{background:var(--plane)}
+.business-embed-open:focus-visible{outline:3px solid #78a6ee;outline-offset:3px}
+.business-embed-frame{flex:1;min-height:0;width:100%;border:0;background:#fff}
+.business-embed-frame[hidden],.business-embed-fallback[hidden]{display:none!important}
+.business-embed-fallback{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:40px 24px}
+.business-embed-fallback .business-return{text-decoration:none;margin:0 6px 10px}
+.business-embed-go{background:#2364d2;color:#fff;border-color:#2364d2}
+.business-embed-go:hover{background:#1c56b8}
+@media(max-width:650px){.business-embed-bar{padding:6px 16px;gap:10px}.business-embed-bar strong{font-size:15px}}
+@media print{.business-embed{height:auto}.business-embed-bar{display:none}}
