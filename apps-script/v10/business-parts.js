@@ -11,7 +11,9 @@
   field:{url:'https://tlfwjr.pages.dev/',ready:'load',preload:false}
  };
  // 초: EMBED_WAIT 만큼 기다려도 안 뜨면 안내를 보이고, EMBED_WATCH 까지는 뒤늦게 뜨는지 계속 살핀다.
- const EMBED_WAIT=12,EMBED_WATCH=90;
+ // EMBED_GRACE: 웹앱(frames) 주소가 응답은 했는데 이만큼 지나도 안쪽 틀이 안 생기면 못 연 것이다
+ // (권한 없는 구글 계정이면 구글이 「현재 파일을 열 수 없습니다」 화면을 보낸다) → 기다리지 않고 바로 안내를 보인다.
+ const EMBED_WAIT=12,EMBED_WATCH=90,EMBED_GRACE=4;
  // 미리 불러오기(밀리초): 컨설팅 화면이 뜬 뒤 PRELOAD_AFTER 만큼 있다가 시작한다. 컨설팅 화면이 PRELOAD_LATEST 까지 안 떠도 시작한다.
  const PRELOAD_AFTER=1500,PRELOAD_LATEST=20000;
  let current='consulting';
@@ -28,21 +30,25 @@
   if(note&&!quiet&&waiting)note.textContent='불러오는 중입니다…';
   if(frame.dataset.businessLoaded)return;
   frame.dataset.businessLoaded='1';
-  const shown=()=>{frame.dataset.businessReady='1';if(note)note.textContent='';if(fallback)fallback.hidden=true;frame.hidden=false;};
-  let seconds=0;
+  // 다 뜨기 전에는 틀을 보이지 않는다(panel 의 data-business-state=loading → 「불러오는 중」 만 보임). 구글 오류 화면이 그대로 비치지 않게.
+  panel.dataset.businessState='loading';
+  const shown=()=>{frame.dataset.businessReady='1';panel.dataset.businessState='ready';if(note)note.textContent='';if(fallback)fallback.hidden=true;frame.hidden=false;};
+  const failed=()=>{panel.dataset.businessState='failed';if(note)note.textContent='';if(fallback)fallback.hidden=false;frame.hidden=true;};
+  let seconds=0,answeredAt=-1;
   const timer=setInterval(()=>{
    seconds++;
    if(link.ready==='frames'&&!frame.dataset.businessReady){
-    // 막히거나 로그인 화면으로 넘어가면 안쪽 틀 수가 0 으로 남는다.
+    // 막히거나 권한이 없으면 안쪽 틀 수가 0 으로 남는다.
     let inner=0;
     try{inner=frame.contentWindow?frame.contentWindow.length:0;}catch(error){inner=0;}
     if(inner>0)shown();
+    else if(answeredAt>=0&&seconds-answeredAt>=EMBED_GRACE&&panel.dataset.businessState==='loading')failed();
    }
    if(frame.dataset.businessReady){clearInterval(timer);return;}
-   if(seconds===EMBED_WAIT){if(note)note.textContent='';if(fallback)fallback.hidden=false;frame.hidden=true;}
+   if(seconds===EMBED_WAIT&&panel.dataset.businessState==='loading')failed();
    if(seconds>=EMBED_WATCH)clearInterval(timer);
   },1000);
-  if(link.ready==='load')frame.addEventListener('load',shown);
+  frame.addEventListener('load',()=>{if(link.ready==='load')shown();else if(answeredAt<0)answeredAt=seconds;});
   frame.src=link.url;
  }
  // 이미 불러온 다른 파트 화면은 지우지 않고 화면 밖에 실제 크기로 둔다(다시 누르면 바로 보이고, 그 안의 차트 크기도 틀어지지 않는다).

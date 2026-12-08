@@ -76,10 +76,10 @@ function setup({db}={}){
  assert.equal(f.frame.src,URL_FIELD);assert.deepEqual(f.links.map(l=>l.href),[URL_FIELD,URL_FIELD]);
  assert.equal(f.panel.hidden,false);assert.ok(!f.panel.cls.has('business-preload'));assert.equal(f.note.textContent,'불러오는 중입니다…');
  assert.equal(t.panels['part-panel-consulting'].hidden,true);assert.ok(t.out.panel.cls.has('business-preload'),'the preloaded outsourcing screen stays off-screen');
- assert.equal(typeof f.frame.listeners.load,'function');
- t.tick(3);assert.equal(f.frame.dataset.businessReady,undefined,'inner frame count is not used for a plain web page');
+ assert.equal(typeof f.frame.listeners.load,'function');assert.equal(f.panel.dataset.businessState,'loading','the frame stays invisible until the page has loaded');
+ f.frame.contentWindow.length=3;t.tick(3);assert.equal(f.frame.dataset.businessReady,undefined,'inner frame count is not used for a plain web page');
  f.frame.listeners.load();
- assert.equal(f.frame.dataset.businessReady,'1');assert.equal(f.note.textContent,'');assert.equal(f.fallback.hidden,true);
+ assert.equal(f.frame.dataset.businessReady,'1');assert.equal(f.panel.dataset.businessState,'ready');assert.equal(f.note.textContent,'');assert.equal(f.fallback.hidden,true);
  t.tick();assert.equal(t.watchers().filter(x=>x.on).length,1,'the field watcher stopped; only the outsourcing one may still run');
  // 다른 탭으로 가면 필드 화면도 지우지 않고 화면 밖에 둔다(비밀번호를 다시 넣지 않아도 됨)
  f.frame.src='(loaded)';t.click('outsourcing');
@@ -89,10 +89,10 @@ function setup({db}={}){
 // 4) 필드가 12초 안에 안 뜨면 새 창 안내, 뒤늦게 뜨면 다시 화면.
 {
  const t=setup({db:null}),f=t.field;
- t.click('field');t.tick(12);
- assert.equal(f.fallback.hidden,false);assert.equal(f.frame.hidden,true);assert.equal(f.note.textContent,'');
+ t.click('field');t.tick(11);assert.equal(f.fallback.hidden,true);t.tick();
+ assert.equal(f.fallback.hidden,false);assert.equal(f.frame.hidden,true);assert.equal(f.note.textContent,'');assert.equal(f.panel.dataset.businessState,'failed');
  f.frame.listeners.load();
- assert.equal(f.fallback.hidden,true);assert.equal(f.frame.hidden,false);
+ assert.equal(f.fallback.hidden,true);assert.equal(f.frame.hidden,false);assert.equal(f.panel.dataset.businessState,'ready');
 }
 // 5) 글자 입력 자리 지키기: 화면 밖에 둔 파트 화면이 입력 자리를 가져가면 쓰던 자리로 되돌린다. 보고 있는 탭이면 그대로 둔다.
 {
@@ -123,11 +123,12 @@ function setup({db}={}){
  const u=setup();
  u.wait(39);assert.equal(u.timeouts.length,0);u.wait();assert.equal(u.timeouts.length,1);u.flush();assert.equal(u.out.frame.src,URL_OUT);
 }
-// 7) 외주가 12초가 지나도 안 뜨면(막힘 · 로그인 필요) 새 창 안내를 보이고, 뒤늦게 뜨면 다시 화면을 보인다. 끝내 안 뜨면 90초에 멈춘다.
+// 7) 외주가 응답이 없으면(막힘) 12초 뒤 새 창 안내를 보이고, 뒤늦게 뜨면 다시 화면을 보인다. 끝내 안 뜨면 90초에 멈춘다.
 {
  const t=setup({db:{}}),o=t.out;t.wait();t.flush();
+ assert.equal(o.panel.dataset.businessState,'loading','while loading the frame is invisible (a Google error page never shows through)');
  t.tick(11);assert.equal(o.fallback.hidden,true,'still waiting at 11 seconds');
- t.tick();assert.equal(o.fallback.hidden,false);assert.equal(o.frame.hidden,true);
+ t.tick();assert.equal(o.fallback.hidden,false);assert.equal(o.frame.hidden,true);assert.equal(o.panel.dataset.businessState,'failed');
  t.click('outsourcing');assert.equal(o.note.textContent,'','the fallback is shown instead of a loading note');
  const watch=t.watchers()[0];assert.equal(watch.on,true,'keeps watching for a late load');
  o.frame.contentWindow.length=1;t.tick();
@@ -136,11 +137,23 @@ function setup({db}={}){
  Object.defineProperty(u.out.frame,'contentWindow',{get(){throw new Error('blocked');}});
  const w=u.watchers()[0];u.tick(89);assert.equal(w.on,true);u.tick();assert.equal(w.on,false);assert.equal(u.out.fallback.hidden,false);
 }
+// 7-2) 권한 없는 구글 계정: 주소는 응답하지만(구글의 「현재 파일을 열 수 없습니다」 화면) 안쪽 틀이 안 생긴다 → 12초를 기다리지 않고 4초 뒤 안내.
+{
+ const t=setup({db:{}}),o=t.out;t.wait();t.flush();
+ t.tick(2);o.frame.listeners.load();
+ t.tick(3);assert.equal(o.fallback.hidden,true);assert.equal(o.panel.dataset.businessState,'loading');
+ t.tick();assert.equal(o.fallback.hidden,false,'shown 4 seconds after the address answered without the app');assert.equal(o.panel.dataset.businessState,'failed');assert.equal(o.frame.hidden,true);
+ t.click('outsourcing');assert.equal(o.note.textContent,'','pressing the tab shows the guidance at once, no waiting note');
+ // 정상인 경우: 응답 뒤 곧 안쪽 틀이 생기면 안내 없이 바로 보인다(여러 번 load 가 와도 됨)
+ const u=setup({db:{}}),p=u.out;u.wait();u.flush();
+ p.frame.listeners.load();u.tick();p.frame.contentWindow.length=1;p.frame.listeners.load();u.tick();
+ assert.equal(p.panel.dataset.businessState,'ready');assert.equal(p.fallback.hidden,true);u.tick(6);assert.equal(p.fallback.hidden,true);
+}
 // 8) 빌드본: 외주 · 필드 탭은 「준비 중」 화면이 아니고, 주소는 빗금 두 개가 없는 꼴로 들어간다. 입찰만 준비 중.
 const html=await readFile(new URL('../apps-script/v10/index.html',import.meta.url),'utf8');
 for(const [id,next] of [['part-panel-field','part-panel-outsourcing'],['part-panel-outsourcing','part-panel-bidding']]){
  const panel=html.slice(html.indexOf(`id="${id}"`),html.indexOf(`id="${next}"`));
- assert.ok(panel.includes('data-business-frame')&&panel.includes('data-business-fallback')&&panel.includes('새 창에서 열기'),id);
+ assert.ok(panel.includes('data-business-frame')&&panel.includes('data-business-fallback')&&panel.includes('data-business-loading')&&panel.includes('새 창에서 열기'),id);
  assert.ok(!panel.includes('준비 중'),id+' is no longer a placeholder');
 }
 assert.equal((html.match(/<span class="business-status">준비 중<\/span>/g)||[]).length,1,'only bidding stays as a placeholder');
@@ -148,6 +161,8 @@ assert.ok(html.includes("url:'https:\\/\\/script.google.com/macros/s/AKfycbweOQ3
 assert.ok(html.includes("field:{url:'https:\\/\\/tlfwjr.pages.dev/',ready:'load',preload:false}"));
 assert.ok(!/<iframe[^>]*data-business-frame[^>]*\ssrc=/.test(html),'the frames have no address in the page source');
 assert.ok(/\.business-embed\.business-preload\{position:fixed;left:-300vw;[^}]*visibility:hidden/.test(html),'preloaded screens keep their real size off-screen');
+assert.ok(html.includes('.business-embed[data-business-state="loading"] .business-embed-frame{visibility:hidden}'),'the frame is invisible until the dashboard is really up');
+assert.ok(html.includes('권한이 있는 구글 계정'),'the outsourcing guidance names the real cause (Google account permission)');
 // 비밀번호는 코드에 없다(공개 저장소). 주소와 불러오는 방법만 적는다.
 const links=source.slice(source.indexOf('const BUSINESS_LINKS='),source.indexOf('};',source.indexOf('const BUSINESS_LINKS=')));
 assert.ok(!/pass|pw|password|비번|secret|key/i.test(links.replace(/AKfycb[\w-]+/g,'')),'link settings carry no password-like field');

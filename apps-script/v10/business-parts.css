@@ -34,6 +34,13 @@
 .business-embed-open:focus-visible{outline:3px solid #78a6ee;outline-offset:3px}
 .business-embed-frame{flex:1;min-height:0;width:100%;border:0;background:#fff}
 .business-embed-frame[hidden],.business-embed-fallback[hidden]{display:none!important}
+/* 다 뜨기 전(loading): 틀은 크기만 차지하고 보이지 않는다. 그 자리에 「불러오는 중」 */
+.business-embed{position:relative}
+.business-embed-loading{display:none;position:absolute;inset:46px 0 0 0;place-items:center;align-content:center;gap:14px;text-align:center;color:var(--muted);font-size:17px;pointer-events:none}
+.business-embed-loading p{margin:0}
+.business-embed[data-business-state="loading"] .business-embed-loading{display:grid}
+.business-embed[data-business-state="loading"] .business-embed-frame{visibility:hidden}
+.business-embed-fallback p b{color:var(--ink)}
 .business-embed-fallback{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:40px 24px}
 .business-embed-fallback .business-return{text-decoration:none;margin:0 6px 10px}
 .business-embed-go{background:#2364d2;color:#fff;border-color:#2364d2}
