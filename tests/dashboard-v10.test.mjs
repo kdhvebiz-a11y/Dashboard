@@ -249,6 +249,35 @@ const weeklyGoalView=run('VIEWS.goal()');
 assert.ok(weeklyGoalView.includes('38주차 · 9/14(월)~9/18(금)'),'weekly goal shows exact Monday-Friday range');
 assert.ok(weeklyGoalView.includes('주간 목표 · 52주'),'weekly goal mode remains available');
 assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selectable');
+// 2026-12-08 월별 | 주차별: 버튼은 다른 화면으로 넘어가지 않고, 보고 있던 화면을 그 단위로 바꾼다.
+{
+ assert.ok(!html.includes('cw-open')&&!html.includes("textContent='주간 조회'"),'the 주간 조회 jump button is gone');
+ assert.equal(run("CW.unit"),null,'nothing is restored from the browser');
+ assert.equal(run("cwUnit('weekly')"),'week','the landing page opens weekly');
+ for(const key of ['inquiry','goal','meetExe','owner','contract','region'])assert.equal(run(`cwUnit(${JSON.stringify(key)})`),'month',key+' opens monthly');
+ assert.ok(run('VIEWS.goal()').includes('매월 목표 달성'));
+ run("CW.unit='week'");
+ const goalWeek=run('VIEWS.goal()');
+ assert.ok(goalWeek.includes('주차별 목표 달성')&&!goalWeek.includes('매월 목표 달성'),'목표관리 turns weekly in place');
+ assert.equal(run('state.sect'),'goal','the unit button never leaves the page');
+ assert.ok(goalWeek.includes('주 목표 '+run('i(goalBoardGoals().marketing.week)')+'건'),'weekly inquiry goal is shown');
+ assert.equal((goalWeek.match(/data-cw-week="/g)||[]).length,run('cwWeekCount(Number(DB.year))'),'one row per week');
+ for(const [key,text] of [['meetExe','주차 미팅 현황'],['owner','주차 현장 미팅 담당자별 실적'],['contract','주차 계약 실적']]){run(`state.sect=${JSON.stringify(key)}`);const out=run(`VIEWS.${key}()`);assert.ok(out.includes(text),key+' has a weekly page');assert.ok(!/NaN|undefined|\[object/.test(out),key+' weekly page has no broken values');}
+ // 계약 주차별 = 계약일이 그 주에 든 계약(취소 제외)
+ assert.equal(run("(()=>{const y=Number(DB.year);let n=0;for(let w=1;w<=cwWeekCount(y);w++)n+=cwContractWeek(cwRange(y,w)).count;return n;})()"),run("(()=>{const y=Number(DB.year),a=cwRange(y,1).start,b=cwRange(y,cwWeekCount(y)).weekEnd;return CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.date&&r.date>=a&&r.date<=b).length;})()"),'every dated contract lands in exactly one week');
+ run("state.sect='weekly'");
+ const weekHome=run('VIEWS.weekly()');
+ assert.ok(weekHome.includes('컨설팅 주간 실적')&&weekHome.includes('실제 한 미팅')&&weekHome.includes('문의에서 이어진 미팅'),'the weekly page shows both ways of counting meetings');
+ run("CW.unit='month'");
+ const monthHome=run('VIEWS.weekly()');
+ assert.ok(monthHome.includes('컨설팅 월간 실적')&&monthHome.includes('실제 한 미팅')&&monthHome.includes('문의에서 이어진 미팅')&&monthHome.includes('data-cw-month="12"'),'월별 on the same page shows the monthly version');
+ assert.ok(!/NaN|undefined|\[object/.test(weekHome+monthHome));
+ // 월간 화면의 숫자는 기존 월별 화면과 같은 집계를 쓴다
+ assert.ok(monthHome.includes(`>${run('i(v10Aggregate(selMonths()).actual)')}<em>건</em>`),'실제 한 미팅 = 미팅실적 화면의 월 집계');
+ run("state.sect='bizType'");assert.equal(run('cwUnit()'),'month','pages without a weekly version stay monthly');
+ assert.ok(run('cwScopeToggle()').includes('disabled'),'and their 주차별 button is switched off');
+ run("CW.unit=null;state.sect='goal'");
+}
 // 계약 자료는 파일마다 바뀌므로 숫자를 고정하지 않고, 원장이 요약표(정리base 월별 집계)와 맞는지로 검사한다.
 const contractSource=JSON.parse(run('JSON.stringify(CONTRACT_DATA.sources[0])'));
 const contractTotal=Number(run('CONTRACT_DATA.records.length'));

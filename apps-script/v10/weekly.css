@@ -6,12 +6,12 @@
 .cw-current{margin-left:auto;margin-right:6px;font-size:18px;white-space:nowrap}.cw-current small{display:block;font-size:12px;font-weight:500;color:var(--muted);text-align:right}
 html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;color:#bcd4f7}html[data-theme="dark"] .cw-nav .cw-step{background:#1f3a60;border-color:#3b5f8f;color:#cfe0fb}html[data-theme="dark"] .cw-nav .cw-now{background:#4a3a12;border-color:#8a6b22;color:#ffd98a}html[data-theme="dark"] .cw-nav .cw-now.on{background:#8a6b22;border-color:#ffd98a;color:#fff;box-shadow:inset 0 0 0 1px #ffd98a}.cw-panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}.cw-panels>section{min-width:0}.cw-panels .v10-table{max-width:none}
 .cw-meet-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:22px;align-items:start}.cw-meet-grid>div{min-width:0}.cw-sub{margin:0 0 8px;font-size:13px;color:var(--muted)}.cw-sub b{color:var(--ink)}
-@media(max-width:1000px){.cw-meet-grid{grid-template-columns:1fr}}.cw-selected{font-weight:800;background:#eaf2ff;border-radius:5px;padding:4px 8px}.cw-open{color:#1854b1;border-color:#adc9ee}
-.cw-weekly #periodbar .easy-preset:not(.cw-open),.cw-weekly #easyMonth,.cw-weekly #easyFilterToggle,.cw-weekly #easyConditions,.cw-weekly #easyCustom,.cw-weekly #basisNote{display:none!important}.cw-weekly .cw-open{background:#2364d2;color:#fff}.cw-weekly .foot>div:first-child{display:none}
+@media(max-width:1000px){.cw-meet-grid{grid-template-columns:1fr}}.cw-selected{font-weight:800;background:#eaf2ff;border-radius:5px;padding:4px 8px}
+.cw-weekly #periodbar .easy-preset,.cw-weekly #easyMonth,.cw-weekly #easyFilterToggle,.cw-weekly #easyConditions,.cw-weekly #easyCustom,.cw-weekly #basisNote{display:none!important}.cw-weekly .foot>div:first-child{display:none}
 @media(max-width:1000px){.cw-current{margin-left:0;width:100%}.cw-current small{text-align:left}}
 
 /* Weekly summary: three tiles side by side */
-.cw-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.cw-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}@media(max-width:1500px){.cw-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cw-tile{min-width:0;background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--metric);border-radius:12px;padding:14px 18px 12px;box-shadow:0 3px 8px #17294803}
 .cw-tile header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}.cw-tile header b{font-size:15px}.cw-tile header span{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .cw-tile-value{font-size:36px;font-weight:760;letter-spacing:-1px;line-height:1.25;font-variant-numeric:tabular-nums}.cw-tile-value em{font-style:normal;font-size:16px;font-weight:600;color:var(--ink2);margin-left:4px}
@@ -31,7 +31,7 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 @media(max-width:1100px){.cw-panels{grid-template-columns:1fr}}
 
 .cw-scope{margin-right:4px}.cw-scope button{padding:7px 14px;font-size:14px;font-weight:650}
-.cw-scoped .cw-open{display:none}
+
 /* 연간 주차별 그래프 (weekly.js cwYearChart) 2026-12-08 */
 .cw-year-chart{position:relative;margin:2px 0 18px}.cw-year-chart .cw-legend{margin:0 0 6px;font-size:13.5px}.cw-legend i.ln{width:18px;height:3px;border-radius:2px;vertical-align:4px}
 .cw-year-scroll{overflow-x:auto}.cw-year-svg{display:block;width:100%;min-width:980px;height:auto;overflow:visible}
@@ -45,3 +45,11 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 .cw-year-svg .cw-year-x.on{fill:var(--s1);font-weight:800}
 .cw-year-chart .tip{font-size:13px;min-width:210px}.cw-year-chart .tip b{font-size:13.5px}.cw-year-chart .tip .row{padding:1px 0}
 @media print{.cw-year-hit,.cw-year-cross,.cw-year-chart .tip{display:none}}
+/* 월별 | 주차별 버튼 · 주차별 목표 표 (2026-12-08) */
+.cw-scope button{font-size:15px;font-weight:700;padding:9px 16px;min-height:40px}.cw-scope button[disabled]{opacity:.45;cursor:not-allowed}
+.main .gb-weeks table th,.main .gb-weeks table td{text-align:center;white-space:nowrap;padding:8px 14px;font-size:14.5px}
+.main .gb-weeks table th:first-child,.main .gb-weeks table td:first-child{text-align:left;width:92px}.main .gb-weeks table td:nth-child(2){color:var(--ink2);width:150px}
+.main .gb-weeks td.ct-cell{width:27%}.main .gb-weeks td.ct-cell b{display:inline;font-size:15.5px;margin-right:8px}.main .gb-weeks td.ct-cell em{display:inline}
+.gb-weeks td.ct-cell.live{background:#e8f0fe}.gb-weeks td.ct-cell.live em{color:#1849a9}.gb-weeks td.ct-cell.future b{color:var(--muted)}
+.gb-weeks tr.gb-week-on>td{box-shadow:inset 0 2px 0 var(--s1),inset 0 -2px 0 var(--s1)}
+.cw-home #basisNote{display:none!important}
