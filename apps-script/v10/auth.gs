@@ -1,7 +1,7 @@
 /* 대시보드 비밀번호 (2026-12-08).
    이 웹앱은 「모든 사용자」로 배포되어 있어 링크만 알면 열린다. 그래서 자료를 서버에서 잠근다.
    · 비밀번호는 팀 전체가 하나를 같이 쓴다(필드 대시보드와 같은 방식). 코드 · 저장소 어디에도 적지 않는다.
-     처음에는 비밀번호가 없다(= 지금까지처럼 열림). 화면의 「비밀번호 정하기」로 처음 한 번 정한다.
+     비밀번호를 정하기 전에는 자료를 주지 않는다(열리지 않음). 처음 연 사람이 「비밀번호 정하기」 화면에서 한 번 정한다.
    · 저장: 스크립트 속성에 비밀번호 자체가 아니라 서명값만 둔다(dash_auth_password_v1).
      서명 열쇠(dash_auth_secret_v1)는 이 프로젝트 안에서 한 번 만들어지고 밖으로 나가지 않는다.
    · 로그인하면 토큰을 준다(v1.만료시각.서명). 「이 기기에서 로그인 유지」면 180일, 아니면 12시간.
@@ -89,10 +89,11 @@ function dashAuthValid_(props, rec, token) {
   return dashAuthSame_(m[2], dashAuthMac_(dashAuthSecret_(props), 'token|' + m[1] + '|' + rec.id));
 }
 
-/* 비밀번호가 정해져 있는데 토큰이 맞지 않으면 막는다. 화면은 이 글자(AUTH_REQUIRED)를 보고 비밀번호 화면을 띄운다. */
+/* 자료를 주기 전에 항상 부른다. 비밀번호가 아직 없으면 AUTH_SETUP(화면: 정하기), 로그인이 없으면 AUTH_REQUIRED(화면: 입력). */
 function dashAuthRequire_(token) {
   var props = dashAuthProps_(), rec = dashAuthRecord_(props);
-  if (rec && !dashAuthValid_(props, rec, token)) throw new Error('AUTH_REQUIRED');
+  if (!rec) throw new Error('AUTH_SETUP');
+  if (!dashAuthValid_(props, rec, token)) throw new Error('AUTH_REQUIRED');
 }
 
 /* 틀린 횟수는 모두 합쳐서 센다(접속한 사람을 구분할 수 없음). 5분 안에 10번 틀리면 5분 동안 막는다. */
@@ -113,7 +114,7 @@ function dashAuthFail_(throttle) {
 /* 화면이 열릴 때: 비밀번호가 정해져 있는지(set), 이 브라우저의 로그인이 아직 유효한지(ok). */
 function dashAuthStatus(token) {
   var props = dashAuthProps_(), rec = dashAuthRecord_(props);
-  return { set: !!rec, ok: !rec || dashAuthValid_(props, rec, token) };
+  return { set: !!rec, ok: !!rec && dashAuthValid_(props, rec, token) };
 }
 
 /* 처음 한 번: 비밀번호가 없을 때만 정할 수 있다. */
@@ -122,7 +123,7 @@ function dashAuthSetup(password, keep) {
   lock.waitLock(10000);
   try {
     var props = dashAuthProps_();
-    if (dashAuthRecord_(props)) throw new Error('이미 비밀번호가 정해져 있습니다. 화면을 새로 고친 뒤 비밀번호를 입력해 주세요.');
+    if (dashAuthRecord_(props)) throw new Error('AUTH_EXISTS');
     var rec = dashAuthStore_(props, dashAuthPassword_(password));
     return { token: dashAuthToken_(props, rec, !!keep) };
   } finally { lock.releaseLock(); }
@@ -130,7 +131,7 @@ function dashAuthSetup(password, keep) {
 
 function dashAuthLogin(password, keep) {
   var props = dashAuthProps_(), rec = dashAuthRecord_(props);
-  if (!rec) return { token: '' };
+  if (!rec) throw new Error('AUTH_SETUP');
   var throttle = dashAuthThrottle_();
   if (!dashAuthMatches_(props, rec, password)) dashAuthFail_(throttle);
   return { token: dashAuthToken_(props, rec, !!keep) };
@@ -142,7 +143,7 @@ function dashAuthChange(token, current, next, keep) {
   lock.waitLock(10000);
   try {
     var props = dashAuthProps_(), rec = dashAuthRecord_(props);
-    if (!rec) throw new Error('아직 비밀번호가 없습니다. 「비밀번호 정하기」로 먼저 정해 주세요.');
+    if (!rec) throw new Error('AUTH_SETUP');
     if (!dashAuthValid_(props, rec, token)) throw new Error('AUTH_REQUIRED');
     var throttle = dashAuthThrottle_();
     if (!dashAuthMatches_(props, rec, current)) dashAuthFail_(throttle);

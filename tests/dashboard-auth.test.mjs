@@ -45,27 +45,27 @@ const denied=(fn,pattern=/AUTH_REQUIRED/)=>assert.throws(fn,pattern);
  assert.equal(t.run('캐시비우기()'),undefined);
 }
 
-// 1) 비밀번호가 아직 없으면 지금까지처럼 열린다
+// 1) 비밀번호를 정하기 전에도 열리지 않는다: 자료는 하나도 안 나오고, 화면은 「비밀번호 정하기」부터 띄운다(AUTH_SETUP)
+const DATA_CALLS=[['getDashboardData',[false]],['getContractData',[]],['collectWeeklyMeetingDataV10',[]],['getPresentationComment',[2026,9]],['listPresentationCommentMonths',[2026]],['savePresentationComment',[{year:2026,month:8,text:'몰래 쓰기'}]],['restorePresentationComment',[2026,9]]];
 {
  const t=boot();
- assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:true});
- assert.ok(t.call('api','','getDashboardData',[false]).includes('원장 한 줄'));
- assert.equal(t.call('api','','getPresentationComment',[2026,8]).text,'');
- assert.equal(JSON.parse(t.call('api','','getContractData',[])).schema,1,'contract data comes from the server');
- assert.throws(()=>t.call('api','','toString',[]),/알 수 없는 요청/);
- assert.throws(()=>t.call('api','','dashAuthSecret_',[]),/알 수 없는 요청/,'only listed data functions can be reached');
- assert.ok(t.get({data:'1'}).value.includes('원장 한 줄'));
- assert.deepEqual(t.call('dashAuthLogin','아무거나',true),{token:''},'nothing to log in to yet');
+ assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:false});
+ for(const [name,args] of DATA_CALLS)for(const token of ['',null,'v1.9999999999999.'+'0'.repeat(64)])denied(()=>t.call('api',token,name,args),/AUTH_SETUP/);
+ for(const query of [{data:'1'},{callback:'cb'},{weekly:'1'},{data:'1',fresh:'1'}])assert.deepEqual(JSON.parse(t.get(query).value),{error:'비밀번호가 필요합니다.'});
+ assert.throws(()=>t.call('dashAuthLogin','아무거나',true),/AUTH_SETUP/,'nothing to log in to yet');
+ assert.throws(()=>t.call('dashAuthChange','','아무거나','new-password-77',true),/AUTH_SETUP/);
+ assert.equal(t.props.has('dash_auth_password_v1'),false);
+ t.get({});assert.equal(t.page(),'null');
 }
 
 // 2) 처음 정하기 → 잠김
 const t=boot();
 assert.throws(()=>t.call('dashAuthSetup','12345',true),/6자 이상/);
 assert.throws(()=>t.call('dashAuthSetup','',true),/6자 이상/);
-assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:true},'a rejected password sets nothing');
+assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:false},'a rejected password sets nothing');
 const first=t.call('dashAuthSetup','solar-team-2026',true).token;
 assert.match(first,/^v1\.\d{13}\.[a-f0-9]{64}$/);
-assert.throws(()=>t.call('dashAuthSetup','other-password',true),/이미 비밀번호가 정해져/,'only the first one sets it');
+assert.throws(()=>t.call('dashAuthSetup','other-password',true),/AUTH_EXISTS/,'only the first one sets it');
 const stored=[...t.props.entries()].map(([k,v])=>k+'='+v).join('\n');
 assert.ok(!stored.includes('solar-team-2026'),'the password itself is never stored');
 assert.ok(t.props.has('dash_auth_password_v1')&&t.props.has('dash_auth_secret_v1'));
@@ -73,11 +73,13 @@ assert.deepEqual(t.call('dashAuthStatus',''),{set:true,ok:false});
 assert.deepEqual(t.call('dashAuthStatus',first),{set:true,ok:true});
 
 // 3) 로그인 없이는 어떤 자료도 안 나온다
-for(const [name,args] of [['getDashboardData',[false]],['getContractData',[]],['collectWeeklyMeetingDataV10',[]],['getPresentationComment',[2026,9]],['listPresentationCommentMonths',[2026]],['savePresentationComment',[{year:2026,month:8,text:'몰래 쓰기'}]],['restorePresentationComment',[2026,9]]]){
+for(const [name,args] of DATA_CALLS){
  denied(()=>t.call('api','',name,args));denied(()=>t.call('api',null,name,args));denied(()=>t.call('api','v1.9999999999999.'+'0'.repeat(64),name,args));
 }
 assert.equal(t.call('api',first,'getPresentationComment',[2026,8]).text,'','the denied save wrote nothing');
 assert.ok(t.call('api',first,'getDashboardData',[false]).includes('원장 한 줄'));
+assert.throws(()=>t.call('api',first,'toString',[]),/알 수 없는 요청/);
+assert.throws(()=>t.call('api',first,'dashAuthSecret_',[]),/알 수 없는 요청/,'only listed data functions can be reached');
 assert.equal(JSON.parse(t.call('api',first,'getContractData',[])).schema,1);
 assert.equal(t.call('api',first,'savePresentationComment',[{year:2026,month:8,text:'로그인 뒤 저장'}]).text,'로그인 뒤 저장');
 // 주소로 받는 길도 잠긴다. health · warm 은 자료를 주지 않는다.
@@ -133,7 +135,8 @@ assert.ok(t.call('dashAuthLogin','new-password-77',false).token);
 
 // 7) 잊었을 때: 저장소의 재설정 숫자(auth-reset.txt)가 바뀐 빌드가 올라오면 비밀번호가 풀리고 다시 정할 수 있다
 t.run("DASH_AUTH_RESET_='2';");
-assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:true});
+assert.deepEqual(t.call('dashAuthStatus',after),{set:false,ok:false});
+denied(()=>t.call('api',after,'getDashboardData',[false]),/AUTH_SETUP/);
 const again=t.call('dashAuthSetup','brand-new-password',false).token;
 assert.deepEqual(t.call('dashAuthStatus',again),{set:true,ok:true});
 denied(()=>t.call('api',after,'getDashboardData',[false]));
@@ -151,4 +154,5 @@ assert.deepEqual([...client.matchAll(/Storage\.setItem\(([^)]*)\)/g)].map(m=>m[1
 assert.equal((await readFile(new URL('auth-reset.txt',base),'utf8')).trim().length>0,true);
 const deploy=await readFile(new URL('../../scripts/deploy-dashboard.mjs',base),'utf8');
 assert.ok(deploy.includes("'?warm=1&release='+env.GITHUB_SHA")&&!deploy.includes("'?data=1&fresh=1'"),'the deploy warm-up no longer downloads the data through a public address');
-console.log('PASS: dashboard password — setup, login, lockout, token expiry, change, reset, and every data path locked');
+assert.ok(!client.includes('dashAuthNotice'),'there is no open-without-password state any more');
+console.log('PASS: dashboard password — locked before setup, setup, login, lockout, token expiry, change, reset, and every data path locked');

@@ -3,7 +3,7 @@
      정해져 있는데 로그인이 없으면 비밀번호 화면을 먼저 띄우고, 맞게 넣은 뒤에야 자료를 받아 온다.
    · 자료 요청은 모두 dashApi() 로 보낸다(서버 api(token, 이름, 값)). 서버가 토큰을 확인한다 — 화면을 가리는 것만으로는 막지 않는다.
    · 로그인 토큰은 이 탭(sessionStorage)에 두고, 「이 기기에서 로그인 유지」를 켜면 이 브라우저(localStorage)에도 둔다. 비밀번호 자체는 어디에도 두지 않는다.
-   · 비밀번호가 아직 없으면 지금까지처럼 열리고, 맨 위에 「비밀번호 정하기」 안내가 나온다.
+   · 비밀번호가 아직 없으면(처음 한 번) 「비밀번호 정하기」 화면이 먼저 나온다. 정하기 전에는 서버가 자료를 주지 않는다.
    · 이 파일에는 주석을 이 모양으로만 쓴다(빗금 두 개를 쓰지 않는다). */
 const DASH_AUTH_KEY='gs_dash_auth_token_v1';
 const DASH_AUTH_MIN=6;
@@ -28,8 +28,8 @@ function dashRun(name,args){
 }
 function dashApi(name,args){
  return dashRun('api',[dashAuth.token,name,args||[]]).catch(error=>{
-  if(!/AUTH_REQUIRED/.test(error.message))throw error;
-  dashAuthLocked();
+  if(!/AUTH_REQUIRED|AUTH_SETUP/.test(error.message))throw error;
+  dashAuthLocked(/AUTH_SETUP/.test(error.message)?'setup':'login');
   throw Error('비밀번호를 입력해 주세요.');
  });
 }
@@ -61,13 +61,13 @@ runGet=function(fresh){
 /* ───── 화면 ───── */
 const DASH_AUTH_TEXT={
  login:{title:'컨설팅 성과 대시보드',lead:'비밀번호를 입력하세요',button:'접속',busy:'확인하는 중…'},
- setup:{title:'비밀번호 정하기',lead:'지금 정하면 이 비밀번호를 아는 사람만 대시보드를 볼 수 있습니다. 팀이 함께 쓰는 비밀번호 하나입니다.',button:'이 비밀번호로 잠그기',busy:'저장하는 중…'},
+ setup:{title:'비밀번호 정하기',lead:'처음 한 번만 정합니다. 팀이 함께 쓰는 비밀번호 하나이며, 앞으로는 이 비밀번호를 넣어야 대시보드가 열립니다.',button:'이 비밀번호로 시작',busy:'저장하는 중…'},
  change:{title:'비밀번호 변경',lead:'바꾸면 다른 PC · 휴대폰의 로그인은 모두 풀리고, 새 비밀번호로 다시 들어와야 합니다.',button:'변경',busy:'바꾸는 중…'}
 };
 function dashAuthPanel(){return document.getElementById('part-panel-consulting')||document.body;}
 function dashAuthClose(){const gate=document.getElementById('dashAuthGate');if(gate)gate.remove();dashAuth.open=null;}
-/* mode: login(닫을 수 없음) · setup · change · menu. 끝나면 true(성공) / false(닫음). */
-function dashAuthOpen(mode){
+/* mode: login · setup(둘 다 닫을 수 없음) · change · menu. 끝나면 true(성공) / false(닫음). note = 처음에 보여 줄 한 줄. */
+function dashAuthOpen(mode,note){
  dashAuthClose();
  return new Promise(resolve=>{
   const gate=document.createElement('div');gate.id='dashAuthGate';gate.className='dash-auth-gate v10-no-print dash-auth-'+mode;
@@ -86,8 +86,9 @@ function dashAuthOpen(mode){
     +(mode==='login'?field('password','비밀번호','current-password'):'')
     +(mode==='change'?field('current','지금 비밀번호','current-password'):'')
     +(mode!=='login'?field('password','새 비밀번호 ('+DASH_AUTH_MIN+'자 이상)','new-password')+field('again','새 비밀번호 한 번 더','new-password'):'')
-    +`<label class="dash-auth-keep"><input type="checkbox" name="keep" checked> 이 기기에서 로그인 유지</label><p class="dash-auth-error" role="alert"></p><div class="dash-auth-actions"><button class="btn primary" type="submit">${text.button}</button>${mode==='login'?'':'<button class="btn" type="button" data-dash-auth-go="close">취소</button>'}</div></form>`;
+    +`<label class="dash-auth-keep"><input type="checkbox" name="keep" checked> 이 기기에서 로그인 유지</label><p class="dash-auth-error" role="alert"></p><div class="dash-auth-actions"><button class="btn primary" type="submit">${text.button}</button>${mode==='change'?'<button class="btn" type="button" data-dash-auth-go="close">취소</button>':''}</div></form>`;
    const form=gate.querySelector('form'),error=gate.querySelector('.dash-auth-error'),submit=gate.querySelector('button[type="submit"]');
+   if(note)error.textContent=note;
    gate.addEventListener('click',event=>{if(event.target.closest('[data-dash-auth-go="close"]'))finish(false);});
    form.addEventListener('submit',event=>{
     event.preventDefault();
@@ -101,9 +102,16 @@ function dashAuthOpen(mode){
     error.textContent='';submit.disabled=true;submit.textContent=text.busy;
     const call=mode==='login'?dashRun('dashAuthLogin',[password,keep]):mode==='setup'?dashRun('dashAuthSetup',[password,keep]):dashRun('dashAuthChange',[dashAuth.token,value('current'),password,keep]);
     call.then(result=>{
-     dashAuthRemember(result&&result.token||'',keep);dashAuth.set=true;dashAuthNotice(false);finish(true);
+     dashAuthRemember(result&&result.token||'',keep);dashAuth.set=true;finish(true);
     },problem=>{
-     if(/AUTH_REQUIRED/.test(problem.message)){dashAuthClose();resolve(false);dashAuthLocked();return;}
+     /* 그 사이 상태가 바뀜: 다른 사람이 먼저 정했거나(AUTH_EXISTS) · 비밀번호가 초기화됐거나(AUTH_SETUP) · 로그인이 풀렸다(AUTH_REQUIRED). 맞는 화면으로 바꾼다. */
+     const code=String(problem.message||''),next=/AUTH_EXISTS|AUTH_REQUIRED/.test(code)?'login':/AUTH_SETUP/.test(code)?'setup':'';
+     if(next){
+      dashAuth.set=next==='login';
+      if(mode==='change'){dashAuthClose();resolve(false);dashAuthLocked(next);return;}
+      dashAuthRemember('',false);
+      dashAuthOpen(next,/AUTH_EXISTS/.test(code)?'방금 다른 분이 비밀번호를 정했습니다. 그 비밀번호를 입력해 주세요.':'').then(resolve);return;
+     }
      fail(problem.message||'확인하지 못했습니다. 다시 해 주세요.');
      const first=form.elements[mode==='change'?'current':'password'];if(first&&mode!=='setup'){first.value='';first.focus();}
     });
@@ -118,48 +126,37 @@ function dashAuthReload(){
  try{skeleton('구글 시트에서 원본 자료를 읽는 중입니다');}catch(error){}
  return loadViaRun(false).catch(error=>{try{setStatus('err','자료 연결 확인 필요');view.innerHTML=v10Empty(error.message);}catch(ignore){}});
 }
-function dashAuthLocked(){
+function dashAuthLocked(mode){
  dashAuthRemember('',false);
- if(dashAuth.open==='login')return;
+ if(mode==='setup')dashAuth.set=false;
+ if(dashAuth.open==='login'||dashAuth.open==='setup')return;
  try{const box=document.getElementById('view');if(box)box.innerHTML='';}catch(error){}
- dashAuthOpen('login').then(ok=>{if(ok)dashAuthReload();});
+ dashAuthOpen(mode==='setup'?'setup':'login').then(ok=>{if(ok)dashAuthReload();});
 }
 function dashAuthLogout(){
  dashAuthRemember('',false);
  try{const box=document.getElementById('view');if(box)box.innerHTML='';}catch(error){}
  dashAuthOpen('login').then(ok=>{if(ok)dashAuthReload();});
 }
-/* 비밀번호가 아직 없을 때 맨 위 안내. */
-function dashAuthNotice(show){
- const old=document.getElementById('dashAuthNotice');
- if(!show){if(old)old.remove();return;}
- if(old)return;
- const main=document.querySelector('#part-panel-consulting .main')||dashAuthPanel(),bar=document.createElement('div');
- bar.id='dashAuthNotice';bar.className='dash-auth-notice v10-no-print';
- bar.innerHTML='<span><b>아직 비밀번호가 없습니다.</b> 지금은 링크를 아는 사람은 누구나 볼 수 있습니다.</span><button type="button" class="btn primary" data-dash-auth-go="setup">비밀번호 정하기</button>';
- bar.addEventListener('click',event=>{if(event.target.closest('[data-dash-auth-go="setup"]'))dashAuthOpen('setup');});
- main.prepend(bar);
-}
-/* 왼쪽 아래 「비밀번호」 버튼: 없으면 정하기, 있으면 변경 · 로그아웃. */
+/* 왼쪽 아래 「비밀번호」 버튼: 변경 · 로그아웃. */
 function dashAuthInstall(){
  if(dashAuth.installed)return;
  const foot=document.querySelector('.railfoot');
  if(!foot)return;
  dashAuth.installed=true;
  const button=document.createElement('button');button.type='button';button.className='btn sm';button.id='dashAuthBtn';button.textContent='비밀번호';
- button.addEventListener('click',()=>{dashAuthOpen(dashAuth.set?'menu':'setup');});
+ button.addEventListener('click',()=>{if(!dashAuth.open)dashAuthOpen('menu');});
  foot.appendChild(button);
 }
 /* 자료를 받기 전에 한 번: 필요하면 비밀번호 화면에서 기다린다. */
 async function dashAuthEnsure(){
  if(!RUN_MODE)return;
  dashAuth.token=dashAuthStored();
- dashAuthEarly();
+ if(dashAuth.token)dashAuthEarly();
  let status=null;
  try{status=await dashRun('dashAuthStatus',[dashAuth.token]);}catch(error){status=null;}
  dashAuthInstall();
  if(!status)return;
  dashAuth.set=!!status.set;
- if(status.set&&!status.ok){dashAuth.early=null;dashAuthRemember('',false);await dashAuthOpen('login');}
- else if(!status.set)dashAuthNotice(true);
+ if(!status.ok){dashAuth.early=null;dashAuthRemember('',false);await dashAuthOpen(status.set?'login':'setup');}
 }

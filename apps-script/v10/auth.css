@@ -1,6 +1,6 @@
 /* 대시보드 비밀번호 화면 (auth.js) 2026-12-08 */
 .dash-auth-gate{position:fixed;inset:var(--business-header-height,0px) 0 0 0;z-index:65;display:grid;place-items:center;padding:24px;overflow:auto;background:rgba(18,37,63,.45)}
-.dash-auth-gate.dash-auth-login{background:var(--plane)}
+.dash-auth-gate.dash-auth-login,.dash-auth-gate.dash-auth-setup{background:var(--plane)}
 .dash-auth-card{width:min(100%,440px);box-sizing:border-box;padding:36px 34px 30px;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:0 18px 48px #12253f24;text-align:center}
 .dash-auth-mark{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:13px;background:#2364d2;color:#fff;font-size:24px;font-weight:750;margin-bottom:14px}
 .dash-auth-card h1{margin:0 0 8px;font-size:24px;letter-spacing:-.03em;color:var(--ink)}
@@ -14,9 +14,4 @@
 .dash-auth-actions{display:flex;flex-direction:column;gap:9px}
 .dash-auth-actions .btn{width:100%;min-height:48px;font-size:16px;font-weight:700;justify-content:center}
 .dash-auth-actions .btn[disabled]{opacity:.6;cursor:default}
-.dash-auth-notice{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 16px;padding:12px 16px;border:1px solid #f0d58a;border-radius:12px;background:#fff8e1;color:#5a4300;font-size:15px}
-.dash-auth-notice b{color:#3d2e00}
-.dash-auth-notice .btn{white-space:nowrap}
-html[data-theme="dark"] .dash-auth-notice{background:#3a3212;border-color:#6b5714;color:#ffe9a8}
-html[data-theme="dark"] .dash-auth-notice b{color:#fff3c4}
-@media print{.dash-auth-gate,.dash-auth-notice{display:none!important}}
+@media print{.dash-auth-gate{display:none!important}}
