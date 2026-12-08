@@ -63,8 +63,9 @@ const DATA_CALLS=[['getDashboardData',[false]],['getContractData',[]],['collectW
 
 // 2) 처음 정하기 → 잠김
 const t=boot();
-assert.throws(()=>t.call('dashAuthSetup','12345',true),/6자 이상/);
-assert.throws(()=>t.call('dashAuthSetup','',true),/6자 이상/);
+assert.throws(()=>t.call('dashAuthSetup','123',true),/4자 이상/);
+assert.throws(()=>t.call('dashAuthSetup','',true),/4자 이상/);
+{const four=boot();assert.match(four.call('dashAuthSetup','1234',true).token,/^v1\./,'four characters are enough (2026-12-08 사용자 요청)');}
 assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:false},'a rejected password sets nothing');
 const first=t.call('dashAuthSetup','solar-team-2026',true).token;
 assert.match(first,/^v1\.\d{13}\.[a-f0-9]{64}$/);
@@ -126,7 +127,7 @@ t.clock.now=Date.parse('2026-12-09T03:00:00Z');
 const before=t.call('dashAuthLogin','solar-team-2026',true).token;
 denied(()=>t.call('dashAuthChange','','solar-team-2026','new-password-77',true));
 assert.throws(()=>t.call('dashAuthChange',before,'wrong-current','new-password-77',true),/맞지 않습니다/);
-assert.throws(()=>t.call('dashAuthChange',before,'solar-team-2026','short',true),/6자 이상/);
+assert.throws(()=>t.call('dashAuthChange',before,'solar-team-2026','abc',true),/4자 이상/);
 assert.ok(t.call('api',before,'getDashboardData',[false]),'a failed change leaves everything as it was');
 t.cache.delete('dash_auth_fail_v1');
 const after=t.call('dashAuthChange',before,'solar-team-2026','new-password-77',true).token;

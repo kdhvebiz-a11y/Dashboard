@@ -6,7 +6,7 @@
    · 비밀번호가 아직 없으면(처음 한 번) 「비밀번호 정하기」 화면이 먼저 나온다. 정하기 전에는 서버가 자료를 주지 않는다.
    · 이 파일에는 주석을 이 모양으로만 쓴다(빗금 두 개를 쓰지 않는다). */
 const DASH_AUTH_KEY='gs_dash_auth_token_v1';
-const DASH_AUTH_MIN=6;
+const DASH_AUTH_MIN=4;
 const dashAuth={token:'',set:false,installed:false,contracts:false,open:null,early:null};
 function dashAuthStored(){try{return sessionStorage.getItem(DASH_AUTH_KEY)||localStorage.getItem(DASH_AUTH_KEY)||'';}catch(error){return '';}}
 function dashAuthRemember(token,keep){
