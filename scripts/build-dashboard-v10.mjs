@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib';
 const base=new URL('../apps-script/v10/',import.meta.url);
 const read=name=>readFile(new URL(name,base),'utf8');
 let html=await read('template.html');
-const css=(await read('dashboard.css'))+'\n'+(await read('easy-ui.css'))+'\n'+await read('followup.css')+'\n'+await read('readability.css')+'\n'+await read('sales-meeting.css')+'\n'+await read('sales-minutes.css')+'\n'+await read('business-parts.css')+'\n'+await read('weekly.css')+'\n'+await read('print-deck.css');
+const css=(await read('dashboard.css'))+'\n'+(await read('easy-ui.css'))+'\n'+await read('followup.css')+'\n'+await read('readability.css')+'\n'+await read('sales-meeting.css')+'\n'+await read('sales-minutes.css')+'\n'+await read('business-parts.css')+'\n'+await read('weekly.css')+'\n'+await read('auth.css')+'\n'+await read('print-deck.css');
 // 계약 자료 입력 순서: ① 열쇠(CONTRACT_DATA_KEY)+암호문 contracts-data.enc(저장소) → ② 옛 비밀값 CONTRACT_DATA_GZIP_BASE64 → ③ contracts-data.json(로컬).
 // 2026-10-29: GitHub에 저장한 24KB 비밀값이 "incorrect data check"로 풀리지 않아 ①로 바꿨다(scripts/contract-crypto.mjs).
 const contractInput=await (async()=>{
@@ -24,8 +24,10 @@ const contractInput=await (async()=>{
 })();
 const parsedContracts=JSON.parse(contractInput);
 if(!Array.isArray(parsedContracts.sources))throw Error('Contract build data is missing or invalid');
-const contractData=JSON.stringify(parsedContracts).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
-const contracts=(await read('contracts.js')).replace('__CONTRACT_DATA__',contractData);
+// 2026-12-08 비밀번호: 계약 자료는 화면 코드(누구나 받아 볼 수 있음)에 넣지 않는다. 서버 파일에만 넣고(DASH_CONTRACT_JSON_),
+// 화면은 비밀번호 확인 뒤 api('getContractData') 로 받아 온다. 화면에는 빈 틀만 들어간다.
+const contractJson=JSON.stringify(parsedContracts);
+const contracts=(await read('contracts.js')).replace('__CONTRACT_DATA__','{"schema":1,"importedAt":"","sources":[],"records":[],"issues":[]}');
 // 영업회의록 한글 양식(.hwp, base64 텍스트로 보관 — 회사 DRM이 .hwp를 암호화할 수 있어 원본 파일은 저장소에 두지 않는다)
 const minutesTemplate=(await read('sales-minutes-template.hwp.b64')).replace(/\s+/g,'');
 if(!minutesTemplate.startsWith('0M8R4KGxGuE'))throw new Error('sales-minutes-template.hwp.b64 is not an OLE/HWP file');
@@ -34,7 +36,7 @@ if(!minutesTemplate.startsWith('0M8R4KGxGuE'))throw new Error('sales-minutes-tem
 const minutesTemplateUrl=minutesTemplate.replace(/\+/g,'-').replace(/\//g,'_');
 if(/[+/]/.test(minutesTemplateUrl))throw new Error('template base64url still contains + or /');
 const salesMeeting=(await read('sales-meeting.js')).replace('__SALES_MINUTES_HWP_B64__',minutesTemplateUrl);
-const extension=(await read('dashboard.js')).replace('v10Boot();','')+'\n'+await read('source-audit.js')+'\n'+await read('easy-ui.js')+'\n'+await read('annual-deck.js')+'\n'+await read('biz-type.js')+'\n'+await read('corp-funnel.js')+'\n'+(await read('hwpx-export.js')).replace('__HWPX_SKELETON__',(skel=>()=>skel)(JSON.stringify(JSON.parse(await read('hwpx-skeleton.json'))).replace(/<\//g,'<\\/').replace(/<\?/g,'\\u003c?')))+'\n'+await read('hwp-fill.js')+'\n'+salesMeeting+'\n'+contracts+'\n'+await read('followup.js')+'\n'+await read('weekly.js')+'\nv10Boot();';
+const extension=(await read('dashboard.js')).replace('v10Boot();','')+'\n'+await read('auth.js')+'\n'+await read('source-audit.js')+'\n'+await read('easy-ui.js')+'\n'+await read('annual-deck.js')+'\n'+await read('biz-type.js')+'\n'+await read('corp-funnel.js')+'\n'+(await read('hwpx-export.js')).replace('__HWPX_SKELETON__',(skel=>()=>skel)(JSON.stringify(JSON.parse(await read('hwpx-skeleton.json'))).replace(/<\//g,'<\\/').replace(/<\?/g,'\\u003c?')))+'\n'+await read('hwp-fill.js')+'\n'+salesMeeting+'\n'+contracts+'\n'+await read('followup.js')+'\n'+await read('weekly.js')+'\nv10Boot();';
 // Apps Script strips JS comments before serving, and its scanner can lose track of quotes around nested template literals,
 // so a "//" inside a string may be cut off as if it were a comment (this broke contractMap's Kakao link and the whole page).
 // Writing every "https://" as "https:\/\/" in the v10 scripts keeps the same value but never looks like a comment.
@@ -106,7 +108,12 @@ server+='\n'+await read('followup.gs');
 server+='\n'+await read('followup-source.gs');
 server+='\n'+await read('presentation-comments.gs');
 server+='\n'+await read('weekly-data.gs');
-server=server.replace('  var fresh = !!p.fresh;',"  if (p.weekly === '1') return ContentService.createTextOutput(JSON.stringify(collectWeeklyMeetingDataV10())).setMimeType(ContentService.MimeType.JSON);\n  var fresh = !!p.fresh;");
+server+='\n'+await read('auth.gs');
+// 주소로 자료를 받는 길(?data=1 · ?callback= · ?weekly=1)도 비밀번호가 있으면 로그인 토큰(&token=)이 있어야 한다.
+const authJson="ContentService.createTextOutput(JSON.stringify({error:'비밀번호가 필요합니다.'})).setMimeType(ContentService.MimeType.JSON)";
+if(!server.includes('  if (p.data || p.callback) {\n'))throw new Error('doGet data marker missing');
+server=server.replace('  if (p.data || p.callback) {\n',`  if (p.data || p.callback) {\n    try { dashAuthRequire_(p.token); } catch (authErr) { return ${authJson}; }\n`);
+server=server.replace('  var fresh = !!p.fresh;',`  if (p.weekly === '1') { try { dashAuthRequire_(p.token); } catch (authErr) { return ${authJson}; } return ContentService.createTextOutput(JSON.stringify(collectWeeklyMeetingDataV10())).setMimeType(ContentService.MimeType.JSON); }\n  var fresh = !!p.fresh;`);
 // The access secret is local-only; only its SHA-256 hash enters server code.
 const adminHash=process.env.FOLLOWUP_ADMIN_HASH||JSON.parse(await readFile(new URL('../.codex-work/followup-access.json',import.meta.url),'utf8')).hash;
 if(!/^[a-f0-9]{64}$/i.test(adminHash))throw Error('Valid administrator hash is required; authentication cannot be reset during deployment');
@@ -115,11 +122,36 @@ const release=process.env.GITHUB_SHA||'local';
 if(release!=='local'&&!/^[a-f0-9]{40}$/i.test(release))throw Error('Invalid release identifier');
 html=html.replace('</head>',`<meta name="dashboard-release" content="${release}">\n</head>`);
 server=server.replace('  var fresh = !!p.fresh;',`  if (p.health === '1') return ContentService.createTextOutput(JSON.stringify({ok:true,release:'${release}'})).setMimeType(ContentService.MimeType.JSON);\n  var fresh = !!p.fresh;`);
+// 배포 직후 1회: 자료 캐시를 채운다. 자료는 돌려주지 않고 크기만 알려 준다(배포 커밋을 알아야 호출 가능). 예전에는 ?data=1&fresh=1 로 채웠다.
+server=server.replace('  var fresh = !!p.fresh;',`  if (p.warm === '1' && p.release === '${release}') { var warmJson = getPayloadJson(true); return ContentService.createTextOutput(JSON.stringify({ok:true,bytes:warmJson.length,error:/^\\{"error"/.test(warmJson)})).setMimeType(ContentService.MimeType.JSON); }\n  var fresh = !!p.fresh;`);
 // 배포 직후 1회: 이 배포 버전으로 상담 후속관리 캐시 트리거를 다시 만들고 캐시를 채운다(배포 커밋을 알아야 호출 가능).
 server=server.replace('  var fresh = !!p.fresh;',`  if (p.followup === 'warm' && p.release === '${release}') return ContentService.createTextOutput(JSON.stringify(fuInstallWarmTrigger())).setMimeType(ContentService.MimeType.JSON);\n  var fresh = !!p.fresh;`);
 // Apps Script HtmlService 는 "<?" 를 서버 스크립틀릿으로 실행한다. 허용된 "<?!= DATA ?>" 한 개 말고 "<?" 가 섞이면
 // (예: 문자열 안의 "<?xml") 페이지 전체가 SyntaxError 로 열리지 않으므로 빌드에서 막는다.
 {const tags=html.match(/<\?[^>]{0,30}/g)||[];if(tags.length!==1||!tags[0].startsWith('<?!= DATA ?'))throw new Error('index.html 에 허용되지 않은 "<?" 가 있습니다: '+tags.filter(x=>!x.startsWith('<?!= DATA ?')).slice(0,3).join(' | '));}
+// ── 비밀번호(auth.gs) ──
+const authReset=(await read('auth-reset.txt')).trim();
+if(!/^[A-Za-z0-9._-]{1,40}$/.test(authReset))throw new Error('auth-reset.txt 는 짧은 숫자 · 영문 한 줄이어야 합니다');
+if(!server.includes("'__DASH_AUTH_RESET__'")||!server.includes("'__DASH_CONTRACT_JSON__'"))throw new Error('auth.gs markers missing');
+server=server.replace("'__DASH_AUTH_RESET__'",JSON.stringify(authReset)).replace("'__DASH_CONTRACT_JSON__'",()=>JSON.stringify(contractJson));
+// 자료를 주거나 바꾸는 함수는 이름 끝에 _ 를 붙여 화면(google.script.run)에서 직접 부를 수 없게 한다. 화면은 api(token,…) 로만 부른다.
+const PRIVATE_FUNCTIONS=['getDashboardData','getPayloadJson','collectData','readCache','writeCache','readViaApi','readViaSheet','paint','flatten','colA1','collectYearDataV10','collectMeetingRowsV10','collectFunnelV10','funnelYearV10','collectWeeklyMeetingDataV10','getPresentationComment','listPresentationCommentMonths','savePresentationComment','restorePresentationComment'];
+for(const name of PRIVATE_FUNCTIONS){
+ if(!new RegExp('(^|\\n)function '+name+'\\(').test(server))throw new Error('private function not found: '+name);
+ // 낱말 전체가 그 이름일 때만(앞에 점 · 글자 없음, 뒤에 글자 없음). 객체의 칸 이름(name:)이나 글자열 안에는 쓰이지 않는지 아래에서 확인한다.
+ const word=new RegExp('(?<![\\w$.\'"])'+name+'(?![\\w$\'"]|\\s*:)','g');
+ server=server.replace(word,name+'_');
+ // 남아도 되는 것은 api 표의 칸 이름(이름:)뿐이다. 그 밖에 남았으면(글자열 · obj.이름 등) 빌드를 멈춘다.
+ const left=[...server.matchAll(new RegExp('(?<![\\w$])'+name+'(?![\\w$])(?!\\s*:)','g'))].map(m=>server.slice(Math.max(0,m.index-30),m.index+name.length+12).replace(/\s+/g,' '));
+ if(left.length)throw new Error('private function name still used in another form: '+name+' → '+left.slice(0,3).join(' | '));
+}
+// 화면에서 직접 부를 수 있는 함수는 이 목록뿐이어야 한다(새 함수를 만들면 여기에 넣을지, 끝에 _ 를 붙일지 정한다).
+const PUBLIC_FUNCTIONS=['doGet','api','dashAuthStatus','dashAuthSetup','dashAuthLogin','dashAuthChange','캐시채우기','설치','속도점검','캐시비우기','fuInstallWarmTrigger','fuWarmCache','rememberFollowupAccess','forgetFollowupAccess','getFollowupWorkspace','getFollowupDetail','saveFollowupRecord','issueFollowupAccess'];
+const publicNow=[...server.matchAll(/(?:^|\n)function\s+([^\s(]+)\s*\(/g)].map(m=>m[1]).filter(n=>!n.endsWith('_'));
+const unexpected=publicNow.filter(n=>!PUBLIC_FUNCTIONS.includes(n)),missing=PUBLIC_FUNCTIONS.filter(n=>!publicNow.includes(n));
+if(unexpected.length||missing.length)throw new Error('server public functions changed — unexpected: '+unexpected.join(', ')+' / missing: '+missing.join(', '));
+// 화면 파일에는 계약 자료가 한 줄도 없어야 한다.
+if(/"reportMonth"\s*:|"plant"\s*:\s*"/.test(html))throw new Error('index.html 에 계약 자료가 들어 있습니다');
 await writeFile(new URL('index.html',base),html);
 await writeFile(new URL('대시보드.gs',base),server);
 console.log('v10 Apps Script HTML and server assembled.');

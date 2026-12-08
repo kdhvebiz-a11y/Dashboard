@@ -134,7 +134,7 @@ function cwView(){
 }
 function cwLoad(){
  if(V10.payload?.weeklyMeetings||CW.loading||CW.error||typeof google==='undefined'||!google.script?.run)return;
- CW.loading=true;google.script.run.withSuccessHandler(d=>{CW.loading=false;V10.payload.weeklyMeetings=d;if(state.sect==='weekly')render();}).withFailureHandler(e=>{CW.loading=false;CW.error=String(e.message||e);if(state.sect==='weekly')render();}).collectWeeklyMeetingDataV10();
+ CW.loading=true;dashApi('collectWeeklyMeetingDataV10',[]).then(d=>{CW.loading=false;V10.payload.weeklyMeetings=d;if(state.sect==='weekly')render();},e=>{CW.loading=false;CW.error=String(e.message||e);if(state.sect==='weekly')render();});
 }
 SECTIONS.push({k:'weekly',t:'주간 실적',g:'실적',basis:'exec'});
 VIEWS.weekly=()=>{cwLoad();return cwView();};

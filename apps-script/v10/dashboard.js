@@ -580,12 +580,14 @@ function v10InstallControls(){
  document.addEventListener('input',e=>{if(e.target.id==='v10ReportNote'){V10.reportNotes[e.target.dataset.key]=e.target.value;store.set('v10_reportNotes',V10.reportNotes);}});
 }
 v10InstallControls();
-loadViaRun=async function(fresh){setStatus('','시트를 읽는 중…');const d=await runGet(fresh);v10AcceptPayload(d,'구글 시트');refreshFilters();render();setStatus('live','시트 연결');};
+loadViaRun=async function(fresh){setStatus('','시트를 읽는 중…');const [d]=await Promise.all([runGet(fresh),dashLoadContracts()]);v10AcceptPayload(d,'구글 시트');refreshFilters();render();setStatus('live','시트 연결');};
 async function v10Boot(){
  try{
   setStatus('','시트를 읽는 중…');
   // Show the menu and a clear wait message right away; a cold read of the source sheets can take minutes.
   try{renderNav();skeleton('구글 시트에서 원본 자료를 읽는 중입니다');}catch(error){}
+  // 비밀번호가 정해져 있으면 여기서 비밀번호 화면을 띄우고, 맞게 넣을 때까지 자료를 받지 않는다(auth.js).
+  await dashAuthEnsure();
   if(window.__INLINE_DATA__?.tongye)v10AcceptPayload(window.__INLINE_DATA__,'구글 시트');
   else if(RUN_MODE){await loadViaRun(false);return;}
   else {const r=await fetch('/data.json',{cache:'no-store'});if(!r.ok)throw new Error('데이터 연결 실패');v10AcceptPayload(await r.json(),'로컬 미리보기 · 구글 시트');}

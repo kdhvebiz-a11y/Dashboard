@@ -1,5 +1,6 @@
 /* Contract source: read-only import of the user's RPS workbook detail sheets. */
-const CONTRACT_DATA = __CONTRACT_DATA__;
+// 화면 코드에는 빈 틀만 들어 있다. 비밀번호 확인 뒤 서버에서 받아 채운다(auth.js dashLoadContracts). 2026-12-08
+let CONTRACT_DATA = __CONTRACT_DATA__;
 const contractFilter={basis:'report',business:'전체',source:'전체',consultant:'전체',owner:'전체',corporation:'전체',region:'전체',query:''};
 const contractBasisLabel=()=>'계약 원장 연도·보고 월';
 const contractMoney=n=>n===null?'—':(n/100000000).toLocaleString('ko-KR',{maximumFractionDigits:2})+'억원';

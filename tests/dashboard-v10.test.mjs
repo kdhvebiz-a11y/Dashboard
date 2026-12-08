@@ -23,6 +23,10 @@ const context=vm.createContext({document,window:{scrollTo(){},addEventListener()
 let source=blocks[1].replace('v10InstallControls();','').replace('easyInstall();','').replace('v10Boot();','');
 vm.runInContext(source,context);
 const run=s=>vm.runInContext(s,context);
+// 2026-12-08 비밀번호: 계약 자료는 화면 파일에 없고 서버 파일에만 있다(비밀번호 확인 뒤 받아 옴). 테스트는 서버 파일에서 꺼내 넣는다.
+assert.equal(run('CONTRACT_DATA.records.length'),0,'the page itself carries no contract records');
+assert.ok(!/"reportMonth"\s*:|"plant"\s*:\s*"/.test(html),'no contract rows in index.html');
+{const m=server.match(/var DASH_CONTRACT_JSON_ = ("(?:[^"\\]|\\.)*");/);assert.ok(m,'server file keeps the contract data');context.__contracts=JSON.parse(JSON.parse(m[1]));run('CONTRACT_DATA=__contracts');}
 assert.equal(run("num('413건 (57.6%)')"),413,'mixed percent cells must use count only');
 assert.equal(run("num('17,523.42 kW')"),17523.42);
 assert.equal(run("isContract({ct:'미계약'})"),false);
@@ -228,8 +232,10 @@ assert.ok(presentation.includes('수정하기')||presentation.includes('저장�
 assert.ok(!presentation.includes('최근 문의월은 후속 미팅으로 성과가 더 늘 수 있으므로'),'automatic insight excludes prescriptive advice');
 assert.ok(!presentation.includes('data-v10-action="presentationPdf"'),'cover does not duplicate the title PDF button');
 assert.ok(presentation.includes('data-month="9"'),'comment editor is keyed to the selected month');
-assert.ok(server.includes('function getPresentationComment(year, month)'),'server can load a monthly presentation comment');
-assert.ok(server.includes('function savePresentationComment(input)'),'server can save a monthly presentation comment');
+// 2026-12-08 비밀번호: 자료 함수는 이름 끝에 _ 가 붙어 화면에서 직접 부를 수 없고, api() 를 거친다.
+assert.ok(server.includes('function getPresentationComment_(year, month)'),'server can load a monthly presentation comment');
+assert.ok(server.includes('function savePresentationComment_(input)'),'server can save a monthly presentation comment');
+assert.ok(!/\nfunction (getPresentationComment|savePresentationComment|getDashboardData|writeCache)\(/.test(server),'data functions are not callable from the page without the password check');
 assert.equal(run("easyWeekRange(2026,38).start"),'2026-09-14','week 38 starts on Monday');
 assert.equal(run("easyWeekRange(2026,38).end"),'2026-09-18','week 38 ends on Friday');
 assert.equal(run("Array.from({length:52},(_,i)=>easyWeekRange(2026,i+1)).length"),52,'weekly target selector has 52 weeks');
@@ -276,7 +282,7 @@ assert.ok(!element('#view').innerHTML.includes('화면을 그리지 못했습니
 const sv=vm.createContext({});vm.runInContext(server,sv);
 assert.equal(vm.runInContext('CHUNK',sv),24000);
 let output;
-sv.readCache=()=>JSON.stringify({tongye:[['</script><script>bad()</script>']],mal:[]});
+sv.readCache_=()=>JSON.stringify({tongye:[['</script><script>bad()</script>']],mal:[]});
 sv.HtmlService={createTemplateFromFile:()=>({set DATA(v){output=v;},evaluate:()=>({setTitle(){return this;},addMetaTag(){return this;}})})};
 vm.runInContext('doGet({parameter:{}})',sv);
 assert.ok(!output.includes('</script>'));
@@ -399,7 +405,7 @@ assert.ok(run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='corpFu
 assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
 {
  const sctx=vm.createContext({});vm.runInContext(server,sctx);
- const year=rows=>{sctx.rows=rows;return JSON.parse(vm.runInContext('JSON.stringify(funnelYearV10(rows))',sctx));};
+ const year=rows=>{sctx.rows=rows;return JSON.parse(vm.runInContext('JSON.stringify(funnelYearV10_(rows))',sctx));};
  const modern=year([['','','해당 작성형식'],['그랜드썬\nUGS','진행 최종','유입\n유형','이름','주소','제안서\n작성자','컨설팅\n담당자','필드영업\n담당자','제안서\n작성날짜','미팅날짜','용량'],
   ['10-0101','소개 (계약)','발전사업 (토지)','a','b','','','','','2026/10/03(금)',''],
   ['sp10-0102','진행','발전사업 (토지)','a','','','','','','',''],

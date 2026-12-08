@@ -417,7 +417,7 @@ function easyPresentationCommentRPC(name,...args){return new Promise((resolve,re
  let settled=false;
  const timer=setTimeout(()=>{if(settled)return;settled=true;reject(Error('코멘트 저장소 응답이 늦습니다. 작성한 내용은 유지되며 다시 저장할 수 있습니다.'));},25000);
  const done=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);fn(value);};
- try{google.script.run.withSuccessHandler(value=>done(resolve,value)).withFailureHandler(e=>done(reject,Error(e?.message||String(e))))[name](...args);}
+ try{dashApi(name,args).then(value=>done(resolve,value),error=>done(reject,error));}
  catch(error){done(reject,error);}
 });}
 // A record is read-only once confirmed, until the reporter presses 수정하기.

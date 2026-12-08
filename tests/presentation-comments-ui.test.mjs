@@ -16,8 +16,10 @@ const google={script:{get run(){
  };
  return runner;
 }}};
+// 화면은 dashApi(이름, 값) 로 서버를 부른다(auth.js). 여기서는 같은 가짜 서버로 바로 넘긴다.
+const dashApi=(name,args)=>new Promise((resolve,reject)=>{google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(Error(e?.message||String(e))))[name](...args);});
 const context=vm.createContext({
- google,RUN_MODE:true,DB:{year:2026},state:{sect:'presentation'},
+ google,dashApi,RUN_MODE:true,DB:{year:2026},state:{sect:'presentation'},
  store:{get:(_key,fallback)=>fallback,set(){}},
  esc:s=>String(s),txt:s=>String(s||'').trim(),selMonths:()=>[9],v10Today:()=> '2026-09-29',
  easyPresentationInsights:()=>'<div class="perf-inquiry-metrics">자동 문의 분석</div>',
