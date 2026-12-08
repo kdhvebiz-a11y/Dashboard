@@ -7,6 +7,9 @@ import vm from 'node:vm';
 const base=new URL('../apps-script/v10/',import.meta.url);
 const server=await readFile(new URL('대시보드.gs',base),'utf8');
 const html=await readFile(new URL('index.html',base),'utf8');
+// 배포 번호: 내 PC에서 빌드하면 'local', GitHub 에서 빌드하면 커밋 번호다. 빌드된 서버에서 읽는다(글자를 박아 두면 GitHub 에서만 실패한다).
+const RELEASE=(/\{ok:true,release:'([^']+)'\}/.exec(server)||[])[1];
+assert.ok(RELEASE,'the built server carries its release id');
 
 function boot(){
  const props=new Map(),cache=new Map(),clock={now:Date.parse('2026-12-08T03:00:00Z'),slept:0};let uuid=0;
@@ -87,9 +90,9 @@ assert.deepEqual(JSON.parse(t.get({data:'1'}).value),{error:'비밀번호가 필
 assert.deepEqual(JSON.parse(t.get({callback:'cb'}).value),{error:'비밀번호가 필요합니다.'});
 assert.deepEqual(JSON.parse(t.get({weekly:'1'}).value),{error:'비밀번호가 필요합니다.'});
 assert.ok(t.get({data:'1',token:first}).value.includes('원장 한 줄'));
-assert.deepEqual(JSON.parse(t.get({health:'1'}).value),{ok:true,release:'local'});
+assert.deepEqual(JSON.parse(t.get({health:'1'}).value),{ok:true,release:RELEASE});
 t.run("getPayloadJson_=function(){return JSON.stringify({tongye:[['원장 한 줄']],mal:[]});};");
-const warm=t.get({warm:'1',release:'local'}).value;
+const warm=t.get({warm:'1',release:RELEASE}).value;
 assert.deepEqual(Object.keys(JSON.parse(warm)).sort(),['bytes','error','ok']);assert.ok(!warm.includes('원장'),'warm-up reports size only');
 assert.ok(!t.get({warm:'1',release:'someone-else'}).value?.includes?.('"bytes"'),'warm-up needs the release id');
 t.get({});assert.equal(t.page(),'null','the page never carries data inline');
