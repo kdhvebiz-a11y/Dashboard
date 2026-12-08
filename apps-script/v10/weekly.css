@@ -32,3 +32,16 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 
 .cw-scope{margin-right:4px}.cw-scope button{padding:7px 14px;font-size:14px;font-weight:650}
 .cw-scoped .cw-open{display:none}
+/* 연간 주차별 그래프 (weekly.js cwYearChart) 2026-12-08 */
+.cw-year-chart{position:relative;margin:2px 0 18px}.cw-year-chart .cw-legend{margin:0 0 6px;font-size:13.5px}.cw-legend i.ln{width:18px;height:3px;border-radius:2px;vertical-align:4px}
+.cw-year-scroll{overflow-x:auto}.cw-year-svg{display:block;width:100%;min-width:980px;height:auto;overflow:visible}
+.cw-year-svg text{font-family:inherit;fill:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.cw-year-svg .cw-year-title{fill:var(--ink);font-size:15px;font-weight:700}.cw-year-svg .cw-year-unit{fill:var(--muted);font-size:12.5px;font-weight:500}
+.cw-year-svg .gl{stroke:var(--grid);stroke-width:1}.cw-year-svg .ax{stroke:var(--axis);stroke-width:1}
+.cw-year-line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.cw-year-sel{fill:var(--s1);opacity:.11}.cw-year-now{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4}
+.cw-year-cross{stroke:var(--ink2);stroke-width:1;pointer-events:none}.cw-year-hit{fill:transparent;cursor:pointer}
+.cw-year-svg .cw-year-val{fill:var(--ink);font-size:13px;font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.cw-year-svg .cw-year-x.on{fill:var(--s1);font-weight:800}
+.cw-year-chart .tip{font-size:13px;min-width:210px}.cw-year-chart .tip b{font-size:13.5px}.cw-year-chart .tip .row{padding:1px 0}
+@media print{.cw-year-hit,.cw-year-cross,.cw-year-chart .tip{display:none}}
