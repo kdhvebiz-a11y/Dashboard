@@ -38,5 +38,7 @@
 .business-embed-fallback .business-return{text-decoration:none;margin:0 6px 10px}
 .business-embed-go{background:#2364d2;color:#fff;border-color:#2364d2}
 .business-embed-go:hover{background:#1c56b8}
+/* 미리 불러 두었거나 다녀온 파트 화면: 지우지 않고 화면 밖에 실제 크기로 둔다(누르면 바로 보임) */
+.business-embed.business-preload{position:fixed;left:-300vw;top:var(--business-header-height);width:100vw;visibility:hidden;pointer-events:none}
 @media(max-width:650px){.business-embed-bar{padding:6px 16px;gap:10px}.business-embed-bar strong{font-size:15px}}
-@media print{.business-embed{height:auto}.business-embed-bar{display:none}}
+@media print{.business-embed{height:auto}.business-embed-bar{display:none}.business-embed.business-preload{display:none!important}}
