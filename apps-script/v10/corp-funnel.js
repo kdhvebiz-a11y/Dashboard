@@ -154,9 +154,10 @@ function cfFocusFrames(d,sum){
  if(tl.length){const best=[...tl].sort((a,b)=>b.r-a.r)[0],big=[...tl].sort((a,b)=>b.n-a.n)[0],rows=[picRow({name:esc(best.t),value:`${bizF(best.r)}%`,sub:`${unit}률이 가장 높은 곳 · 문의 ${i(best.n)}건`})];
   if(big.t!==best.t)rows.push(picRow({name:esc(big.t),value:`${bizF(big.r)}%`,sub:`문의가 가장 많은 곳 · 문의 ${i(big.n)}건`}));
   top.push(picFrame(`사업형태별 ${unit}률`,'법인 합계','#5b6b7d',rows,`전체 평균 <b>${bizF(avg)}%</b>`));}
- const act=[['focus','집중 유지',`${unit}도 잘 되고 문의도 많은 곳`,of('focus')],['grow','더 키울 곳',`${unit}은 잘 되는데 문의가 적은 곳 → 문의 늘리기`,of('grow')],['filter','문의만 많은 곳',`문의는 많은데 ${unit}으로 거의 안 이어지는 곳 → 첫 상담에서 빨리 가려내기`,of('filter').sort((a,b)=>b.v[0]-a.v[0])]]
+ /* 2026-12-09 사용자 요청: 「더 키울 곳」 액자는 빼고, 네 장(100건 중 계약 · 사업형태별 계약률 · 집중 유지 · 문의만 많은 곳)을 한 줄에 놓는다. (순위표의 「더 키울 곳」 분류는 그대로) */
+ const act=[['focus','집중 유지',`${unit}도 잘 되고 문의도 많은 곳`,of('focus')],['filter','문의만 많은 곳',`문의는 많은데 ${unit}으로 거의 안 이어지는 곳 → 첫 상담에서 빨리 가려내기`,of('filter').sort((a,b)=>b.v[0]-a.v[0])]]
   .map(([c,title,note,list])=>picFrame(title,note,CF_CLS[c][1],list.slice(0,3).map(seg)));
- return (top.length?picGrid(top):'')+picGrid(act);
+ return picGrid([...top,...act]);
 }
 function cfFocusRank(d){
  const {k,key,unit,total,avg,done,ok,minN}=d,maxR=Math.max(0.0001,...ok.map(s=>s.rate));

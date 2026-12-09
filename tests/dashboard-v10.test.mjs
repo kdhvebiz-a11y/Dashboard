@@ -533,7 +533,7 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   state.mode='all';state.months=[];const yr=mixScope();
   const out=[sc.label,sc.sum.all.join('/'),sc.base.label,sc.last.label,a.includes('가장 많이 들어온 문의'),a.includes('늘어난 문의')&&a.includes('줄어든 문의')&&a.includes('작년과 비교'),a.includes('문의 10건 중 <b>약 6건</b>이 <b>발전사업 (토지)</b>'),
    a.includes('<i class="pic-rank">1</i><span class="pic-name">발전사업 (토지)</span><strong>60.0%</strong><small>60건</small>'),a.includes('직전 25.0% <span class="biz-delta up">▲ 35.0p</span>'),a.includes('작년 70.0% <span class="biz-delta down">▼ 40.0p</span>'),
-   f.includes('문의 100건 중 계약 몇 건?')&&f.includes('pic-waffle')&&f.split('<i class="on"></i>').length-1===36&&f.includes('집중 유지')&&f.includes('더 키울 곳')&&f.includes('문의만 많은 곳')&&!f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
+   f.includes('문의 100건 중 계약 몇 건?')&&f.includes('pic-waffle')&&f.split('<i class="on"></i>').length-1===36&&f.includes('집중 유지')&&!f.includes('더 키울 곳')&&f.split('class="pic-grid').length-1===1&&f.includes('class="pic-grid c4"')&&f.includes('문의만 많은 곳')&&!f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
    yr.unit+':'+yr.label+':'+yr.sum.all[0]].join('|');
   V10.payload=keepP;DB=keepDB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;bizYear.cache={};return out;})()`),
   '2026년 11월|100/16/8|직전 3개월(8~10월)|2025년 같은 기간|true|true|true|true|true|true|true|true|true|year:2026년 연간:220','통합 화면 액자: 순위 · 직전 대비 · 작년 대비 · 집중 분석');

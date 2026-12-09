@@ -690,9 +690,11 @@ html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2
 /* 한눈에 보는 경향 액자 바로 아래 법인 카드 (2026-12-09) */
 .mix-cards{margin-top:14px}.mix-cards .cf-cards{margin:0}
 /* 네모 100칸 비율 (picWaffle) 2026-12-09 */
-.pic-waffle{grid-column:1/-1;display:grid;grid-template-columns:repeat(50,minmax(0,1fr));gap:2px;margin-top:7px;max-width:640px}
+.pic-waffle{grid-column:1/-1;display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:2px;margin-top:7px;max-width:420px}
 .pic-waffle i{display:block;aspect-ratio:1;border-radius:2px;background:#e4e9f1;border:1px solid #d3dae5}
 .pic-waffle i.on{background:var(--w);border-color:var(--w);print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .pic-row strong em.pic-pre{font-style:normal;font-size:13.5px;font-weight:650;color:var(--ink2);margin-right:7px;vertical-align:2px}
 /* 합계 줄을 맨 위에 둔 표(사업형태별 문의 · 미팅 · 계약) */
 .cf-table tr.cf-total-top :is(th,td){border-top:0;border-bottom:2px solid #9ab2cf}
+/* 네 장을 한 줄에 놓을 때 설명 줄 수가 달라도 첫 줄 높이가 맞게 */
+.pic-grid.c4 .pic-note{min-height:calc(2.8em + 14px)}
