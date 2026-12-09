@@ -311,8 +311,10 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
  {
   run("state.sect='inquiry';CW.unit='week'");
   const wk=run('VIEWS.inquiry()');
-  assert.equal((wk.match(/class="cw-wide-scroll"/g)||[]).length,2,'two wide weekly charts');
-  assert.equal((wk.match(/data-cw-wide-step="-1"/g)||[]).length,2,'each has a back arrow');
+  assert.equal((wk.match(/class="cw-wide-scroll"/g)||[]).length,4,'four wide weekly charts: 문의 · 문의→미팅 · 발전사업 문의→전체 미팅 · 전환율');
+  assert.equal((wk.match(/data-cw-wide-step="-1"/g)||[]).length,4,'each has a back arrow');
+  for(const title of ['주차별 문의','주차별 문의 → 미팅','주차별 발전사업 문의 → 전체 미팅','주차별 발전사업 미팅 전환율'])assert.ok(wk.includes(`>${title}<`),title);
+  assert.ok(wk.indexOf('>주차별 발전사업 문의 → 전체 미팅<')<wk.indexOf('>주차별 발전사업 미팅 전환율<')&&wk.includes('cw-wide-names')&&!wk.includes('마케팅 · 소개별 전환'),'넷째 줄까지 순서대로 · 마케팅 · 소개별 전환 표는 없다');
   assert.ok(wk.includes('data-cw-wide-step="1"')&&wk.includes('>1주<'),'forward arrow and week 1 are drawn');
   assert.ok(!wk.includes('컨설팅 담당자 실적'),'주차별에는 컨설팅 담당자 실적이 없다');
   assert.ok(wk.includes('법인별 문의부터 미팅까지'),'법인 표는 문의 · 미팅 전환(주차별)에 있다');
@@ -583,6 +585,11 @@ assert.ok(html.includes("v10RefreshNote('busy',busy+'.')")||html.includes("note(
 assert.ok(/refreshFilters\(\);render\(\);setStatus\('live','시트 연결'\);\s*v10BackgroundFresh\(\);/.test(html),'저장본을 보여 준 뒤 뒤에서 최신 자료를 확인한다');
 assert.equal(run(`(()=>{const a={at:'1',tongye:[[1]],mal:[[2]],yearData:{2026:{records:[{no:'01-0101'}]}},weeklyMeetings:{at:'x',sheets:[]}},b=JSON.parse(JSON.stringify(a));b.at='2';b.weeklyMeetings.at='y';
  const same=v10PayloadKey(a)===v10PayloadKey(b);b.mal=[[3]];return [same,v10PayloadKey(a)===v10PayloadKey(b),typeof v10BackgroundFresh,typeof v10ApplyFresh].join('|');})()`),'true|false|function|function','읽은 시각만 다르면 같은 자료로 본다');
+// 2026-12-09 문의 · 미팅 전환(년도별 · 분기별 · 월별): 「마케팅 · 소개별 전환」 표는 빼고, 둘째 줄 = 「발전사업 문의 · 전체 미팅」(위아래 두 그래프) + 전환율. 주차별은 가로로 긴 그래프 네 장.
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.sect='inquiry';CW.unit='month';state.mode='month';state.months=[Number(v10Today().slice(5,7))];state.quarters=[];
+ const m=VIEWS.inquiry(),pairAt=m.indexOf('>월별 발전사업 문의 · 전체 미팅<'),rateAt=m.indexOf('>월별 발전사업 미팅 전환율<');
+ CW.unit='week';const w=VIEWS.inquiry();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ return [!m.includes('마케팅 · 소개별 전환'),pairAt>0&&rateAt>pairAt,m.includes('cw-band-svg'),(m.slice(pairAt,rateAt).match(/class="cw-year-title"/g)||[]).length,!w.includes('마케팅 · 소개별 전환')&&!w.includes('cw-band-svg'),!/NaN|undefined|\\[object/.test(m)].join('|');})()`),'true|true|true|2|true|true','문의 · 미팅 전환 둘째 줄: 발전사업 문의 · 전체 미팅 → 전환율');
 // 2026-12-09: 「선택 기간」 칸은 다른 달 · 분기 · 단위를 고르면 다시 닫힌다.
 assert.ok(html.includes("const closeCustom=()=>{custom.classList.add('hide');")&&html.includes("(id==='easyMonth'&&t.value!=='custom')"),'picking another month closes the custom period panel');
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.

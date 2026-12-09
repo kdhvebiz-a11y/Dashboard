@@ -108,8 +108,16 @@ function easyConversionBody(axis,points,opts){
  const chart=(title,sub,series,unit='건')=>{const panel=v10Line(title,sub,axis,series,unit,{noTable:true});return panel.includes('chartbox')?panel.replace('<section class="v10-panel">','<section class="v10-panel easy-chart-panel">').replace(/<\/section>$/,easyChartTable(axis,series,unit,noun,partial)+'</section>'):panel;};
  /* opts.top 이 있으면 위 두 그래프(문의 · 문의→미팅) 자리에 그것을 쓴다 — 주차별 화면의 가로로 긴 그래프(weekly.js cwWideLine). */
  return (opts.top!==undefined?opts.top:`<div class="v10-grid">${chart(`${noun}별 문의`,opts.inquirySub,opts.inquirySeries?opts.inquirySeries(points):[{name:'전체 문의',color:c[0],values:points.map(p=>p.total)},{name:opts.powerName,color:c[1],values:points.map(p=>p.power)}])}${chart(`${noun}별 문의 → 미팅`,opts.cohortSub,[{name:'전체',color:c[2],values:points.map(p=>p.cohort)},{...src('마케팅'),values:points.map(p=>p.mkCohort)},{...src('소개'),values:points.map(p=>p.refCohort)}])}</div>`)
- +`<div class="v10-grid">${chart(`${noun}별 발전사업 미팅 전환율`,opts.rateSub,[{name:'전체',color:c[4],values:points.map(p=>p.rate)},{...src('마케팅'),values:points.map(p=>p.rateMk)},{...src('소개'),values:points.map(p=>p.rateRef)}],'%')}${opts.splitPanel}</div>`
+ /* opts.pair(2026-12-09 사용자 요청 · 년도별/분기별/월별): 둘째 줄 = 왼쪽 「발전사업 문의 · 전체 미팅」(위아래 두 그래프), 오른쪽 전환율. 「마케팅 · 소개별 전환」 표는 넣지 않는다.
+    주차별은 예전대로 왼쪽 전환율 + 오른쪽 마케팅 · 소개별 전환(opts.splitPanel). */
+ +`<div class="v10-grid">${opts.pair?easyPairChart(axis,points,noun,partial,opts.pairSub||''):''}${chart(`${noun}별 발전사업 미팅 전환율`,opts.rateSub,[{name:'전체',color:c[4],values:points.map(p=>p.rate)},{...src('마케팅'),values:points.map(p=>p.rateMk)},{...src('소개'),values:points.map(p=>p.rateRef)}],'%')}${opts.pair?'':opts.splitPanel}</div>`
  +opts.peoplePanel;
+}
+/* 발전사업 문의와 전체 미팅(그 문의에서 이어진 미팅)을 한 칸에: 눈금이 열 배쯤 달라 한 눈금에 겹치지 않고 위아래 두 그래프로 그린다(weekly.js cwBandChart) + 값 표. */
+function easyPairChart(axis,points,noun,partial,sub){
+ const c=V10.colors,series=[{name:'발전사업 문의',color:c[1],values:points.map(p=>p.power)},{name:'전체 미팅',color:c[2],values:points.map(p=>p.cohort)}],title=`${noun}별 발전사업 문의 · 전체 미팅`;
+ if(typeof cwBandChart!=='function')return v10Line(title,sub,axis,series);
+ return cwBandChart(title,sub,axis,series,{partial}).replace('<section class="v10-panel">','<section class="v10-panel easy-chart-panel">').replace(/<\/section>$/,easyChartTable(axis,series,'건',noun,partial)+'</section>');
 }
 // 마케팅 · 소개 분해표: [이름, 발전사업 문의 수, 그 문의에서 이어진 미팅 원장 행]
 // groups: [이름, 전체 문의(말 유입 분류, 없으면 null), 발전사업 문의 수, 그 문의에서 이어진 미팅 원장 행]. 옛 '문의부터 미팅까지' 표의 전체 문의·평균 용량 열을 여기에 합쳤다.
@@ -161,8 +169,8 @@ function easyInquiry(){
    cohortSub:byYear?'그 해에 들어온 문의에서 이어진 미팅 · 미팅 칸이 없는 해는 비워 둡니다':`${when} 기준 · 이후 다른 ${word}에 진행한 미팅 포함`,
    rateSub:byYear?'발전사업 미팅 ÷ 문의 · 지금과 같은 분류로 적은 해만 · 올해는 계속 올라갑니다':'분자·분모 모두 발전사업 기준 · 최근 문의월은 후속 미팅으로 계속 올라갑니다',
    inquirySeries:byYear?pts=>[{name:'전체',color:c[1],values:pts.map(x=>x.power)},{name:'마케팅',color:EASY_SRC.마케팅,values:pts.map(x=>x.pwrMk)},{name:'소개',color:EASY_SRC.소개,values:pts.map(x=>x.pwrRef)}]:null,
-   splitPanel:easySourceSplit([['마케팅',a.inqMk,a.pwrMk,p.mk],['소개',a.inqRef,a.pwrRef,p.ref]],a.total,a.power,a.rows,`선택한 ${word} 접수 문의 · 전체 문의·발전사업 문의는 말 시트 집계, 미팅은 그 문의에서 이어진 미팅 원장`),
-   peoplePanel:''})
+   pair:true,pairSub:byYear?'해마다 들어온 문의와 거기서 이어진 미팅 · 눈금이 달라 위아래로 나눠 그립니다':`${when} 기준 · 위 = 발전사업 문의, 아래 = 그 문의에서 이어진 미팅 전체 · 눈금이 달라 위아래로 나눠 그립니다`,
+   splitPanel:'',peoplePanel:''})
  +v10Breakdown('corp',true)
  /* 2026-12-09 사용자 요청: 컨설팅 담당자 실적 표는 여기서 빼고 「담당자별 실적」 화면에서만 본다. */
  +v10PeriodTable()+`<details class="easy-details"><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (펼치려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
