@@ -277,8 +277,46 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
  assert.ok(!/NaN|undefined|\[object/.test(weekHome+monthHome));
  // 월간 화면의 숫자는 기존 월별 화면과 같은 집계를 쓴다
  assert.ok(monthHome.includes(`>${run('i(v10Aggregate(selMonths()).actual)')}<em>건</em>`),'실제 한 미팅 = 미팅실적 화면의 월 집계');
- run("state.sect='bizType'");assert.equal(run('cwUnit()'),'month','pages without a weekly version stay monthly');
- assert.ok(run('cwScopeToggle()').includes('disabled'),'and their 주차별 button is switched off');
+ // 2026-12-09: 조회 단위 버튼은 [년도별 | 분기별 | 월별 | 주차별] 네 개. 년도별 · 분기별 · 월별은 기간 상태가 곧 단위다.
+ assert.deepEqual(JSON.parse(run(`JSON.stringify((cwScopeToggle().match(/data-cw-scope="[a-z]+"/g)||[]).map(x=>x.slice(15,-1)))`)),['year','quarter','month','week'],'four unit buttons');
+ assert.equal(run(`(()=>{const keep=JSON.stringify(state);state.sect='weekly';const out=[];
+  for(const [mode,quarters,months] of [['all',[],[]],['quarter',[4],[]],['month',[],[12]]]){Object.assign(state,{mode,quarters,months});CW.unit='month';out.push(cwUnit()+':'+['컨설팅 연간 실적','컨설팅 분기 실적','컨설팅 월간 실적'].map(t=>VIEWS.weekly().includes(t)?1:0).join(''));}
+  const quarter=(()=>{Object.assign(state,{mode:'quarter',quarters:[4],months:[]});return VIEWS.weekly();})();out.push((quarter.match(/data-cw-quarter="/g)||[]).length>=4,!/NaN|undefined|\\[object/.test(quarter));
+  const year=(()=>{Object.assign(state,{mode:'all',quarters:[],months:[]});return VIEWS.weekly();})();out.push(year.includes('data-cw-year='),!/NaN|undefined|\\[object/.test(year));
+  Object.assign(state,JSON.parse(keep));CW.unit='month';return out.join('|');})()`),'year:100|quarter:010|month:001|true|true|true|true','현황 화면이 년도별 · 분기별 · 월별로 바뀐다');
+ // 월별 · 분기별 그래프는 점마다 숫자를 적는다(2026-12-09 사용자 요청)
+ assert.ok((monthHome.match(/class="cw-year-val/g)||[]).length>=12,'monthly graph labels every point');
+ // 사업형태 · 법인 통합 화면(2026-12-09): 메뉴 한 개, 주차별까지 네 단위 모두.
+ run("state.sect='bizType'");
+ assert.ok(!run('cwScopeToggle()').includes('disabled'),'every unit button works on the merged page');
+ assert.equal(run('VIEWS.bizType===VIEWS.corpFunnel'),true,'both old pages open the merged page');
+ {
+  const mixMonth=run('VIEWS.bizType()');
+  for(const text of ['한눈에 보는 경향','사업형태별 문의 · 미팅 · 계약','cf-cards','mix-fold','id="cfBox"','<colgroup><col class="cf-col-lab"><col span="15"></colgroup>'])assert.ok(mixMonth.includes(text),'merged page has '+text);
+  assert.ok((mixMonth.match(/id="bizTrendBox"/g)||[]).length<=1,'the trend box is drawn at most once');
+  assert.ok(!mixMonth.includes('biz-insight'),'no long sentence list on the merged page');
+  run("CW.unit='week'");assert.equal(run('cwUnit()'),'week');
+  const mixWeek=run('VIEWS.bizType()');
+  assert.ok(mixWeek.includes(run("DB.year+'년 '+cwSelected(Number(DB.year))+'주차'"))&&mixWeek.includes('한눈에 보는 경향')&&mixWeek.includes('사업형태별 문의 · 미팅 · 계약'),'the merged page turns weekly in place');
+  assert.ok(!/NaN|undefined|\[object/.test(mixMonth+mixWeek),'merged page has no broken values');
+  // 주차별 숫자 = 그 주 월~금에 접수된 문의 원장 줄
+  assert.equal(run("(()=>{const sc=mixScope();return sc.sum.all[0];})()"),run("(()=>{const y=Number(DB.year),r=cwRange(y,cwSelected(y));return (cwLedger(V10.payload,y)||[]).filter(x=>x.inquiryDate>=r.start&&x.inquiryDate<=r.end).length;})()"),'weekly inquiries on the merged page = ledger rows of that Mon-Fri week');
+  run("CW.unit='month'");
+ }
+ // 주차별 문의 · 상담: 가로로 긴 그래프 두 장(1주차부터) + 좌우 화살표, 컨설팅 담당자 실적은 뺀다, 법인 표는 여기로 옮겼다.
+ {
+  run("state.sect='inquiry';CW.unit='week'");
+  const wk=run('VIEWS.inquiry()');
+  assert.equal((wk.match(/class="cw-wide-scroll"/g)||[]).length,2,'two wide weekly charts');
+  assert.equal((wk.match(/data-cw-wide-step="-1"/g)||[]).length,2,'each has a back arrow');
+  assert.ok(wk.includes('data-cw-wide-step="1"')&&wk.includes('>1주<'),'forward arrow and week 1 are drawn');
+  assert.ok(!wk.includes('컨설팅 담당자 실적'),'주차별에는 컨설팅 담당자 실적이 없다');
+  assert.ok(wk.includes('법인별 문의부터 미팅까지'),'법인 표는 문의 · 미팅 전환(주차별)에 있다');
+  run("state.sect='owner'");assert.ok(!run('VIEWS.owner()').includes('컨설팅 담당자 점수'),'주차별 담당자 화면에도 컨설팅 담당자 표가 없다');
+  run("CW.unit='month';state.sect='inquiry'");
+  assert.ok(run('VIEWS.inquiry()').includes('법인별 문의부터 미팅까지'),'법인 표는 문의 · 미팅 전환(월별)에 있다');
+  assert.ok(!run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='corp'||x[0]==='corpFunnel')"),'법인 · 법인별 문의미팅계약 메뉴는 없다');
+ }
  // 2026-12-09: 「이어진 미팅」 = 그 주 · 그 달에 들어온 문의에서 발생된 미팅(미팅날짜가 잡힌 건, 예정 포함). 주간과 월별이 같은 규칙.
  assert.deepEqual(JSON.parse(run(`(()=>{const y=Number(DB.year),keep=DB.ledger,week=1+Math.floor((Date.parse(y+'-12-07')-Date.parse(cwWeekOne(y)))/604800000);
   DB.ledger=[{no:'sp12-0710',date:'2999-01-01',cap:100,src:'마케팅',type:'발전사업 (공장, 창고)'},{no:'12-0711',date:'2000-01-03',cap:50,src:'마케팅',type:'발전사업 (토지)'},{no:'12-1401',date:'2000-01-03',cap:50,src:'마케팅',type:'발전사업 (토지)'}];
@@ -454,7 +492,7 @@ assert.equal(run(`(()=>{
  return out;})()`),'true|11|359|271|54|34|152|42.3|254|false|4|2|1|1|1|2025|true|true|true|true|true|true|true|true','사업형태별 문의: 시트 합계 · 비율 · 원장 분류가 맞는다');
 
 // 법인별 문의미팅계약 (2026-11-30): 서버가 모든 연도 탭을 머리글로 열을 찾아 「월 × 사업형태 × 법인」 문의·미팅·계약으로 센다.
-assert.ok(run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='corpFunnel'&&x[1]==='법인별 문의미팅계약')"),'법인별 문의미팅계약 메뉴');
+assert.ok(run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='bizType'&&x[1]==='사업형태 · 법인')"),'사업형태와 법인별 문의미팅계약은 한 메뉴(2026-12-09 통합)');
 assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
 {
  const sctx=vm.createContext({});vm.runInContext(server,sctx);
@@ -478,6 +516,19 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   const s=cfSum(cfSource().years[2025],[10]),html=easyCorpFunnel();V10.payload=keep;
   return [s.all.join('/'),s.groups.map(g=>g.join('/')).join(' '),html.includes('2025년 연간 (10~11월) 사업형태별 문의 · 미팅 · 계약'),html.includes('data-cf-year="2018"'),html.includes('연도별 법인 문의 · 미팅 · 계약'),html.includes('어디 문의에 집중할까'),html.includes('UGS(유지에스)'),html.includes('사업형태 × 법인 미팅률 · 계약률'),html.includes('3<small title="미팅률">60.0%</small>'),html.includes('<span class="cf-sh">(20.0%)</span>')].join('|');})()`),
   '4/3/2|1/1/0 1/0/0 1/1/1 1/1/1|true|true|true|true|true|true|true|true','법인별 문의미팅계약 화면 집계');
+ // 통합 화면의 액자(2026-12-09): 가장 많은 문의 · 직전 3개월 대비 늘고 준 곳 · 작년 같은 기간 · 집중 분석. 숫자는 연도 탭 funnel 한 가지 자료.
+ assert.equal(run(`(()=>{const keepP=V10.payload,keepDB=DB,keepS=JSON.stringify(state),keepU=CW.unit;
+  const yd=cells=>({types:['발전사업 (토지)','발전사업 (공장, 창고)','무응답'],cells,rows:0,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}});
+  V10.payload={at:10,funnel:{2026:yd([[8,0,0,10,1,0],[8,1,0,30,5,2],[9,0,0,10,1,0],[9,1,0,30,6,3],[10,0,0,10,2,0],[10,1,0,30,6,2],[11,0,0,60,3,1],[11,1,0,30,9,4],[11,2,3,10,4,3]]),2025:yd([[11,0,0,20,1,0],[11,1,0,70,2,1],[11,2,0,10,0,0]])}};
+  DB={...DB,year:'2026'};state.mode='month';state.months=[11];state.quarters=[];CW.unit='month';mixState.focus='period';
+  const sc=mixScope(),a=mixInquiryPanel(sc),f=mixFocusPanel(sc);
+  state.mode='all';state.months=[];const yr=mixScope();
+  const out=[sc.label,sc.sum.all.join('/'),sc.base.label,sc.last.label,a.includes('가장 많이 들어온 문의'),a.includes('늘어난 문의')&&a.includes('줄어든 문의')&&a.includes('작년과 비교'),a.includes('문의 10건 중 <b>약 6건</b>이 <b>발전사업 (토지)</b>'),
+   a.includes('<i class="pic-rank">1</i><span class="pic-name">발전사업 (토지)</span><strong>60.0%</strong><small>60건</small>'),a.includes('직전 25.0% <span class="biz-delta up">▲ 35.0p</span>'),a.includes('작년 70.0% <span class="biz-delta down">▼ 40.0p</span>'),
+   f.includes('문의 100건당 계약')&&f.includes('집중 유지')&&f.includes('더 키울 곳')&&f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
+   yr.unit+':'+yr.label+':'+yr.sum.all[0]].join('|');
+  V10.payload=keepP;DB=keepDB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;bizYear.cache={};return out;})()`),
+  '2026년 11월|100/16/8|직전 3개월(8~10월)|2025년 같은 기간|true|true|true|true|true|true|true|true|true|year:2026년 연간:220','통합 화면 액자: 순위 · 직전 대비 · 작년 대비 · 집중 분석');
 }
 
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.
@@ -486,7 +537,7 @@ assert.ok(html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 파일 내�
 assert.deepEqual((html.match(/<\?[^>]{0,12}/g)||[]).map(x=>x.slice(0,11)),['<?!= DATA ?'],'index.html 의 "<?" 는 DATA 스크립틀릿 한 개뿐이어야 함');
 assert.ok(html.includes('\\u003c?xml version='),'뼈대 XML 선언은 \\u003c 로 가려서 넣는다');
 assert.ok(!/https?:\/\//.test(html.slice(html.indexOf('HWPX_SKELETON='),html.indexOf('HWPX_SKELETON=')+60000)),'뼈대 XML의 주소도 // 가 가려져 있어야 함');
-assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxReportOf('bizType')?.name,hxReportOf('corpFunnel')?.orient,hxReportOf('region')].join('|')"),'문의 · 미팅 전환|문의 · 미팅 전환|사업형태|landscape|');
+assert.equal(run("[hxReportOf('inquiry')?.name,hxReportOf('meetCoh')?.name,hxReportOf('bizType')?.name,hxReportOf('corpFunnel')?.orient,hxReportOf('region')].join('|')"),'문의 · 미팅 전환|문의 · 미팅 전환|사업형태 · 법인|landscape|');
 {
  const xmlBalanced=s=>{const st=[];for(const m of s.matchAll(/<(\/?)([A-Za-z][\w:.-]*)[^>]*?(\/?)>/g)){if(m[0].startsWith('<?'))continue;if(m[3])continue;if(m[1]){if(st.pop()!==m[2])return false;}else st.push(m[2]);}return st.length===0;};
  const out=JSON.parse(run(`(()=>{

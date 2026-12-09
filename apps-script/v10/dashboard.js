@@ -376,7 +376,7 @@ function v10People(role){
  const series=names.map((name,j)=>({name,color:V10.colors[j%6],values:ax.map(g=>v10Rows(g.months,basis).filter(r=>(txt(r[role])||'미지정')===name).length)}));
  return v10Banner(role==='cons'?'컨설팅 담당자 성과':'현장 담당자 성과',role==='cons'?'문의 응대 후 미팅을 잡은 담당자 기준입니다.':'현장에서 미팅을 진행한 담당자 기준입니다.')+v10PeoplePanel(role,basis)+v10Line('담당자별 월간 미팅 추세','서로 같은 기간과 집계 기준으로 비교합니다.',ax,series)+v10Ledger(basis);
 }
-function v10Breakdown(kind){
+function v10Breakdown(kind,only=false){
  const ms=selMonths(),a=v10Aggregate(ms),rows=v10Rows(ms,'cohort');
  const names=kind==='src'?['마케팅','소개']:['그랜드썬','SP','UGS'];
  const data=names.map(name=>{
@@ -389,8 +389,11 @@ function v10Breakdown(kind){
   }
   return {name,iq,power,powerMeet:rs.filter(r=>/^발전사업/.test(r.type)).length,...s};
  });
+ /* only = 표 한 장만(문의 · 미팅 전환 화면에 넣는다 — 2026-12-09 사용자 요청: 「법인」 메뉴는 없애고 이 표만 옮김). */
+ const main=v10Panel(only?'법인별 문의부터 미팅까지':'문의부터 미팅까지',kind==='corp'?'전체 문의 분류는 말 BU:BW 기준으로 통계 AB194 합계와 다를 수 있습니다. 법인별 사업 문의는 마케팅 집계이며 소개는 별도입니다.':'전체 문의 유입 분류는 말 BX:BY, 전체 사업 문의는 통계 196·197행입니다. 마케팅·소개 전체 문의는 서로 중복될 수 있어 합산하지 않습니다. 전환율은 발전사업 미팅 ÷ 전체 사업 문의입니다.',v10Table([kind==='src'?'유입':'법인','전체 문의 (말)','전체 사업 문의','미팅 (전체)','발전 미팅 전환율','미팅 용량','평균 용량'],data.map(d=>[esc(d.name),v10Number(d.iq),v10Number(d.power),i(d.n),kind==='src'?v10Rate(d.powerMeet,d.power):'—',capS(d.cap),d1(d.avg)+' kW'])));
+ if(only)return main;
  return v10Banner(kind==='src'?'마케팅 · 소개 성과':'법인별 문의 성과',kind==='src'?'전체 문의와 전체 사업 문의를 구분해 전환 실적을 봅니다.':'그랜드썬 · SP · UGS를 같은 기간으로 비교합니다.')
- +v10Panel('문의부터 미팅까지',kind==='corp'?'전체 문의 분류는 말 BU:BW 기준으로 통계 AB194 합계와 다를 수 있습니다. 법인별 사업 문의는 마케팅 집계이며 소개는 별도입니다.':'전체 문의 유입 분류는 말 BX:BY, 전체 사업 문의는 통계 196·197행입니다. 마케팅·소개 전체 문의는 서로 중복될 수 있어 합산하지 않습니다. 전환율은 발전사업 미팅 ÷ 전체 사업 문의입니다.',v10Table([kind==='src'?'유입':'법인','전체 문의 (말)','전체 사업 문의','미팅 (전체)','발전 미팅 전환율','미팅 용량','평균 용량'],data.map(d=>[esc(d.name),v10Number(d.iq),v10Number(d.power),i(d.n),kind==='src'?v10Rate(d.powerMeet,d.power):'—',capS(d.cap),d1(d.avg)+' kW'])))
+ +main
  +v10Panel('비교 해석','미팅 용량은 선택 문의월에 귀속된 미팅 원장 기준입니다.',`<p class="v10-note">법인과 소개를 동시에 선택한 문의의 교차 집계는 원본 집계표에 없는 경우 계산하지 않습니다. 문의 수와 미팅 원장은 집계 범위가 일치할 때 전환율을 산출합니다.</p>`)+v10PeriodTable();
 }
 function v10Region(){

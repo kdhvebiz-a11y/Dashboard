@@ -84,9 +84,10 @@ function hxPage(orient){
    first = 문서에서 맨 앞으로 올릴 패널(그 달 실적은 월별 추이 표보다 먼저 — 2026-12-02 사용자 지정. 화면 순서는 그대로) */
 const HX_REPORTS={
  inquiry:{name:'문의 · 미팅 전환',orient:'auto',cards:false,skip:[/원장/],first:[/마케팅 · 소개별 전환/,/선택 기간 실적 비교/],rows:{'담당자':10}},
- bizType:{name:'사업형태',orient:'auto',only:[/한눈에 보는 경향/,/사업형태별 문의건수/,/월별 건수 · 비율/,/연도별 사업형태 비율 비교/],rows:{'문의건수':16}},
- corpFunnel:{name:'법인별 문의미팅계약',orient:'landscape',only:[/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/연도별 법인 문의 · 미팅 · 계약/],rows:{'집중':0,'사업형태별':12}}
+ /* 2026-12-09: 「사업형태」와 「법인별 문의미팅계약」을 한 화면으로 합쳤다 → 회의자료도 한 문서(가로). 접어 둔 사업형태 표는 만들 때 잠깐 펴서 읽는다. */
+ bizType:{name:'사업형태 · 법인',orient:'landscape',only:[/한눈에 보는 경향/,/어디 문의에 집중할까/,/사업형태별 문의 · 미팅 · 계약/,/월별 건수 · 비율/,/연도별 사업형태 비율 비교/],rows:{'집중':0,'문의 · 미팅 · 계약':12}}
 };
+HX_REPORTS.corpFunnel=HX_REPORTS.bizType;
 const hxReportOf=sect=>HX_REPORTS[sect==='meetCoh'?'inquiry':sect]||null;
 const hxEsc=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/\t/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function hxCharPr(id,pt,color,bold){
@@ -558,7 +559,9 @@ function hxWrapRuns(runs,widthMm,pt,hang=''){
 /* 현재 화면 → 회의자료. 테스트와 버튼이 같이 쓴다. blob = .hwpx(예비), hxHwpBytes 로 .hwp 를 만든다. */
 function hxBuildView(root=document.getElementById('view')){
  const spec=hxReportOf(state.sect);if(!spec)throw new Error('이 화면은 한글 회의자료를 지원하지 않습니다.');
- const plan=hxPlan(hxReorder(hxCollect(root,spec),spec,spec===HX_REPORTS.inquiry?periodLabel():''),spec),{page,scale}=plan,blocks=hxMarkKeep(plan.blocks);
+ const folds=[...(root.querySelectorAll?.('.mix-fold:not(.open)')||[])];folds.forEach(f=>f.classList.add('open'));
+ let found;try{found=hxCollect(root,spec);}finally{folds.forEach(f=>f.classList.remove('open'));}
+ const plan=hxPlan(hxReorder(found,spec,spec===HX_REPORTS.inquiry?periodLabel():''),spec),{page,scale}=plan,blocks=hxMarkKeep(plan.blocks);
  const period=spec===HX_REPORTS.corpFunnel?(root.querySelector('.cf-period')?.innerText.trim()||`${DB.year}년`):`${DB.year}년 ${periodLabel()}`;
  const title=`문의 · 상담 | ${spec.name} — ${period}`;
  const basis=`그랜드썬 컨설팅 성과 대시보드 · 문의 접수월 기준 · ${v10Today()} 내려받음`;

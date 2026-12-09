@@ -198,14 +198,24 @@ function bizYearTable(data){
  return v10Panel(`연도별 사업형태 비율 비교 · 같은 기간(${bizRange(common)||'—'})`,`${datas.map(d=>`${d.year}년 ${d.sheet?'통계 시트':'연도 탭 문의 원장'}`).join(' / ')} · 모든 해에 자료가 있는 달만 더해 비교 · 증감 = ${years[last]}년 비율 − ${years[last-1]}년 비율(p)${split.minor.length?` · 그 밖 = 어느 해에도 ${BIZ_MINOR}% 미만(${split.minor.join(', ')})`:''}`,
   `<div class="v10-table biz-table biz-year"><table><thead><tr><th rowspan="2">사업형태</th>${years.map(y=>`<th colspan="2" class="biz-yh" style="--yc:${bizYearColor(y)}">${y}년</th>`).join('')}<th rowspan="2">비율 비교<span class="biz-ylegend">${years.map(y=>`<span>${bizYearKey(y)}${y}</span>`).join('')}</span></th><th rowspan="2">증감</th></tr><tr>${years.map(y=>`<th class="biz-ysub" style="--yc:${bizYearColor(y)}">건수</th><th class="biz-ysub" style="--yc:${bizYearColor(y)}">비율</th>`).join('')}</tr></thead><tbody>${rows}${total}</tbody></table></div>`);
 }
+/* ===== 액자(카드) 한 장 (2026-12-09 사용자 요청: 긴 문장 대신 「액자」 모양으로 중요한 것만 딱딱) =====
+   ul.pic-grid > li.pic 으로 그린다 — 한글 회의자료(hwpx-export)가 ul/li 를 글머리 줄로 읽기 때문(첫 줄 굵은 글씨 = 제목).
+   한 줄(picRow) = 이름 · 큰 숫자 · 작은 설명 · (있으면) 막대. */
+const picRow=({rank,name,value,sub,bar,color})=>`<div class="pic-row">${rank?`<i class="pic-rank">${rank}</i>`:''}<span class="pic-name">${name}</span><strong>${value}</strong>${sub?`<small>${sub}</small>`:''}${bar===undefined?'':`<div class="pic-bar"><i style="width:${Math.max(2,Math.min(100,bar||0)).toFixed(1)}%${color?`;background:${color}`:''}"></i></div>`}</div>`;
+const picFrame=(title,note,color,rows,foot='')=>`<li class="pic" style="--c:${color}"><b class="pic-title">${esc(title)}</b>${note?`<small class="pic-note">${note}</small>`:''}${rows.length?rows.join(''):'<p class="pic-none">해당하는 곳이 없습니다</p>'}${foot?`<p class="pic-foot">${foot}</p>`:''}</li>`;
+const picGrid=frames=>`<ul class="pic-grid c${Math.min(4,frames.length)}">${frames.join('')}</ul>`;
+/* 자세한 표 묶음: 선택 기간 표 · 연간 표 · (추이 그래프) · 월별 표 · 사업형태 하나 보기 · 연도 비교. 통합 화면에서는 접어 둔다. */
+function bizDetail(data,ms,sum,trend=true){
+ /* 연간 표: 선택한 달 표 바로 아래에 같은 모양으로 그 해 누계(올해는 이번 달까지) */
+ const yearMonths=bizDataMonths(data),annual=yearMonths.length?bizPeriodTable(data,yearMonths,bizSum(data,yearMonths),`${data.year}년 연간 사업형태별 문의건수`,` · ${bizRange(yearMonths)} 누계`):'';
+ return bizPeriodTable(data,ms,sum)+annual+(trend?`<div id="bizTrendBox" class="biz-box">${bizTrend(data)}</div>`:'')+bizMonthTable(data)+`<div id="bizOneBox" class="biz-box">${bizOne(data)}</div>`+bizYearTable(data);
+}
 function easyBizType(){
  const data=bizYear(DB.year),ms=selMonths(),sum=bizSum(data,ms);
  const lead=easyLead('어떤 사업형태 문의가 많이 들어오나요?','사업형태별 문의 건수와 비율을 월별 · 연도별로 봅니다. 비율은 그 기간 사업형태별 문의 합계를 100%로 계산합니다.','문의 접수월 기준');
  if(!data.last)return lead+v10Panel('사업형태별 문의','',v10Empty(`${DB.year}년 사업형태별 문의 자료가 없습니다.`));
  const scope=v10Scoped()?'<p class="biz-scope">위쪽 필터(담당자 · 유입 · 법인 등)는 이 화면에 적용되지 않습니다. 부서 전체 문의 기준입니다.</p>':'';
- /* 연간 표: 선택한 달 표 바로 아래에 같은 모양으로 그 해 누계(올해는 이번 달까지) */
- const yearMonths=bizDataMonths(data),annual=yearMonths.length?bizPeriodTable(data,yearMonths,bizSum(data,yearMonths),`${data.year}년 연간 사업형태별 문의건수`,` · ${bizRange(yearMonths)} 누계`):'';
- return lead+scope+bizKpis(data,ms,sum)+bizInsight(data)+bizPeriodTable(data,ms,sum)+annual+`<div id="bizTrendBox" class="biz-box">${bizTrend(data)}</div>`+bizMonthTable(data)+`<div id="bizOneBox" class="biz-box">${bizOne(data)}</div>`+bizYearTable(data);
+ return lead+scope+bizKpis(data,ms,sum)+bizInsight(data)+bizDetail(data,ms,sum);
 }
 if(!SECTIONS.some(s=>s.k==='bizType'))SECTIONS.push({k:'bizType',t:'사업형태별 문의',g:'분석',basis:'cohort'});
 Object.assign(VIEWS,{bizType:easyBizType});

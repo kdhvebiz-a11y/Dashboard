@@ -54,3 +54,20 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 .gb-weeks tr.gb-week-on>td{box-shadow:inset 0 2px 0 var(--s1),inset 0 -2px 0 var(--s1)}
 .cw-home #basisNote{display:none!important}
 .cw-rate-split{display:block;font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
+/* 조회 단위 4개(년도별 · 분기별 · 월별 · 주차별) 2026-12-09: 분기별 · 년도별일 때는 달 고르기를 숨기고 분기 · 연도 고르기를 보여 준다 */
+.cw-u-quarter #periodbar .easy-preset,.cw-u-quarter #easyMonth,.cw-u-quarter #easyCustom,.cw-u-year #periodbar .easy-preset,.cw-u-year #easyMonth,.cw-u-year #easyCustom{display:none!important}
+.cw-u-month #easyQuarter{display:none!important}
+.cw-scope button{padding:9px 13px}
+/* 가로로 긴 주차 그래프 + 좌우 화살표 (cwWideLine) 2026-12-09 */
+.cw-wide{display:flex;align-items:center;gap:10px}.cw-wide-scroll{flex:1;min-width:0;display:flex;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:thin;padding-bottom:6px}
+.cw-wide-axis{position:sticky;left:0;z-index:2;flex:none;background:var(--surface)}.cw-wide-plot{flex:none;display:block}
+.cw-wide-plot text,.cw-wide-axis text{font-family:inherit;font-size:13px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.cw-wide-plot .gl{stroke:var(--grid);stroke-width:1}.cw-wide-plot .ax{stroke:var(--axis);stroke-width:1}
+.cw-wide-plot .cw-wide-val{font-size:13.5px;font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3.2px;stroke-linejoin:round}
+.cw-wide-plot .cw-wide-x{font-size:13.5px}.cw-wide-plot .cw-wide-x.on{fill:var(--s1);font-weight:800}
+.cw-wide-hit{fill:transparent;cursor:pointer}.cw-wide-hit:hover{fill:var(--s1);fill-opacity:.07}
+.cw-wide-arrow{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:16px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.cw-wide-arrow[disabled]{opacity:.22;cursor:default;box-shadow:none}
+.cw-wide-arrow:hover:not([disabled]){background:var(--s1);border-color:var(--s1);color:#fff}
+.cw-wide-legend{margin-top:8px;font-size:13.5px}.cw-wide-hint{margin-left:auto;color:var(--muted);font-size:12.5px}
+@media print{.cw-wide-arrow,.cw-wide-hint{display:none}}
