@@ -167,7 +167,8 @@ function v10Rows(ms,basis=state.basis,ignore){
   const ranges=v10ReportRanges(ms),withoutRanges=ms.filter(m=>!v10ReportRanges([m]).length);
   return DB.ledger.filter(r=>r.date&&v10Match(r,ignore)&&(ranges.some(w=>r.date>=w.start&&r.date<=w.end)||(withoutRanges.includes(r.em)&&r.meetingYear===Number(DB.year)&&r.date<=v10Today()&&r.meetingYear>=r.year)));
  }
- return DB.ledger.filter(r=>r.date&&r.date<=v10Today()&&r.meetingYear>=r.year&&v10Match(r,ignore)&&ms.includes(basis==='exec'?r.em:r.cmo)&&(basis!=='exec'||r.meetingYear===Number(DB.year)));
+ // 문의 접수 기준(cohort): 그 달에 들어온 문의에서 발생된 미팅 = 미팅날짜가 잡힌 건. 아직 가지 않은 예정 건도 포함한다(2026-12-09 사용자 요청: 실제로 한 미팅은 미팅실적 화면에서 본다).
+ return DB.ledger.filter(r=>r.date&&r.meetingYear>=r.year&&v10Match(r,ignore)&&ms.includes(r.cmo));
 }
 function v10Scoped(){return state.owner!=='전체'||state.cons!=='전체'||state.type!=='전체'||state.src!=='전체'||state.corp!=='전체'||(state.region&&state.region!=='전체')||!!state.query;}
 function v10ReportLedgerComplete(ms){

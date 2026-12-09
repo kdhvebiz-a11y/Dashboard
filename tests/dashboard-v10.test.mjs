@@ -52,7 +52,10 @@ assert.equal(run('v10Aggregate([7]).actualCap'),600);
 assert.equal(run('v10Aggregate([7]).gap'),1,'reconciliation retains difference from ledger');
 assert.equal(run('v10Aggregate([7]).power'),150);
 run("DB.ledger.push({...DB.ledger[0],no:'future',date:'2099-07-01',meetingYear:2099});DB.ledger.push({...DB.ledger[0],no:'undated',date:'',em:0});");
-assert.equal(run('v10Aggregate([1]).cohort'),1,'future and undated meetings must not count as conducted');
+// 2026-12-09 사용자 요청: 「미팅으로 이어진 건」은 그 달(주)에 들어온 문의에서 발생된 미팅 — 미팅날짜가 잡혀 있으면 아직 가지 않았어도 센다. 날짜가 없는 줄은 세지 않는다.
+assert.equal(run('v10Aggregate([1]).cohort'),2,'a booked (future-dated) meeting counts for its inquiry month; an undated row does not');
+assert.equal(run("v10Rows([1],'cohort').filter(r=>r.no==='undated').length"),0);
+assert.equal(run("easyConversionPoint(1,1,1,0,v10Rows([1],'cohort')).scheduled"),1,'the not-yet-held one is reported as 예정');
 run("DB.ledger=DB.ledger.filter(r=>!['future','undated'].includes(r.no));");
 assert.equal(run("regionOf('충청권')"),'충청권');
 run("state.cons='상담A'");
@@ -276,6 +279,11 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
  assert.ok(monthHome.includes(`>${run('i(v10Aggregate(selMonths()).actual)')}<em>건</em>`),'실제 한 미팅 = 미팅실적 화면의 월 집계');
  run("state.sect='bizType'");assert.equal(run('cwUnit()'),'month','pages without a weekly version stay monthly');
  assert.ok(run('cwScopeToggle()').includes('disabled'),'and their 주차별 button is switched off');
+ // 2026-12-09: 「이어진 미팅」 = 그 주 · 그 달에 들어온 문의에서 발생된 미팅(미팅날짜가 잡힌 건, 예정 포함). 주간과 월별이 같은 규칙.
+ assert.deepEqual(JSON.parse(run(`(()=>{const y=Number(DB.year),keep=DB.ledger,week=1+Math.floor((Date.parse(y+'-12-07')-Date.parse(cwWeekOne(y)))/604800000);
+  DB.ledger=[{no:'sp12-0710',date:'2999-01-01',cap:100,src:'마케팅',type:'발전사업 (공장, 창고)'},{no:'12-0711',date:'2000-01-03',cap:50,src:'마케팅',type:'발전사업 (토지)'},{no:'12-1401',date:'2000-01-03',cap:50,src:'마케팅',type:'발전사업 (토지)'}];
+  const s=cwWeekSet(y,week),out=JSON.stringify({held:s.meetings.length,pending:s.pending,power:s.powerMeet.length,start:s.range.start.slice(5)});DB.ledger=keep;return out;})()`)),{held:2,pending:1,power:2,start:'12-07'},'a booked meeting counts as 이어진 미팅 even before it is held; the next week\'s inquiry does not');
+ assert.equal(run(`(()=>{const keep=DB.ledger,y=Number(DB.year);DB.ledger=[{no:'12-0710',cmo:12,year:y,meetingYear:2999,date:'2999-01-01',cap:1,src:'마케팅',type:'발전사업 (토지)'},{no:'12-0711',cmo:12,year:y,meetingYear:y,date:y+'-01-03',cap:1,src:'마케팅',type:'발전사업 (토지)'},{no:'11-0101',cmo:11,year:y,meetingYear:y,date:y+'-01-03',cap:1,src:'마케팅',type:'발전사업 (토지)'}];const n=v10Rows([12],'cohort').length;DB.ledger=keep;return n;})()`),2,'monthly 이어진 미팅 uses the same rule (booked meetings included)');
  run("CW.unit=null;state.sect='goal'");
 }
 // 계약 자료는 파일마다 바뀌므로 숫자를 고정하지 않고, 원장이 요약표(정리base 월별 집계)와 맞는지로 검사한다.
