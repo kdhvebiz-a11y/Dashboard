@@ -292,6 +292,14 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
   const note=v10LedgerGapNote(),out=JSON.stringify({month:v10Rows([12],'cohort').map(r=>r.no),week:cwWeekSet(y,week).meetings.map(r=>r.no),gap:v10LedgerGap().map(r=>r.no),note:note.includes('통계 탭에 빠진 미팅 1건')&&note.includes('SP12-0710')});
   V10.payload.yearData={[y]:{records:[rec('12-0701',y+'-12-08'),rec('12-0733','')]}};const clean=v10LedgerGapNote();
   DB.ledger=keepL;DB.rawYear=keepR;V10.payload.yearData=keepP;return JSON.stringify({...JSON.parse(out),clean});})()`)),{month:['12-0701'],week:['12-0701'],gap:['SP12-0710'],note:true,clean:''},'numbers come from 통계 only; a dated inquiry missing from 통계 is reported, not counted; no warning when nothing is missing');
+ // 2026-12-09: 전환율은 전체 · 마케팅 · 소개를 각각 보여 준다(분모 = 그 주 발전사업 문의의 마케팅 · 소개 건수).
+ assert.deepEqual(JSON.parse(run(`(()=>{const y=Number(DB.year),keep=DB.ledger,week=1+Math.floor((Date.parse(y+'-12-07')-Date.parse(cwWeekOne(y)))/604800000),row=(no,src,type)=>({no,date:y+'-12-08',cap:1,src,type});
+  DB.ledger=[row('12-0701','마케팅','발전사업 (토지)'),row('12-0702','마케팅','발전사업 (공장, 창고)'),row('12-0803','소개','발전사업 (토지)'),row('12-0904','마케팅','자가소비 (공장, 창고)')];
+  const x=cwLinked(y,week,{all:{total:10,ref:4}}),out=JSON.stringify({link:x.link,power:x.power,rate:x.rate,mk:[x.mkMeet,x.mkBase,Math.round(x.rateMk*10)/10],ref:[x.refMeet,x.refBase,x.rateRef],cell:cwRateSplit(x)});DB.ledger=keep;return out;})()`)),{link:4,power:3,rate:30,mk:[2,6,33.3],ref:[1,4,25],cell:'30%<small class="cw-rate-split">마케팅 33.3% · 소개 25%</small>'},'weekly conversion is split into 마케팅 and 소개');
+ run("state.sect='weekly';CW.unit='week'");
+ assert.ok(/전환율 <b>[^<]*<\/b> · 마케팅 <b>[^<]*<\/b> · 소개 <b>[^<]*<\/b>/.test(run('VIEWS.weekly()')),'the weekly tile shows all three rates');
+ run("CW.unit='month'");
+ assert.ok(/전환율 <b>[^<]*<\/b> · 마케팅 <b>[^<]*<\/b> · 소개 <b>[^<]*<\/b>/.test(run('VIEWS.weekly()')),'the monthly tile shows all three rates');
  run("CW.unit=null;state.sect='goal'");
 }
 // 계약 자료는 파일마다 바뀌므로 숫자를 고정하지 않고, 원장이 요약표(정리base 월별 집계)와 맞는지로 검사한다.
