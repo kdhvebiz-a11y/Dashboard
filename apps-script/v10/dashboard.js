@@ -161,6 +161,21 @@ function v10ReportPeriodLabel(ms){
  const ranges=v10ReportRanges(ms).sort((a,b)=>a.start.localeCompare(b.start));
  return ranges.length?'보고 주차 기준 · '+ranges[0].start.slice(5).replace('-','/')+'~'+ranges[ranges.length-1].end.slice(5).replace('-','/'):'미팅일 기준 · 보고 주차 자료 없음';
 }
+/* 문의 접수 기준(「미팅으로 이어진 건」)에 쓰는 미팅 목록 (2026-12-09).
+   올해 자료의 DB.ledger 는 통계 탭 미팅 원장(A~N)이라, 연도 탭(문의 원장)에 미팅날짜를 적었어도 통계 탭에 아직 올리지 않은 문의는 빠진다.
+   그래서 연도 탭에서 미팅날짜(J열)가 적힌 줄 중 통계 탭에 없는 상담번호를 더한다(unlisted:true). 실제로 한 미팅(exec)은 지금처럼 통계 탭만 쓴다. */
+function v10CohortLedger(){
+ if(DB.rawYear)return DB.ledger;
+ const records=V10.payload?.yearData?.[Number(DB.year)]?.records;
+ if(!Array.isArray(records)||!records.length)return DB.ledger;
+ const cache=V10.cohortCache;
+ if(cache&&cache.ledger===DB.ledger&&cache.size===DB.ledger.length&&cache.records===records&&cache.count===records.length)return cache.rows;
+ const key=no=>txt(no).toLowerCase().replace(/\s+/g,''),have=new Set(DB.ledger.map(r=>key(r.no)));
+ const extra=records.filter(r=>r.date&&!have.has(key(r.no))).map(r=>({...r,corp:v10Corp(r.corp),src:v10Source(r.src),year:Number(DB.year),meetingYear:Number(String(r.date).slice(0,4))||Number(DB.year),unlisted:true}));
+ const rows=extra.length?DB.ledger.concat(extra):DB.ledger;
+ V10.cohortCache={ledger:DB.ledger,size:DB.ledger.length,records,count:records.length,rows};
+ return rows;
+}
 function v10Rows(ms,basis=state.basis,ignore){
  if(basis==='exec'){
   // A reporting month owns complete source weeks, including adjacent calendar months.
@@ -168,7 +183,7 @@ function v10Rows(ms,basis=state.basis,ignore){
   return DB.ledger.filter(r=>r.date&&v10Match(r,ignore)&&(ranges.some(w=>r.date>=w.start&&r.date<=w.end)||(withoutRanges.includes(r.em)&&r.meetingYear===Number(DB.year)&&r.date<=v10Today()&&r.meetingYear>=r.year)));
  }
  // 문의 접수 기준(cohort): 그 달에 들어온 문의에서 발생된 미팅 = 미팅날짜가 잡힌 건. 아직 가지 않은 예정 건도 포함한다(2026-12-09 사용자 요청: 실제로 한 미팅은 미팅실적 화면에서 본다).
- return DB.ledger.filter(r=>r.date&&r.meetingYear>=r.year&&v10Match(r,ignore)&&ms.includes(r.cmo));
+ return v10CohortLedger().filter(r=>r.date&&r.meetingYear>=r.year&&v10Match(r,ignore)&&ms.includes(r.cmo));
 }
 function v10Scoped(){return state.owner!=='전체'||state.cons!=='전체'||state.type!=='전체'||state.src!=='전체'||state.corp!=='전체'||(state.region&&state.region!=='전체')||!!state.query;}
 function v10ReportLedgerComplete(ms){

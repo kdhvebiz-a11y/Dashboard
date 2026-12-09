@@ -173,7 +173,7 @@ function cwView(){
  return easyLead('컨설팅 주간 실적',`${year}년 ${week}주차 · 같은 주(월~금)의 문의와 미팅입니다. 주차는 위 조회 바에서 바꿉니다.`,`${year}년 ${week}주차${week===cwThisWeek(year)?' · 이번 주':''}`)+summary
  +`<div class="cw-panels">${v10Panel('유입별 주간 문의',`${cwLabel(r.start,r.end)} · 월~금 · 전체 → 발전사업 → 진행 순으로 좁아집니다`,inquiryBody+`<p class="v10-note">전체 문의는 말 시트 주차 표(법인별), 발전사업 문의·진행은 ${year}년 문의 원장 접수일 기준. 막대 길이는 세 줄이 같은 눈금입니다.</p><a class="easy-link" href="${SALES_MEETING_SOURCE.inquiry}" target="_blank" rel="noopener">문의 원본 열기 ↗</a>`)}${v10Panel('주간 미팅 실적',`${cwLabel(r.start,r.end)} · 월~금 · 전체와 담당자별, 마케팅·소개로 나눔`,meetingBody+`<p class="v10-note">미팅은 통계 시트 미팅 원장의 미팅날짜 기준으로, 문의와 같은 주(월~금)에 한 미팅을 셉니다.${sheetRef}</p><a class="easy-link" href="${SALES_MEETING_SOURCE.meeting}" target="_blank" rel="noopener">미팅 원본 열기 ↗</a>${sheetRef?` · <a class="easy-link" href="https://docs.google.com/spreadsheets/d/1DkUE6SYR9uyS3TGzlRTq28yuGluYpnuF2yuyCt_2lx8/edit?gid=${sheet?.gid||1866167974}" target="_blank" rel="noopener">주간 업무 진행사항 시트 열기 ↗</a>`:''}`)}</div>`
  +((CW.error||V10.payload?.weeklyMeetings?.errors?.length)?`<div class="v10-callout" role="status">참고용 주간 업무 진행사항 시트 연결 확인 필요: ${esc(CW.error||V10.payload.weeklyMeetings.errors.join(' / '))}</div>`:'')
- +`<p class="v10-note">주차는 ISO 연간 주차를 사용합니다.${count===53?' '+year+'년은 달력상 53주차가 있어 연말 누락 없이 표시합니다.':''} 문의와 미팅은 같은 주(월~금)로 봅니다. 「실제 한 미팅」은 그 주에 미팅을 한 건, 「이어진 미팅」은 그 주에 들어온 문의가 나중에라도 미팅이 된 건입니다(미팅날짜가 잡힌 건 · 예정 포함 · 전환율 = 발전사업 미팅 ÷ 발전사업 문의). 실제로 한 미팅만 보려면 미팅실적 화면을 보세요. 전체 문의는 말 시트 주차 표, 발전사업 문의는 문의 원장 접수일, 미팅은 통계 시트 미팅 원장의 미팅날짜 기준입니다.</p>`
+ +`<p class="v10-note">주차는 ISO 연간 주차를 사용합니다.${count===53?' '+year+'년은 달력상 53주차가 있어 연말 누락 없이 표시합니다.':''} 문의와 미팅은 같은 주(월~금)로 봅니다. 「실제 한 미팅」은 그 주에 미팅을 한 건, 「이어진 미팅」은 그 주에 들어온 문의가 나중에라도 미팅이 된 건입니다(연도 탭 문의 원장에 미팅날짜가 적힌 건 · 예정 포함 · 통계 탭 미팅 원장에 아직 올리지 않은 건도 포함 · 전환율 = 발전사업 미팅 ÷ 발전사업 문의). 실제로 한 미팅만 보려면 미팅실적 화면을 보세요. 전체 문의는 말 시트 주차 표, 발전사업 문의는 문의 원장 접수일, 미팅은 통계 시트 미팅 원장의 미팅날짜 기준입니다.</p>`
  +v10Panel('연간 주차별 비교','그래프나 표의 주차를 누르면 해당 주의 상세 자료로 이동합니다.',cwYearChart(year,week,items)+v10Table(['주차','기간 (월~금)','전체 문의','발전사업 문의','발전사업 진행','실제 한 미팅','미팅 용량','이어진 미팅','전환율'],rows))
  +`<p class="v10-note">참고용 주간 업무 진행사항 시트 갱신: ${esc(V10.payload?.weeklyMeetings?.at?new Date(V10.payload.weeklyMeetings.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'연결 대기')}</p>`;
 }
@@ -229,7 +229,7 @@ function cwMonthView(){
  const rows=items.map((x,n)=>[`<button class="easy-link ${ms.includes(n+1)?'cw-selected':''}" data-cw-month="${n+1}">${n+1}월</button>`,cwShow(x.total),cwShow(x.biz),cwShow(x.mt),cwKnown(x.cap)?esc(capS(x.cap)):'—',cwShow(x.link),cwRateText(x.rate)]);
  return easyLead('컨설팅 월간 실적',`${year}년 ${label} · 문의와 미팅을 월 단위로 봅니다. 달은 위 조회 바에서 바꾸고, 주 단위는 「주차별」을 누르세요.`,`${year}년 ${label}`)+summary
  +v10Panel('월별 비교','그래프나 표의 달을 누르면 그 달로 바뀝니다.',cwYearChart(year,0,items,{unit:'month',selected:ms.map(m=>m-1),now:thisYear?nowM-1:-1})+v10Table(['월','전체 문의','발전사업 문의','실제 한 미팅','미팅 용량','이어진 미팅','전환율'],rows))
- +`<p class="v10-note">「실제 한 미팅」은 그 달 보고 주차에 미팅을 한 건(미팅실적 화면과 같은 숫자), 「이어진 미팅」은 그 달에 들어온 문의에서 발생된 미팅입니다(미팅날짜가 잡힌 건 · 예정 포함 · 문의·상담 화면과 같은 숫자 · 전환율 = 발전사업 미팅 ÷ 발전사업 문의).</p>`;
+ +`<p class="v10-note">「실제 한 미팅」은 그 달 보고 주차에 미팅을 한 건(미팅실적 화면과 같은 숫자), 「이어진 미팅」은 그 달에 들어온 문의에서 발생된 미팅입니다(연도 탭 문의 원장에 미팅날짜가 적힌 건 · 예정 포함 · 통계 탭 미팅 원장에 아직 올리지 않은 건도 포함 · 문의·상담 화면과 같은 숫자 · 전환율 = 발전사업 미팅 ÷ 발전사업 문의).</p>`;
 }
 /* 계약 · 주차별: 계약일이 그 주(월~일)에 든 계약(취소 제외). 월별 화면은 보고 월 기준이라 숫자가 다를 수 있다. */
 function cwContractWeek(range){
@@ -302,7 +302,7 @@ function cwWeekSet(year,week){
  const inquiries=ledger.filter(x=>x.inquiryDate>=r.start&&x.inquiryDate<=r.end);
  /* 「이어진 미팅」 = 그 주에 들어온 문의에서 발생된 미팅: 미팅날짜가 잡힌 건(아직 가지 않은 예정 건 포함 — 월별 화면과 같은 규칙, 2026-12-09 사용자 요청).
     실제로 한 미팅은 미팅실적 화면에서 본다. pending = 그중 미팅날짜가 오늘 이후인 건수(표시용). */
- const today=v10Today(),meetings=DB.ledger.filter(x=>{const d=cwInquiryNoDate(x.no,year);return d>=r.start&&d<=r.end&&x.date;}),pending=meetings.filter(x=>x.date>today).length;
+ const today=v10Today(),meetings=v10CohortLedger().filter(x=>{const d=cwInquiryNoDate(x.no,year);return d>=r.start&&d<=r.end&&x.date;}),pending=meetings.filter(x=>x.date>today).length;
  return {range:r,totals,inquiries,meetings,pending,sum:sumRows(meetings),power:inquiries.filter(x=>/^발전사업/.test(x.type)),powerMeet:meetings.filter(x=>/^발전사업/.test(x.type))};
 }
 function cwWeekAxis(year,week,n=12){const out=[];for(let w=Math.max(1,week-n+1);w<=week;w++)out.push({label:`${w}주`,week:w});return out;}
