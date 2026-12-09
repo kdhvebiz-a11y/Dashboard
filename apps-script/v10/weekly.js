@@ -417,6 +417,20 @@ function cwWideSync(scroll){
  const max=scroll.scrollWidth-scroll.clientWidth,prev=box.querySelector('.cw-wide-arrow.prev'),next=box.querySelector('.cw-wide-arrow.next');
  if(prev)prev.disabled=scroll.scrollLeft<=2;if(next)next.disabled=scroll.scrollLeft>=max-2;
 }
+/* 한 그래프를 옆으로 넘기면(스크롤 바 · 화살표 · 손가락) 같은 화면의 다른 가로 그래프도 같은 주차 자리로 같이 움직인다(2026-12-09 사용자 요청).
+   내가 맞춰 준 움직임이 다시 돌아오는 것(메아리)은 무시해서 서로 끌어당기지 않게 한다. */
+function cwWideOnScroll(el){
+ cwWideSync(el);
+ const echo=el._cwEcho;el._cwEcho=undefined;
+ if(echo!==undefined&&Math.abs(el.scrollLeft-echo)<=1)return;
+ const left=el.scrollLeft;
+ document.querySelectorAll('.cw-wide-scroll').forEach(other=>{
+  if(other===el)return;
+  const target=Math.max(0,Math.min(left,other.scrollWidth-other.clientWidth));
+  if(Math.abs(other.scrollLeft-target)<=1)return;
+  other._cwEcho=target;other.scrollLeft=target;
+ });
+}
 /* 화면을 그린 뒤 한 번: 고른 주가 오른쪽에서 두 칸 안쪽에 보이게 자리를 잡고(이때는 미끄러지지 않게), 화살표 켜짐/꺼짐을 맞춘다. */
 function cwWideInit(){
  document.querySelectorAll('.cw-wide-scroll').forEach(scroll=>{
@@ -425,7 +439,7 @@ function cwWideInit(){
   scroll.style.scrollBehavior='auto';
   scroll.scrollLeft=Math.max(0,CW_WIDE_AXIS+CW_WIDE_STEP*(focus+3)-scroll.clientWidth);
   scroll.style.scrollBehavior='';
-  scroll.addEventListener('scroll',()=>cwWideSync(scroll),{passive:true});
+  scroll.addEventListener('scroll',()=>cwWideOnScroll(scroll),{passive:true});
   cwWideSync(scroll);
  });
 }

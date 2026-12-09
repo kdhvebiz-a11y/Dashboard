@@ -590,6 +590,13 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.se
  const m=VIEWS.inquiry(),pairAt=m.indexOf('>월별 발전사업 문의 · 전체 미팅<'),rateAt=m.indexOf('>월별 발전사업 미팅 전환율<');
  CW.unit='week';const w=VIEWS.inquiry();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  return [!m.includes('마케팅 · 소개별 전환'),pairAt>0&&rateAt>pairAt,m.includes('cw-band-svg'),(m.slice(pairAt,rateAt).match(/class="cw-year-title"/g)||[]).length,!w.includes('마케팅 · 소개별 전환')&&!w.includes('cw-band-svg'),!/NaN|undefined|\\[object/.test(m)].join('|');})()`),'true|true|true|2|true|true','문의 · 미팅 전환 둘째 줄: 발전사업 문의 · 전체 미팅 → 전환율');
+// 2026-12-09: 가로로 긴 주차 그래프는 하나를 넘기면 나머지도 같이 움직인다.
+assert.equal(run(`(()=>{const mk=(left,width)=>({scrollLeft:left,scrollWidth:width,clientWidth:1000,closest:()=>null,_cwEcho:undefined});
+ const a=mk(400,3000),b=mk(0,3000),c=mk(0,1200),keep=document.querySelectorAll;document.querySelectorAll=sel=>sel==='.cw-wide-scroll'?[a,b,c]:[];
+ cwWideOnScroll(a);const first=[b.scrollLeft,c.scrollLeft,b._cwEcho,c._cwEcho].join('/');
+ cwWideOnScroll(b);const echo=[a.scrollLeft,b._cwEcho===undefined].join('/');   /* b 의 움직임은 내가 맞춘 것 → 다른 그래프를 다시 건드리지 않는다 */
+ b.scrollLeft=900;cwWideOnScroll(b);const user=[a.scrollLeft,c.scrollLeft].join('/');
+ document.querySelectorAll=keep;return [first,echo,user].join('|');})()`),'400/200/400/200|400/true|900/200','scrolling one wide chart moves the others to the same place');
 // 2026-12-09: 「선택 기간」 칸은 다른 달 · 분기 · 단위를 고르면 다시 닫힌다.
 assert.ok(html.includes("const closeCustom=()=>{custom.classList.add('hide');")&&html.includes("(id==='easyMonth'&&t.value!=='custom')"),'picking another month closes the custom period panel');
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.

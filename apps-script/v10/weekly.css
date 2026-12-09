@@ -59,7 +59,7 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 .cw-u-month #easyQuarter{display:none!important}
 .cw-scope button{padding:9px 13px}
 /* 가로로 긴 주차 그래프 + 좌우 화살표 (cwWideLine) 2026-12-09 */
-.cw-wide{display:flex;align-items:center;gap:10px}.cw-wide-scroll{flex:1;min-width:0;display:flex;overflow-x:auto;scroll-behavior:smooth;scrollbar-width:thin;padding-bottom:6px}
+.cw-wide{display:flex;align-items:center;gap:10px}.cw-wide-scroll{flex:1;min-width:0;display:flex;overflow-x:auto;scrollbar-width:thin;padding-bottom:6px}
 .cw-wide-axis{position:sticky;left:0;z-index:2;flex:none;background:var(--surface)}.cw-wide-plot{flex:none;display:block}
 .cw-wide-plot text,.cw-wide-axis text{font-family:inherit;font-size:13px;fill:var(--muted);font-variant-numeric:tabular-nums}
 .cw-wide-plot .gl{stroke:var(--grid);stroke-width:1}.cw-wide-plot .ax{stroke:var(--axis);stroke-width:1}
