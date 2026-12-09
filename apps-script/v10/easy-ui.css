@@ -652,8 +652,9 @@ html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2
 @media(max-width:1050px){.perf-annual-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.perf-mode{display:none!important}.perf-goal-editor{border:0;padding:0;background:transparent}.perf-goal-table input{border:0;background:transparent;padding:0;width:auto;-moz-appearance:textfield;appearance:textfield}.perf-goal-table input::placeholder{color:transparent}.perf-goal-table input::-webkit-outer-spin-button,.perf-goal-table input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.perf-goal-note textarea{display:none}.perf-goal-note-print{display:block}.perf-goal-note:has(.perf-goal-note-print:empty){display:none}}
 /* 액자(카드) 묶음 (picFrame) 2026-12-09 */
-.pic-say{margin:0 0 14px;padding:13px 18px;border-radius:12px;background:#eef4ff;color:#17345f;font-size:18px;font-weight:600;line-height:1.5}
-.pic-say b{font-weight:800;color:#1c4f91}
+.pic-say{margin:0 0 16px;padding:16px 20px;border-radius:12px;border-left:7px solid #1c4f91;background:#e8f0ff;color:#12294d;font-size:20.5px;font-weight:700;line-height:1.6;box-shadow:0 2px 10px rgba(28,79,145,.10)}
+.pic-say b{font-weight:800;color:#0f3470;padding:0 3px;border-radius:3px;background:linear-gradient(transparent 52%,#ffe27a 52%);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.pic-say-tag{display:inline-block;margin-right:12px;padding:3px 11px;border-radius:999px;background:#1c4f91;color:#fff;font-size:14px;font-weight:800;vertical-align:3px;letter-spacing:.02em}
 .pic-grid{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .pic-grid:last-child{margin-bottom:0}.pic-grid.c1{grid-template-columns:minmax(0,1fr)}.pic-grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.pic-grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pic{--c:#1c4f91;border:2px solid color-mix(in srgb,var(--c) 34%,#fff);border-radius:14px;background:var(--surface);overflow:hidden;min-width:0;display:flex;flex-direction:column;box-shadow:0 2px 8px rgba(20,40,80,.05)}
@@ -686,3 +687,5 @@ html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2
 .cf-count-table col.cf-col-lab{width:158px}
 .main .cf-count-table tbody th{white-space:normal;width:auto;word-break:keep-all}
 .cf-count-table .cf-sh{white-space:nowrap}
+/* 한눈에 보는 경향 액자 바로 아래 법인 카드 (2026-12-09) */
+.mix-cards{margin-top:14px}.mix-cards .cf-cards{margin:0}

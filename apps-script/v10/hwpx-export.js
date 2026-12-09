@@ -562,7 +562,7 @@ function hxBuildView(root=document.getElementById('view')){
  const folds=[...(root.querySelectorAll?.('.mix-fold:not(.open)')||[])];folds.forEach(f=>f.classList.add('open'));
  let found;try{found=hxCollect(root,spec);}finally{folds.forEach(f=>f.classList.remove('open'));}
  const plan=hxPlan(hxReorder(found,spec,spec===HX_REPORTS.inquiry?periodLabel():''),spec),{page,scale}=plan,blocks=hxMarkKeep(plan.blocks);
- const period=spec===HX_REPORTS.corpFunnel?(root.querySelector('.cf-period')?.innerText.trim()||`${DB.year}년`):`${DB.year}년 ${periodLabel()}`;
+ const period=spec===HX_REPORTS.corpFunnel?(root.querySelector('[data-hx-period]')?.dataset.hxPeriod||root.querySelector('.cf-period')?.innerText.trim()||`${DB.year}년`):`${DB.year}년 ${periodLabel()}`;
  const title=`문의 · 상담 | ${spec.name} — ${period}`;
  const basis=`그랜드썬 컨설팅 성과 대시보드 · 문의 접수월 기준 · ${v10Today()} 내려받음`;
  hxStyleReset(); // header.xml 은 이번 문서에 쓰인 글자 모양 · 바탕색만 담는다(hxRender 가 등록 → hxPackage 가 기록)

@@ -590,6 +590,11 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.se
  const m=VIEWS.inquiry(),pairAt=m.indexOf('>월별 발전사업 문의 · 전체 미팅<'),rateAt=m.indexOf('>월별 발전사업 미팅 전환율<');
  CW.unit='week';const w=VIEWS.inquiry();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  return [!m.includes('마케팅 · 소개별 전환'),pairAt>0&&rateAt>pairAt,m.includes('cw-band-svg'),(m.slice(pairAt,rateAt).match(/class="cw-year-title"/g)||[]).length,!w.includes('마케팅 · 소개별 전환')&&!w.includes('cw-band-svg'),!/NaN|undefined|\\[object/.test(m)].join('|');})()`),'true|true|true|2|true|true','문의 · 미팅 전환 둘째 줄: 발전사업 문의 · 전체 미팅 → 전환율');
+// 2026-12-09: 통합 화면 첫 칸 제목 = 「기간 + 한눈에 보는 경향」, 액자 바로 아래에 법인 카드.
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.sect='bizType';CW.unit='month';state.mode='month';state.months=[Number(v10Today().slice(5,7))];state.quarters=[];
+ const sc=mixScope(),v=VIEWS.bizType(),at=v.indexOf('<h3>'+sc.label+' 한눈에 보는 경향</h3>'),cards=v.indexOf('class="mix-cards"'),focus=v.indexOf('id="mixFocusBox"');
+ Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ return [at>0,cards>at&&cards<focus,v.includes('data-hx-period="'+sc.label+'"'),v.slice(0,focus).split('class="cf-cards"').length-1,!v.slice(0,at).includes('cf-cards')].join('|');})()`),'true|true|true|1|true','기간 + 한눈에 보는 경향 → 액자 → 법인 카드');
 // 2026-12-09: 가로로 긴 주차 그래프는 하나를 넘기면 나머지도 같이 움직인다.
 assert.equal(run(`(()=>{const mk=(left,width)=>({scrollLeft:left,scrollWidth:width,clientWidth:1000,closest:()=>null,_cwEcho:undefined});
  const a=mk(400,3000),b=mk(0,3000),c=mk(0,1200),keep=document.querySelectorAll;document.querySelectorAll=sel=>sel==='.cw-wide-scroll'?[a,b,c]:[];

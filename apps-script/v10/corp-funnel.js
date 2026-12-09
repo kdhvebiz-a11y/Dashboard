@@ -255,9 +255,11 @@ function mixScope(){
  return Object.assign(out,{yd,months:ms,sum:cfSum(yd,ms),label:full?`${year}년 연간`:`${year}년 ${periodLabel()}`});
 }
 /* 한눈에 보는 경향(문의): 가장 많은 문의 · 늘어난 문의 · 줄어든 문의 · 작년과 비교 — 액자 4장 + 한 줄 요약. */
+/* 2026-12-09 사용자 요청: 제목을 「2026년 12월 한눈에 보는 경향」처럼 기간과 합치고, 액자 바로 아래에 법인 카드(문의 → 미팅 → 계약)를 붙인다. data-hx-period = 한글 회의자료 제목에 쓰는 기간. */
 function mixInquiryPanel(sc){
- const now=mixTypes([[sc.yd,sc.months]]),title='한눈에 보는 경향';
- if(!now.total)return v10Panel(title,esc(sc.label),v10Empty('이 기간에 사업형태가 적힌 문의가 없습니다.'));
+ const now=mixTypes([[sc.yd,sc.months]]),title=`${sc.label} 한눈에 보는 경향`,when=sc.unit==='week'?`${cwLabel(sc.range.start,sc.range.end)} 월~금 · `:'';
+ const cards=`<div class="mix-cards" data-hx-period="${esc(sc.label)}">${cfCards(sc.sum,sc.yd)}</div>`;
+ if(!now.total)return v10Panel(title,`${when}연도 탭 문의 원장`,v10Empty('이 기간에 사업형태가 적힌 문의가 없습니다.')+cards);
  const top=now.ranked.slice(0,3),max=now.share(top[0])||1,arrow=d=>d>=0.05?'▲ ':d<=-0.05?'▼ ':'',tone=d=>d>=0.05?'up':d<=-0.05?'down':'';
  const frames=[picFrame('가장 많이 들어온 문의',`${esc(sc.label)} · 문의 ${i(now.total)}건`,'#1c4f91',top.map((t,ix)=>picRow({rank:ix+1,name:esc(t),value:bizP(now.share(t)),sub:`${i(now.map.get(t))}건`,bar:now.share(t)/max*100,color:bizColor(t,ix)})))];
  let up=[],down=[];
@@ -271,8 +273,9 @@ function mixInquiryPanel(sc){
  const last=sc.last?mixTypes(sc.last.parts):null;
  if(last&&last.total)frames.push(picFrame('작년과 비교',`${esc(sc.last.label)} → 지금`,'#5b6b7d',top.map(t=>{const cur=now.share(t)||0,was=last.share(t)||0,d=cur-was;return picRow({name:esc(t),value:bizP(cur),sub:`작년 ${bizP(was)} <span class="biz-delta ${tone(d)}">${arrow(d)}${bizF(Math.abs(d))}p</span>`});})));
  const ten=Math.round(now.share(top[0])/10);
- const say=`<p class="pic-say">문의 10건 중 <b>${ten>=1?`약 ${ten}건`:'1건 미만'}</b>이 <b>${esc(top[0])}</b>입니다${up[0]?` · 요즘 늘어나는 곳은 <b>${esc(up[0].t)}</b>`:''}${down[0]?` · 줄어드는 곳은 <b>${esc(down[0].t)}</b>`:''}</p>`;
- return v10Panel(title,`${esc(sc.label)} · 연도 탭 문의 원장 · 비율 = 사업형태가 적힌 문의 ${i(now.total)}건 대비`,say+picGrid(frames));
+ /* 한 줄 요약은 이 칸에서 가장 중요한 말이라 눈에 띄게 강조한다(「핵심」 꼬리표 + 굵은 글씨 + 형광펜 · 2026-12-09 사용자 요청). */
+ const say=`<p class="pic-say"><span class="pic-say-tag">핵심</span>문의 10건 중 <b>${ten>=1?`약 ${ten}건`:'1건 미만'}</b>이 <b>${esc(top[0])}</b>입니다${up[0]?` · 요즘 늘어나는 곳은 <b>${esc(up[0].t)}</b>`:''}${down[0]?` · 줄어드는 곳은 <b>${esc(down[0].t)}</b>`:''}</p>`;
+ return v10Panel(title,`${when}연도 탭 문의 원장 · 비율 = 사업형태가 적힌 문의 ${i(now.total)}건 대비 · 아래 카드 = 법인별 문의 → 미팅 → 계약`,say+picGrid(frames)+cards);
 }
 /* 어디 문의에 집중할까(계약): 기준을 [고른 기간 | 올해 연간 | 최근 3년 합산] 중에 고른다. 주차별은 건수가 적어 연간부터. */
 function mixFocusPanel(sc){
@@ -305,11 +308,10 @@ function mixView(){
  if(!sc.years.length&&!data.last)return lead+v10Panel('사업형태 · 법인','',v10Empty('연도 탭 문의 자료가 없습니다. 왼쪽 아래 「새로고침」을 눌러 주세요.'));
  const notes=(sc.src.server?'':'<p class="biz-scope">지금은 2025~2026년 문의 원장으로만 계산했습니다(UGS 번호 제외). 배포 뒤 왼쪽 아래 「새로고침」을 누르면 2018년부터 모든 연도 탭과 UGS를 읽습니다.</p>')
   +(v10Scoped()?'<p class="biz-scope">위쪽 필터(담당자 · 유입 · 법인 등)는 이 화면에 적용되지 않습니다. 부서 전체 문의 기준입니다.</p>':'');
- const head=`<h3 class="cf-period">${esc(sc.label)}${sc.unit==='week'?` <small>${cwLabel(sc.range.start,sc.range.end)} · 월~금</small>`:''}</h3>`;
  const ms=selMonths();
  const foldBiz=data.last?mixFold('biz','사업형태 자세한 표','통계 시트 기준 · 선택 기간 표 · 월별 건수와 비율 · 사업형태 하나만 보기 · 연도 비교',bizDetail(data,ms,bizSum(data,ms),sc.unit==='week')):'';
  const foldCorp=sc.years.length?mixFold('corp','법인별 자세한 표 · 지난 연도','연도 · 월을 직접 골라 보기(2018년~) · 최근 3년 합산 · 계약률 표 · 집중 순위표 · 월별 · 연도별 법인 표',`<div id="cfBox" class="cf-box">${cfBody()}</div>`,' data-hwpx-skip'):'';
- return lead+notes+head+cfCards(sc.sum,sc.yd)+mixInquiryPanel(sc)+`<div id="mixFocusBox">${mixFocusPanel(sc)}</div>`+cfTypeTable(sc.yd,sc.sum,sc.label)+mixTrend(sc)+foldBiz+foldCorp;
+ return lead+notes+mixInquiryPanel(sc)+`<div id="mixFocusBox">${mixFocusPanel(sc)}</div>`+cfTypeTable(sc.yd,sc.sum,sc.label)+mixTrend(sc)+foldBiz+foldCorp;
 }
 {const s=SECTIONS.find(x=>x.k==='bizType');if(s)s.t='사업형태 · 법인';}
 Object.assign(VIEWS,{bizType:mixView,corpFunnel:mixView});
