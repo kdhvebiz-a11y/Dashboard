@@ -533,7 +533,7 @@ function cwConsView(){
 }
 if(!SECTIONS.some(s=>s.k==='consScore'))SECTIONS.push({k:'consScore',t:'담당자별 실적',g:'분석',basis:'cohort'});
 VIEWS.consScore=()=>v10LedgerGapNote()+cwConsView();
-{const g=EASY_MENU.find(x=>x.k==='inquiries');if(g&&!g.items.some(x=>x[0]==='consScore'))g.items.splice(1,0,['consScore','담당자별 실적']);}
+{const g=EASY_MENU.find(x=>x.k==='inquiries');if(g&&!g.items.some(x=>x[0]==='consScore'))g.items.push(['consScore','담당자별 실적']);} /* 메뉴 자리: 용량 아래(2026-12-09 사용자 요청) */
 
 /* 분기별일 때 추세 축이 분기로 바뀌는 그래프 · 표의 제목을 맞춘다(2026-12-09 사용자 지적: 분기별인데 「월별」이라고 적혀 있음). 축이 분기인 것만 골라 바꾼다. */
 const CW_QUARTER_TITLES=[['월별 미팅 추세','분기별 미팅 추세'],['월별 미팅 요약','분기별 미팅 요약'],['담당자별 월간 미팅 흐름','담당자별 분기 미팅 흐름'],['담당자별 월간 미팅 수치','담당자별 분기 미팅 수치'],['권역별 월별 비교','권역별 분기별 비교'],['권역별 월간 미팅 추세','권역별 분기 미팅 추세'],['용량 구간별 월별 비교','용량 구간별 분기별 비교'],['컨설팅 담당자 월별 실적','컨설팅 담당자 분기별 실적']];

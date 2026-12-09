@@ -164,7 +164,8 @@ function easyInquiry(){
    splitPanel:easySourceSplit([['마케팅',a.inqMk,a.pwrMk,p.mk],['소개',a.inqRef,a.pwrRef,p.ref]],a.total,a.power,a.rows,`선택한 ${word} 접수 문의 · 전체 문의·발전사업 문의는 말 시트 집계, 미팅은 그 문의에서 이어진 미팅 원장`),
    peoplePanel:''})
  +v10Breakdown('corp',true)
- +v10PeriodTable()+easyConsultantMonthly(monthAxis)+`<details class="easy-details" open><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (접으려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
+ /* 2026-12-09 사용자 요청: 컨설팅 담당자 실적 표는 여기서 빼고 「담당자별 실적」 화면에서만 본다. */
+ +v10PeriodTable()+`<details class="easy-details" open><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (접으려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
 }
 function easyActivity(){
  const ms=selMonths(),a=v10Aggregate(ms),axis=easyTrendAxis(),vals=axis.map(g=>v10Aggregate(g.months));

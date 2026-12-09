@@ -203,8 +203,12 @@ assert.ok(!teamView.includes('data-v10-section="cons"'),'consultant tab moved ou
 assert.ok(teamView.includes('현장 미팅 담당자'),'team view is field-owner only');
 run("state.sect='inquiry'");
 const inquiryView=run("easyInquiry()");
-assert.ok(inquiryView.includes('컨설팅 담당자 월별 실적'),'consultant monthly score table lives in the inquiry view');
-assert.ok(/\d+건<\/b><small>[\d.]+점/.test(inquiryView),'each consultant cell shows meetings and score');
+// 2026-12-09 사용자 요청: 컨설팅 담당자 실적 표는 문의 · 미팅 전환에서 빼고 「담당자별 실적」 화면(용량 아래)에서만 본다.
+assert.ok(!inquiryView.includes('컨설팅 담당자 월별 실적'),'the consultant score table is no longer on the inquiry view');
+const consScoreView=run("(()=>{const keep=state.sect,keepU=CW.unit;state.sect='consScore';CW.unit='month';const out=VIEWS.consScore();state.sect=keep;CW.unit=keepU;return out;})()");
+assert.ok(consScoreView.includes('컨설팅 담당자 월별 실적'),'it lives on the 담당자별 실적 page');
+assert.equal(run("EASY_MENU.find(g=>g.k==='inquiries').items.map(x=>x[0]).join(',')"),'inquiry,bizType,region,capacity,consScore','담당자별 실적 메뉴는 용량 아래');
+assert.ok(/\d+건<\/b><small>[\d.]+점/.test(consScoreView),'each consultant cell shows meetings and score');
 run("state.sect='owner'");
 assert.ok(teamView.includes('담당자 수'),'team view explains the selected period before the table');
 assert.ok(teamView.includes('현장A'),'team trend keeps people who worked in another visible month');
