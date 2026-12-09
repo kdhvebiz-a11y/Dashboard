@@ -120,7 +120,7 @@ function easySourceSplit(groups,totalAll,powerAll,rowsAll,sub){
 function easyConversionPoint(total,power,pwrMk,pwrRef,rows){
  const by=name=>rows.filter(r=>v10Source(r.src)===name),pm=list=>list.filter(r=>/^발전사업/.test(r.type)).length;
  const mk=by('마케팅'),ref=by('소개');
- return {total,power,pwrMk,pwrRef,rows,mk,ref,scheduled:rows.filter(r=>r.date>v10Today()).length,unlisted:rows.filter(r=>r.unlisted).length,cohort:rows.length,powerCohort:pm(rows),mkCohort:mk.length,refCohort:ref.length,
+ return {total,power,pwrMk,pwrRef,rows,mk,ref,scheduled:rows.filter(r=>r.date>v10Today()).length,cohort:rows.length,powerCohort:pm(rows),mkCohort:mk.length,refCohort:ref.length,
   rate:power?pct(pm(rows),power):null,rateMk:pwrMk?pct(pm(mk),pwrMk):null,rateRef:pwrRef?pct(pm(ref),pwrRef):null,
   rateMkText:v10Rate(pm(mk),pwrMk),rateRefText:v10Rate(pm(ref),pwrRef)};
 }
@@ -128,7 +128,7 @@ function easyConversionKpis(p,totalNote,totalValue){
  const c=V10.colors;
  return `<div class="v10-kpis">${v10Card('전체 문의',totalValue,totalNote,c[0],'inquiry')}`
  +easyKpiSplit('발전사업 문의',v10Number(p.power)+' 건',`전체 대비 ${v10Rate(p.power,p.total)}`,c[1],'inquiry',[{name:'마케팅',value:v10Number(p.pwrMk),share:p.pwrMk||0,color:EASY_SRC.마케팅},{name:'소개',value:v10Number(p.pwrRef),share:p.pwrRef||0,color:EASY_SRC.소개}])
- +easyKpiSplit('미팅으로 이어진 건',i(p.cohort)+' 건',`그중 발전사업 ${i(p.powerCohort)}건${p.scheduled?` · 예정 ${i(p.scheduled)}건 포함`:''}${p.unlisted?` · 통계 탭 미등록 ${i(p.unlisted)}건 포함`:''}`,c[2],'meetCoh',[{name:'마케팅',value:i(p.mkCohort),share:p.mkCohort,color:EASY_SRC.마케팅},{name:'소개',value:i(p.refCohort),share:p.refCohort,color:EASY_SRC.소개}])
+ +easyKpiSplit('미팅으로 이어진 건',i(p.cohort)+' 건',`그중 발전사업 ${i(p.powerCohort)}건${p.scheduled?` · 예정 ${i(p.scheduled)}건 포함`:''}`,c[2],'meetCoh',[{name:'마케팅',value:i(p.mkCohort),share:p.mkCohort,color:EASY_SRC.마케팅},{name:'소개',value:i(p.refCohort),share:p.refCohort,color:EASY_SRC.소개}])
  +easyKpiSplit('발전사업 미팅 전환율',v10Rate(p.powerCohort,p.power),'발전사업 미팅 ÷ 발전사업 문의',c[4],'meetCoh',[{name:'마케팅',value:p.rateMkText,color:EASY_SRC.마케팅},{name:'소개',value:p.rateRefText,color:EASY_SRC.소개}])
  +`</div>`;
 }

@@ -284,13 +284,14 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
   DB.ledger=[{no:'sp12-0710',date:'2999-01-01',cap:100,src:'마케팅',type:'발전사업 (공장, 창고)'},{no:'12-0711',date:'2000-01-03',cap:50,src:'마케팅',type:'발전사업 (토지)'},{no:'12-1401',date:'2000-01-03',cap:50,src:'마케팅',type:'발전사업 (토지)'}];
   const s=cwWeekSet(y,week),out=JSON.stringify({held:s.meetings.length,pending:s.pending,power:s.powerMeet.length,start:s.range.start.slice(5)});DB.ledger=keep;return out;})()`)),{held:2,pending:1,power:2,start:'12-07'},'a booked meeting counts as 이어진 미팅 even before it is held; the next week\'s inquiry does not');
  assert.equal(run(`(()=>{const keep=DB.ledger,y=Number(DB.year);DB.ledger=[{no:'12-0710',cmo:12,year:y,meetingYear:2999,date:'2999-01-01',cap:1,src:'마케팅',type:'발전사업 (토지)'},{no:'12-0711',cmo:12,year:y,meetingYear:y,date:y+'-01-03',cap:1,src:'마케팅',type:'발전사업 (토지)'},{no:'11-0101',cmo:11,year:y,meetingYear:y,date:y+'-01-03',cap:1,src:'마케팅',type:'발전사업 (토지)'}];const n=v10Rows([12],'cohort').length;DB.ledger=keep;return n;})()`),2,'monthly 이어진 미팅 uses the same rule (booked meetings included)');
- // 2026-12-09: 올해 자료의 미팅 목록은 통계 탭 미팅 원장인데, 연도 탭에 미팅날짜만 적고 통계 탭에 아직 안 올린 문의도 「이어진 미팅」에는 들어가야 한다.
+ // 2026-12-09: 미팅 숫자는 통계 탭 미팅 원장만 쓴다. 연도 탭에 미팅날짜가 적혀 있는데 통계 탭에 없는 문의는 숫자에 더하지 않고 경고로 알린다(통계 탭 수식 줄 수가 모자랐던 일).
  assert.deepEqual(JSON.parse(run(`(()=>{const y=Number(DB.year),keepL=DB.ledger,keepR=DB.rawYear,keepP=V10.payload.yearData,week=1+Math.floor((Date.parse(y+'-12-07')-Date.parse(cwWeekOne(y)))/604800000);
   const rec=(no,date)=>({no,year:y,cmo:12,inquiryDate:y+'-12-07',date,em:date?12:0,meetingYear:date?Number(date.slice(0,4)):0,ct:'진행',src:'마케팅',type:'발전사업 (공장, 창고)',reg:'강원권',prop:'P',cons:'C',own:'O',cap:0,corp:'SP'});
   DB.rawYear=false;DB.ledger=[{no:'12-0701',cmo:12,year:y,meetingYear:y,date:y+'-12-08',em:12,cap:10,src:'마케팅',corp:'그랜드썬',type:'발전사업 (토지)',cons:'C',prop:'',own:'O',reg:'경기'}];
   V10.payload.yearData={[y]:{records:[rec('SP12-0710',y+'-12-15'),rec('12-0701',y+'-12-08'),rec('12-0733','')]}};
-  const month=v10Rows([12],'cohort'),s=cwWeekSet(y,week),out=JSON.stringify({month:month.map(r=>r.no),unlisted:month.filter(r=>r.unlisted).length,week:s.meetings.map(r=>r.no),exec:v10Rows([12],'exec').filter(r=>r.unlisted).length,ledger:DB.ledger.length});
-  DB.ledger=keepL;DB.rawYear=keepR;V10.payload.yearData=keepP;return out;})()`)),{month:['12-0701','SP12-0710'],unlisted:1,week:['12-0701','SP12-0710'],exec:0,ledger:1},'a dated inquiry in the year tab counts as 이어진 미팅 even before it is listed in 통계; no double count; 실제 한 미팅 is untouched');
+  const note=v10LedgerGapNote(),out=JSON.stringify({month:v10Rows([12],'cohort').map(r=>r.no),week:cwWeekSet(y,week).meetings.map(r=>r.no),gap:v10LedgerGap().map(r=>r.no),note:note.includes('통계 탭에 빠진 미팅 1건')&&note.includes('SP12-0710')});
+  V10.payload.yearData={[y]:{records:[rec('12-0701',y+'-12-08'),rec('12-0733','')]}};const clean=v10LedgerGapNote();
+  DB.ledger=keepL;DB.rawYear=keepR;V10.payload.yearData=keepP;return JSON.stringify({...JSON.parse(out),clean});})()`)),{month:['12-0701'],week:['12-0701'],gap:['SP12-0710'],note:true,clean:''},'numbers come from 통계 only; a dated inquiry missing from 통계 is reported, not counted; no warning when nothing is missing');
  run("CW.unit=null;state.sect='goal'");
 }
 // 계약 자료는 파일마다 바뀌므로 숫자를 고정하지 않고, 원장이 요약표(정리base 월별 집계)와 맞는지로 검사한다.
