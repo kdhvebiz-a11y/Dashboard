@@ -22,14 +22,18 @@ function collectYearDataV10(ss) {
         var status = String(v[1] || '').trim();
         var area = String(v[4] || '');
         var reg = /서울|경기|인천/.test(area)?'수도권':/충남|충북|충청|대전|세종/.test(area)?'충청권':/강원/.test(area)?'강원권':/부산|대구|울산|경남|경북|경상/.test(area)?'영남권':/광주|전남|전북|전라/.test(area)?'호남권':/제주/.test(area)?'제주':area?'기타':'미분류';
-        records.push({no:no,year:Number(year),cmo:month,inquiryDate:inquiryDate,date:date,em:dt?Number(dt[2]):0,meetingYear:dt?Number(dt[1]):0,
+        // 제안서 작성날짜(I열): 「미팅 잡음」 점수는 제안서 작성날짜와 미팅날짜가 둘 다 있는 건만 인정한다(2026-12-09).
+        var pt = String(v[8] || '').match(/(20\d{2})[.\/-](\d{1,2})[.\/-](\d{1,2})/);
+        var rec = {no:no,year:Number(year),cmo:month,inquiryDate:inquiryDate,date:date,em:dt?Number(dt[2]):0,meetingYear:dt?Number(dt[1]):0,
           ct:status,src:/소개/.test(status)?'소개':status?'마케팅':'미분류',type:String(v[2]||''),reg:reg,
           prop:String(v[5]||''),cons:String(v[6]||''),own:String(v[7]||'미지정'),
           cap:parseFloat(String(v[10]||'').replace(/[^0-9.\-]/g,''))||0,
-          corp:match[1]?match[1].toUpperCase():'그랜드썬'});
+          corp:match[1]?match[1].toUpperCase():'그랜드썬'};
+        if (pt) rec.pd = pt[1]+'-'+('0'+pt[2]).slice(-2)+'-'+('0'+pt[3]).slice(-2);
+        records.push(rec);
       });
     }
-    result[year] = {records:records,source:year+' 문의 원장',sourceRule:'소개 상태는 소개, 나머지 기재 상태는 마케팅; 법인은 상담번호 접두어 기준'};
+    result[year] = {records:records,pdKnown:true,source:year+' 문의 원장',sourceRule:'소개 상태는 소개, 나머지 기재 상태는 마케팅; 법인은 상담번호 접두어 기준'};
   });
   return result;
 }

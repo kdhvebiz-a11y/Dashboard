@@ -212,7 +212,7 @@ function cwToolbarHTML(year){
    · CW_UNIT = 주차별까지 되는 화면. CW_MONTH_ONLY = 주차별이 아직 없는 화면(버튼은 보이되 「주차별」은 눌리지 않는다) — 지금은 없다(사업형태 · 법인 통합 화면도 주차별 지원, corp-funnel.js mixView).
    · 한 번 누르면 다른 화면으로 옮겨도 유지된다. 새로 열면 처음 상태(주간 현황 = 주차별, 그 밖 = 월별)로 돌아간다 — 브라우저에 저장하지 않는다. */
 const CW_SCOPED=['inquiry','meetCoh','source','corp','region','capacity'];
-const CW_UNIT=['weekly',...CW_SCOPED,'goal','meetExe','owner','contract','bizType','corpFunnel'],CW_MONTH_ONLY=[];
+const CW_UNIT=['weekly',...CW_SCOPED,'goal','meetExe','owner','contract','bizType','corpFunnel','consScore'],CW_MONTH_ONLY=[];
 CW.unit=null;
 const cwHasUnit=(sect=state.sect)=>CW_UNIT.includes(sect)||CW_MONTH_ONLY.includes(sect);
 function cwUnit(sect=state.sect){
@@ -444,8 +444,10 @@ function cwWeeklyInquiry(){
  // 주간 집계를 월별 화면과 같은 모양(easyConversionPoint)으로 맞춘다: 발전사업 문의는 원장 접수일, 마케팅/소개는 원장의 유입.
  const point=x=>easyConversionPoint(x.totals?x.totals.total:null,x.inquiries.length,x.inquiries.filter(q=>v10Source(q.src)==='마케팅').length,x.inquiries.filter(q=>v10Source(q.src)==='소개').length,x.meetings);
  const p=point(d),points=sets.map(point),allPoints=allSets.map(point),weeks=allSets.map((x,n)=>({week:n+1,period:cwLabel(x.range.start,x.range.end)})),c=V10.colors,wide={week,now:nowWeek};
- const top=cwWideLine('주차별 문의',`1~${lastWeek}주차 · 전체 문의는 말 시트 주차 표, 발전사업 문의는 문의 원장 접수일 · 월~금`,weeks,[{name:'전체 문의',color:c[0],values:allPoints.map(x=>x.total)},{name:'발전사업 문의',color:c[1],values:allPoints.map(x=>x.power)}],wide)
-  +cwWideLine('주차별 문의 → 미팅',`1~${lastWeek}주차 · 접수 주차 기준 · 이후에 진행한 미팅 포함`,weeks,[{name:'미팅으로 이어진 건',color:c[2],values:allPoints.map(x=>x.cohort)},{name:'마케팅',color:EASY_SRC.마케팅,values:allPoints.map(x=>x.mkCohort)},{name:'소개',color:EASY_SRC.소개,values:allPoints.map(x=>x.refCohort)}],wide);
+ /* 전체 문의(말 시트 주차 표)가 비어 있는 지난 주를 묶어서 알린다 — 예: 2026년 8월 표가 #REF! 라 32~35주가 비어 있음. */
+ const gapWeeks=allPoints.map((x,n)=>(x.total===null||x.total===undefined)&&(!nowWeek||n+1<=nowWeek)?n+1:0).filter(Boolean),gapText=gapWeeks.reduce((list,w)=>{const last=list[list.length-1];if(last&&last[1]===w-1)last[1]=w;else list.push([w,w]);return list;},[]).map(([a,b])=>a===b?`${a}`:`${a}~${b}`).join(' · ');
+ const top=cwWideLine('주차별 문의',`1~${lastWeek}주차 · 전체 문의는 말 시트 주차 표, 발전사업 문의는 문의 원장 접수일 · 월~금${gapText?` · 전체 문의가 끊긴 ${gapText}주차는 말 시트 주차 표에 값이 없는 주입니다`:''}`,weeks,[{name:'전체 문의',color:c[0],values:allPoints.map(x=>x.total)},{name:'발전사업 문의',color:c[1],values:allPoints.map(x=>x.power)}],wide)
+  +cwWideLine('주차별 문의 → 미팅',`1~${lastWeek}주차 · 접수 주차 기준 · 이후에 진행한 미팅 포함`,weeks,[{name:'전체',color:c[2],values:allPoints.map(x=>x.cohort)},{name:'마케팅',color:EASY_SRC.마케팅,values:allPoints.map(x=>x.mkCohort)},{name:'소개',color:EASY_SRC.소개,values:allPoints.map(x=>x.refCohort)}],wide);
  return easyLead(`${week}주차에 들어온 문의가 미팅으로 이어졌나요?`,`${cwLabel(d.range.start,d.range.end)} 월~금에 접수된 문의의 후속 성과입니다. 이후 다른 주에 진행한 미팅도 포함합니다.`,'문의 접수일 기준')
  +easyConversionKpis(p,'말 시트 주차 표 · 월~금',cwShow(d.totals?d.totals.total:null,' 건'))
  +easyConversionBody(axis,points,{noun:'주차',top,partial:nowWeek?axis.findIndex(a=>a.week===nowWeek):-1,powerName:'발전사업 문의',inquirySub:'',cohortSub:'',rateSub:`최근 ${axis.length}주 · 분자·분모 모두 발전사업 기준 · 최근 주는 계속 올라갑니다`,
@@ -496,3 +498,46 @@ function cwYearTip(hit,show){
 }
 document.addEventListener('mouseover',e=>{const hit=e.target.closest?.('.cw-year-hit');if(hit)cwYearTip(hit,true);});
 document.addEventListener('mouseout',e=>{const hit=e.target.closest?.('.cw-year-hit');if(hit&&!e.relatedTarget?.closest?.('.cw-year-hit'))cwYearTip(hit,false);});
+
+/* ===== 문의 · 상담 > 담당자별 실적 (컨설팅 담당자 점수) — 2026-12-09 사용자 요청 =====
+   미팅을 잡은 건마다 제안서 작성자 0.5점 + 컨설팅 담당자 0.5점(같은 사람이면 1점).
+   제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만 센다(v10ConsultingCredits · v10HasProposal, dashboard.js).
+   기간은 조회 바를 따른다: 그 주 · 달 · 분기 · 해에 들어온 문의에서 이어진 미팅(문의 · 상담 화면과 같은 묶음). */
+function cwConsScope(){
+ const year=Number(DB.year),unit=cwUnit('consScore');
+ if(unit==='week'){const week=cwSelected(year),d=cwWeekSet(year,week);return {unit,year,week,rows:d.meetings,label:`${year}년 ${week}주차`,basis:`${cwLabel(d.range.start,d.range.end)} 월~금에 들어온 문의에서 이어진 미팅`};}
+ return {unit,year,rows:v10Rows(selMonths(),'cohort'),label:`${year}년 ${unit==='year'?'연 전체':periodLabel()}`,basis:`이 ${unit==='year'?'해':unit==='quarter'?'분기':'달'}에 들어온 문의에서 이어진 미팅`};
+}
+function cwConsView(){
+ const sc=cwConsScope(),credits=v10ConsultingCredits(sc.rows),known=v10ProposalDates().known,skipped=credits.skipped||0;
+ const people=[...credits.values()].filter(p=>p.score>0).sort((a,b)=>b.score-a.score||(b.solo+b.shared)-(a.solo+a.shared)||a.name.localeCompare(b.name,'ko'));
+ const total=people.reduce((s,p)=>s+p.score,0),max=people[0]?.score||1,first=people[0],n=p=>p.solo+p.shared;
+ const lead=easyLead('컨설팅 담당자별 실적','미팅을 잡은 건마다 제안서 작성자 0.5점 + 컨설팅 담당자 0.5점입니다(같은 사람이면 1점). 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만 셉니다.','문의 접수 기준');
+ const warn=known?'':'<div class="v10-callout" role="alert"><b>제안서 작성날짜를 아직 읽지 못했습니다.</b> 왼쪽 아래 「새로고침」을 누르면 제안서 작성날짜가 없는 건을 빼고 다시 셉니다. 지금은 미팅날짜가 있는 건을 모두 셌습니다.</div>';
+ const tiles=`<div class="cw-tiles">`
+  +cwTile(V10.colors[0],'점수 합계',sc.label,v10Score(total),'점',`점수로 인정한 미팅 <b>${i(Math.round(total))}건</b>`,esc(sc.basis))
+  +cwTile(V10.colors[2],'1위',sc.label,first?esc(first.name):'—','',first?`<b>${v10Score(first.score)}점</b> · 관여한 미팅 ${i(n(first))}건`:'점수가 있는 담당자가 없습니다','점수가 가장 높은 담당자')
+  +cwTile(V10.colors[1],'참여 인원',sc.label,i(people.length),'명','점수가 있는 담당자 수','컨설팅 담당 또는 제안서 작성')
+  +cwTile(V10.colors[3],'점수에서 뺀 미팅',sc.label,known?i(skipped):'—',known?'건':'','미팅날짜만 있고 제안서 작성날짜가 없는 건','연도 탭 제안서 작성날짜 칸 기준')
+  +`</div>`;
+ const medal=['#b7791f','#64748b','#9a5b1e'];
+ const podium=people.length?picGrid(people.slice(0,3).map((p,ix)=>picFrame(`${ix+1}위`,'',medal[ix],[picRow({name:esc(p.name),value:`${v10Score(p.score)}점`,sub:`관여한 미팅 ${i(n(p))}건 · 혼자 ${i(p.solo)}건 · 나눠서 ${i(p.shared)}건`,bar:p.score/max*100})]))):'';
+ const list=people.length?`<div class="cs-list">${people.map((p,ix)=>`<div class="cs-row"><i class="cs-rank${ix<3?' top':''}">${ix+1}</i><b class="cs-name">${esc(p.name)}</b><div class="cs-bar"><i style="width:${Math.max(2,p.score/max*100).toFixed(1)}%"></i></div><strong>${v10Score(p.score)}<em>점</em></strong><small>관여한 미팅 ${i(n(p))}건 (혼자 ${i(p.solo)} · 나눠서 ${i(p.shared)}) · 컨설팅 담당 ${i(p.asCons)}건 · 제안서 작성 ${i(p.asProp)}건</small></div>`).join('')}</div>`:v10Empty('이 기간에 점수로 인정한 미팅이 없습니다.');
+ const board=v10Panel(`담당자별 점수 · ${sc.label}`,`${sc.basis} · 점수 높은 순 · 혼자 = 컨설팅 담당과 제안서 작성을 같은 사람이 한 건(1점), 나눠서 = 서로 다른 사람이 한 건(0.5점씩)`,podium+list);
+ let trend='';
+ if(sc.unit==='week'){
+  const nowWeek=sc.year===Number(v10Today().slice(0,4))?cwThisWeek(sc.year):0,axis=cwWeekAxis(sc.year,sc.week).map(a=>({...a,months:[]}));
+  trend=easyConsultantMonthly(axis,{rowsOf:g=>cwWeekSet(sc.year,g.week).meetings,title:'컨설팅 담당자 주차별 실적',sub:`문의 접수 주차 기준 · 최근 ${axis.length}주 · 칸마다 관여한 미팅 건수와 점수 · 주마다 점수 1·2위 표시(진행 중인 주 제외)`,partial:nowWeek?axis.findIndex(a=>a.week===nowWeek):-1});
+ }else trend=easyConsultantMonthly(easyTrendAxis());
+ return lead+warn+tiles+board+trend;
+}
+if(!SECTIONS.some(s=>s.k==='consScore'))SECTIONS.push({k:'consScore',t:'담당자별 실적',g:'분석',basis:'cohort'});
+VIEWS.consScore=()=>v10LedgerGapNote()+cwConsView();
+{const g=EASY_MENU.find(x=>x.k==='inquiries');if(g&&!g.items.some(x=>x[0]==='consScore'))g.items.splice(1,0,['consScore','담당자별 실적']);}
+
+/* 분기별일 때 추세 축이 분기로 바뀌는 그래프 · 표의 제목을 맞춘다(2026-12-09 사용자 지적: 분기별인데 「월별」이라고 적혀 있음). 축이 분기인 것만 골라 바꾼다. */
+const CW_QUARTER_TITLES=[['월별 미팅 추세','분기별 미팅 추세'],['월별 미팅 요약','분기별 미팅 요약'],['담당자별 월간 미팅 흐름','담당자별 분기 미팅 흐름'],['담당자별 월간 미팅 수치','담당자별 분기 미팅 수치'],['권역별 월별 비교','권역별 분기별 비교'],['권역별 월간 미팅 추세','권역별 분기 미팅 추세'],['용량 구간별 월별 비교','용량 구간별 분기별 비교'],['컨설팅 담당자 월별 실적','컨설팅 담당자 분기별 실적']];
+for(const key of ['inquiry','meetCoh','consScore','meetExe','owner','region','capacity']){
+ const base=VIEWS[key];if(typeof base!=='function')continue;
+ VIEWS[key]=function(){let out=base.apply(this,arguments);if(typeof out==='string'&&cwUnit(key)==='quarter')CW_QUARTER_TITLES.forEach(([a,b])=>{out=out.split(`>${a}<`).join(`>${b}<`);});return out;};
+}

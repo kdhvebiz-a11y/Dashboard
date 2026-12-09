@@ -28,7 +28,7 @@ const easyGroup=k=>['meetCoh','inquiry'].includes(k)?'inquiry':['cons','owner'].
 const easyMenuGroup=k=>{
  if(['overall','weekly'].includes(k))return 'summary';
  if(k==='followup')return 'followups';
- if(['inquiry','meetCoh','bizType','corpFunnel','source','corp','region','capacity'].includes(k))return 'inquiries';
+ if(['inquiry','meetCoh','consScore','bizType','corpFunnel','source','corp','region','capacity'].includes(k))return 'inquiries';
  if(['meetExe','cons','owner','records'].includes(k))return 'meetings';
  if(k==='contract')return 'contracts';
  if(k==='goal')return 'goals';
@@ -107,7 +107,7 @@ function easyConversionBody(axis,points,opts){
  // 차트마다 값 표를 항상 펼쳐 두고(접힌 '값 표로 보기' 대신), 점 위 숫자는 세 선까지 모두 적는다.
  const chart=(title,sub,series,unit='건')=>{const panel=v10Line(title,sub,axis,series,unit,{noTable:true});return panel.includes('chartbox')?panel.replace('<section class="v10-panel">','<section class="v10-panel easy-chart-panel">').replace(/<\/section>$/,easyChartTable(axis,series,unit,noun,partial)+'</section>'):panel;};
  /* opts.top 이 있으면 위 두 그래프(문의 · 문의→미팅) 자리에 그것을 쓴다 — 주차별 화면의 가로로 긴 그래프(weekly.js cwWideLine). */
- return (opts.top!==undefined?opts.top:`<div class="v10-grid">${chart(`${noun}별 문의`,opts.inquirySub,[{name:'전체 문의',color:c[0],values:points.map(p=>p.total)},{name:opts.powerName,color:c[1],values:points.map(p=>p.power)}])}${chart(`${noun}별 문의 → 미팅`,opts.cohortSub,[{name:'미팅으로 이어진 건',color:c[2],values:points.map(p=>p.cohort)},{...src('마케팅'),values:points.map(p=>p.mkCohort)},{...src('소개'),values:points.map(p=>p.refCohort)}])}</div>`)
+ return (opts.top!==undefined?opts.top:`<div class="v10-grid">${chart(`${noun}별 문의`,opts.inquirySub,opts.inquirySeries?opts.inquirySeries(points):[{name:'전체 문의',color:c[0],values:points.map(p=>p.total)},{name:opts.powerName,color:c[1],values:points.map(p=>p.power)}])}${chart(`${noun}별 문의 → 미팅`,opts.cohortSub,[{name:'전체',color:c[2],values:points.map(p=>p.cohort)},{...src('마케팅'),values:points.map(p=>p.mkCohort)},{...src('소개'),values:points.map(p=>p.refCohort)}])}</div>`)
  +`<div class="v10-grid">${chart(`${noun}별 발전사업 미팅 전환율`,opts.rateSub,[{name:'전체',color:c[4],values:points.map(p=>p.rate)},{...src('마케팅'),values:points.map(p=>p.rateMk)},{...src('소개'),values:points.map(p=>p.rateRef)}],'%')}${opts.splitPanel}</div>`
  +opts.peoplePanel;
 }
@@ -133,16 +133,38 @@ function easyConversionKpis(p,totalNote,totalValue){
  +easyKpiSplit('발전사업 미팅 전환율',v10Rate(p.powerCohort,p.power),'발전사업 미팅 ÷ 발전사업 문의',c[4],'meetCoh',[{name:'마케팅',value:p.rateMkText,color:EASY_SRC.마케팅},{name:'소개',value:p.rateRefText,color:EASY_SRC.소개}])
  +`</div>`;
 }
+/* 년도별 비교(2026-12-09 사용자 요청: 년도별은 지난 해와 견주는 것 — 그래프 가로축이 해). 연도 탭 문의 원장(서버 funnel, 2018년~) 한 가지 자료로 해마다 센다.
+   전환율은 미팅날짜 칸이 있고 지금 분류(발전사업 (…))로 적은 해만 계산한다(발전사업 미팅 ÷ 문의). */
+function easyYearPoints(){
+ const src=typeof cfSource==='function'?cfSource():{years:{}},years=Object.keys(src.years).filter(y=>/^20\d\d$/.test(y)&&src.years[y]?.cells?.length).map(Number).sort((a,b)=>a-b);
+ const points=years.map(y=>{
+  const yd=src.years[y],s=cfSum(yd,null),k=cfKnown(yd),modern=(yd.types||[]).some(t=>/^발전사업 \(/.test(t)),mkOf=ix=>s.groups[0][ix]+s.groups[1][ix]+s.groups[2][ix];
+  let pw=0,pwMk=0,pwRef=0;s.types.forEach((r,t)=>{if(/^발전사업/.test(t)){pw+=r.all[1];pwMk+=r.g[0][1]+r.g[1][1]+r.g[2][1];pwRef+=r.g[3][1];}});
+  const ok=k.meet&&yd.has.meet==='date'&&modern,rate=(a,b)=>ok&&b?pct(a,b):null;
+  return {total:null,power:s.all[0],pwrMk:mkOf(0),pwrRef:s.groups[3][0],cohort:k.meet?s.all[1]:null,mkCohort:k.meet?mkOf(1):null,refCohort:k.meet?s.groups[3][1]:null,rate:rate(pw,s.all[0]),rateMk:rate(pwMk,mkOf(0)),rateRef:rate(pwRef,s.groups[3][0])};
+ });
+ return {years,points,axis:years.map(y=>({label:`${y}년`,year:y,months:[]}))};
+}
 function easyInquiry(){
- const a=v10Aggregate(selMonths()),axis=easyTrendAxis(),vals=axis.map(g=>v10Aggregate(g.months));
- const point=x=>easyConversionPoint(x.total,x.power,x.pwrMk,x.pwrRef,x.rows),p=point(a),points=vals.map(point);
- return easyLead('이번에 들어온 문의가 미팅으로 이어졌나요?','선택한 달에 접수된 문의의 후속 성과입니다. 이후 다른 달에 진행한 미팅도 포함합니다.','문의 접수월 기준')
- +easyConversionKpis(p,'선택한 달에 접수된 문의',v10Number(a.total)+' 건')
- +easyConversionBody(axis,points,{noun:'월',partial:Number(DB.year)===Number(v10Today().slice(0,4))?axis.findIndex(g=>g.months.length===1&&g.months[0]===Number(v10Today().slice(5,7))):-1,powerName:'발전사업 문의',inquirySub:'전체 문의와 발전사업 문의 · 접수월 기준',cohortSub:'접수월 기준 · 이후 다른 달에 진행한 미팅 포함',rateSub:'분자·분모 모두 발전사업 기준 · 최근 문의월은 후속 미팅으로 계속 올라갑니다',
-   splitPanel:easySourceSplit([['마케팅',a.inqMk,a.pwrMk,p.mk],['소개',a.inqRef,a.pwrRef,p.ref]],a.total,a.power,a.rows,'선택한 달 접수 문의 · 전체 문의·발전사업 문의는 말 시트 집계, 미팅은 그 문의에서 이어진 미팅 원장'),
+ const unit=typeof cwUnit==='function'&&typeof cwHasUnit==='function'&&cwHasUnit('inquiry')?cwUnit('inquiry'):'month';
+ const a=v10Aggregate(selMonths()),monthAxis=easyTrendAxis(),c=V10.colors;
+ const point=x=>easyConversionPoint(x.total,x.power,x.pwrMk,x.pwrRef,x.rows),p=point(a);
+ const yearly=unit==='year'?easyYearPoints():null,byYear=!!yearly&&yearly.years.length>1;
+ const axis=byYear?yearly.axis:monthAxis,points=byYear?yearly.points:monthAxis.map(g=>point(v10Aggregate(g.months)));
+ const today=v10Today(),nowYear=Number(today.slice(0,4)),nowMonth=Number(today.slice(5,7)),current=Number(DB.year)===nowYear;
+ const noun=byYear?'년도':unit==='quarter'?'분기':'월',word=unit==='year'?'해':unit==='quarter'?'분기':'달',when=unit==='quarter'?'접수 분기':'접수월';
+ const partial=byYear?yearly.years.indexOf(nowYear):!current?-1:unit==='quarter'?axis.findIndex(g=>g.months.includes(nowMonth)):axis.findIndex(g=>g.months.length===1&&g.months[0]===nowMonth);
+ return easyLead('이번에 들어온 문의가 미팅으로 이어졌나요?',`선택한 ${word}에 접수된 문의의 후속 성과입니다. 이후 다른 ${word}에 진행한 미팅도 포함합니다.`,'문의 접수월 기준')
+ +easyConversionKpis(p,`선택한 ${word}에 접수된 문의`,v10Number(a.total)+' 건')
+ +easyConversionBody(axis,points,{noun,partial,powerName:'발전사업 문의',
+   inquirySub:byYear?'해마다 들어온 문의 · 연도 탭 문의 원장(법인 4곳 합계 · UGS 포함)':`전체 문의와 발전사업 문의 · ${when} 기준`,
+   cohortSub:byYear?'그 해에 들어온 문의에서 이어진 미팅 · 미팅 칸이 없는 해는 비워 둡니다':`${when} 기준 · 이후 다른 ${word}에 진행한 미팅 포함`,
+   rateSub:byYear?'발전사업 미팅 ÷ 문의 · 지금과 같은 분류로 적은 해만 · 올해는 계속 올라갑니다':'분자·분모 모두 발전사업 기준 · 최근 문의월은 후속 미팅으로 계속 올라갑니다',
+   inquirySeries:byYear?pts=>[{name:'전체',color:c[1],values:pts.map(x=>x.power)},{name:'마케팅',color:EASY_SRC.마케팅,values:pts.map(x=>x.pwrMk)},{name:'소개',color:EASY_SRC.소개,values:pts.map(x=>x.pwrRef)}]:null,
+   splitPanel:easySourceSplit([['마케팅',a.inqMk,a.pwrMk,p.mk],['소개',a.inqRef,a.pwrRef,p.ref]],a.total,a.power,a.rows,`선택한 ${word} 접수 문의 · 전체 문의·발전사업 문의는 말 시트 집계, 미팅은 그 문의에서 이어진 미팅 원장`),
    peoplePanel:''})
  +v10Breakdown('corp',true)
- +v10PeriodTable()+easyConsultantMonthly(axis)+`<details class="easy-details" open><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (접으려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
+ +v10PeriodTable()+easyConsultantMonthly(monthAxis)+`<details class="easy-details" open><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (접으려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
 }
 function easyActivity(){
  const ms=selMonths(),a=v10Aggregate(ms),axis=easyTrendAxis(),vals=axis.map(g=>v10Aggregate(g.months));
@@ -156,21 +178,22 @@ function easyActivity(){
  +`<details class="easy-details" open><summary>실제 미팅 원장 ${i(a.exeRows.length)}건 (접으려면 클릭)</summary>${v10Ledger('exec')}</details>`;
 }
 // 컨설팅 담당자 월별 실적: 줄 = 담당자(기간 합계 점수 순), 칸 = 월, 칸마다 "N건 / S점". 점수는 컨설팅 담당자·제안서 작성자 동일 1점, 다르면 0.5점씩.
-function easyConsultantMonthly(axis){
- const monthly=axis.map(g=>v10ConsultingCredits(v10Rows(g.months,'cohort')));
+function easyConsultantMonthly(axis,opts={}){
+ const rowsOf=opts.rowsOf||(g=>v10Rows(g.months,'cohort')),title=opts.title||'컨설팅 담당자 월별 실적';
+ const monthly=axis.map(g=>v10ConsultingCredits(rowsOf(g)));
  const names=new Map();
  monthly.forEach(m=>m.forEach((c,name)=>{const t=names.get(name)||{name,score:0,n:0};t.score+=c.score;t.n+=c.asCons+Math.max(0,c.solo+c.shared-c.asCons);names.set(name,t);}));
  // 건수: 그 사람이 컨설팅 담당 또는 제안서 작성으로 관여한 미팅 수 (단독 + 분담)
  const totals=[...names.values()].map(t=>({name:t.name,score:t.score,n:monthly.reduce((a,m)=>a+((m.get(t.name)||{}).solo||0)+((m.get(t.name)||{}).shared||0),0)})).sort((a,b)=>b.score-a.score||b.n-a.n||a.name.localeCompare(b.name,'ko'));
- if(!totals.length)return v10Panel('컨설팅 담당자 월별 실적','문의 접수월 기준',v10Empty('이 기간에 이어진 미팅이 없습니다.'));
- const partial=Number(DB.year)===Number(v10Today().slice(0,4))?axis.findIndex(g=>g.months.length===1&&g.months[0]===Number(v10Today().slice(5,7))):-1;
+ if(!totals.length)return v10Panel(title,'문의 접수 기준',v10Empty('이 기간에 점수로 인정한 미팅이 없습니다.'));
+ const partial=Number.isInteger(opts.partial)?opts.partial:Number(DB.year)===Number(v10Today().slice(0,4))?axis.findIndex(g=>g.months.length===1&&g.months[0]===Number(v10Today().slice(5,7))):-1;
  const cell=(c)=>c&&(c.solo+c.shared)?`<b>${i(c.solo+c.shared)}건</b><small>${v10Score(c.score)}점</small>`:'<span class="easy-dim">—</span>';
  // 달마다 점수 1·2위 표시
  const rankByMonth=monthly.map(m=>{const top=[...m].filter(([,c])=>c.score>0).sort((a,b)=>b[1].score-a[1].score).slice(0,2).map(x=>x[0]);return name=>{const r=top.indexOf(name);return r<0?0:r+1;};});
  const colors=[...V10.colors,'#5c6b7a','#9aa5b1'];
  const rows=totals.map((t,j)=>({name:t.name,color:colors[j%colors.length],cells:[...monthly.map((m,mi)=>{const c=m.get(t.name);const rank=mi===partial?0:rankByMonth[mi](t.name);return (rank?`<span class="easy-rank easy-rank-${rank} easy-rank-cell">${rank}위</span>`:'')+cell(c);}),`<b>${i(t.n)}건</b><small>${v10Score(t.score)}점</small>`]}));
  const axisPlus=[...axis,{label:'합계'}];
- return v10Panel('컨설팅 담당자 월별 실적','문의 접수월 기준 · 칸마다 관여한 미팅 건수와 실적 점수 · 달마다 점수 1·2위 표시(진행 중인 달 제외) · 점수: 컨설팅 담당자와 제안서 작성자가 같으면 1점, 다르면 0.5점씩',easyPlainTable(axisPlus,rows).replace('class="easy-chart-table','class="easy-chart-table easy-wide'));
+ return v10Panel(title,(opts.sub||'문의 접수월 기준 · 칸마다 관여한 미팅 건수와 실적 점수 · 달마다 점수 1·2위 표시(진행 중인 달 제외)')+' · 점수: 컨설팅 담당자와 제안서 작성자가 같으면 1점, 다르면 0.5점씩 · 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만',easyPlainTable(axisPlus,rows).replace('class="easy-chart-table','class="easy-chart-table easy-wide'));
 }
 // 사업형태별 미팅: 원장의 사업형태(발전사업(공장, 창고) · 자가소비 · 토지 · 주차장 …)로 묶어 건수 많은 순. 막대는 건수 비중.
 function easyMeetingTypes(rows){

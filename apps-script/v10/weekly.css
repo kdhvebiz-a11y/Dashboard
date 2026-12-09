@@ -71,3 +71,12 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 .cw-wide-arrow:hover:not([disabled]){background:var(--s1);border-color:var(--s1);color:#fff}
 .cw-wide-legend{margin-top:8px;font-size:13.5px}.cw-wide-hint{margin-left:auto;color:var(--muted);font-size:12.5px}
 @media print{.cw-wide-arrow,.cw-wide-hint{display:none}}
+/* 문의 · 상담 > 담당자별 실적 (컨설팅 담당자 점수) 2026-12-09 */
+.cs-list{display:grid;margin-top:6px}
+.cs-row{display:grid;grid-template-columns:34px minmax(96px,170px) minmax(120px,1fr) 96px;align-items:center;gap:3px 14px;padding:12px 4px;border-top:1px solid var(--grid)}
+.cs-rank{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--plane);color:var(--ink2);font-style:normal;font-weight:800;font-size:14px}
+.cs-rank.top{background:#1c4f91;color:#fff}
+.cs-name{font-size:17px;font-weight:800;color:var(--ink)}
+.cs-bar{height:14px;border-radius:7px;background:var(--plane);overflow:hidden}.cs-bar i{display:block;height:100%;border-radius:7px;background:#2364d2}
+.cs-row strong{font-size:24px;font-weight:800;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}.cs-row strong em{font-style:normal;font-size:14px;font-weight:700;color:var(--muted);margin-left:2px}
+.cs-row small{grid-column:2/-1;font-size:13.5px;color:var(--ink2)}

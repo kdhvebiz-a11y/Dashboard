@@ -315,9 +315,25 @@ function v10Meetings(basis){
 }
 /* 컨설팅 실적 점수: 컨설팅 담당자(L열)와 제안서 작성자(K열)가 같은 사람이면 1점,
    다른 사람이면 각 0.5점. 한쪽이 비어 있으면 적힌 사람이 1점. 둘 다 비면 '미지정' 1점. */
+/* 2026-12-09 사용자 지정: 「미팅 잡음」 점수는 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만 인정한다.
+   제안서 작성날짜는 연도 탭 I열 — 서버가 문의 원장(yearData.records)에 pd 로 싣는다(pdKnown). 통계 탭 미팅 원장 줄은 상담번호로 찾는다.
+   서버 자료에 아직 없으면(배포 직후 캐시) 가릴 수 없으므로 모두 인정하고 화면에서 알린다(known=false). 빠진 건수는 결과 Map 의 skipped. */
+function v10ProposalDates(){
+ const year=Number(DB.year),yd=V10.payload?.yearData?.[year],stamp=`${V10.payload?.at||''}:${year}:${(yd?.records||[]).length}:${yd?.pdKnown?1:0}`;
+ if(V10.pdCache&&V10.pdCache.stamp===stamp)return V10.pdCache;
+ const known=!!yd?.pdKnown,map=new Map();
+ if(known)(yd.records||[]).forEach(r=>map.set(txt(r.no).toLowerCase(),!!r.pd));
+ return V10.pdCache={stamp,known,map};
+}
+function v10HasProposal(r){
+ const p=v10ProposalDates();if(!p.known||(r&&r.pd))return true;
+ const key=txt(r?.no).toLowerCase();return p.map.has(key)?p.map.get(key):true;
+}
 function v10ConsultingCredits(rows){
  const map=new Map(),get=name=>{if(!map.has(name))map.set(name,{name,score:0,solo:0,shared:0,asCons:0,asProp:0});return map.get(name);};
+ map.skipped=0;
  rows.forEach(r=>{
+  if(!v10HasProposal(r)){map.skipped++;return;}
   const cons=txt(r.cons),prop=txt(r.prop),names=[...new Set([cons,prop].filter(Boolean))];
   if(cons)get(cons).asCons++;if(prop)get(prop).asProp++;
   if(!names.length){const u=get('미지정');u.score+=1;u.solo++;return;}
@@ -364,7 +380,7 @@ function v10PeoplePanel(role,basis){
   return v10Panel('컨설팅 담당자 실적',`${basis==='exec'?'보고 주차':'문의 접수월'} 기준 · ${source} · 이름을 누르면 해당 담당자로 조회`,
    v10Table(['담당자','실적 점수','단독 (1점)','분담 (0.5점)','컨설팅 담당','제안서 작성','미팅 용량','평균 용량'],people.map(p=>[
     `<button data-v10-person="${role}" data-name="${esc(p.name)}">${esc(p.name)}</button>`,`<b>${v10Score(p.score||0)}점</b>`,i(p.solo||0)+'건',i(p.shared||0)+'건',i(p.asCons||0)+'건',i(p.asProp||0)+'건',capS(p.cap),d1(p.n?p.cap/p.n:0)+' kW'
-   ]))+`<p class="v10-note">점수 기준: 미팅 원장의 <b>컨설팅 담당자</b>와 <b>제안서 작성자</b>가 같은 사람이면 그 사람에게 1점, 서로 다르면 두 사람에게 0.5점씩. 한쪽만 적혀 있으면 적힌 사람이 1점. 점수 합계 ${v10Score(total)}점 = 미팅 ${i(Math.round(total))}건. 미팅 용량·평균은 컨설팅 담당자 기준입니다.</p>`);
+   ]))+`<p class="v10-note">점수 기준: 미팅 원장의 <b>컨설팅 담당자</b>와 <b>제안서 작성자</b>가 같은 사람이면 그 사람에게 1점, 서로 다르면 두 사람에게 0.5점씩. 한쪽만 적혀 있으면 적힌 사람이 1점. 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만 셉니다. 점수 합계 ${v10Score(total)}점 = 미팅 ${i(Math.round(total))}건. 미팅 용량·평균은 컨설팅 담당자 기준입니다.</p>`);
  }
  return v10Panel('현장 미팅 담당자',`${basis==='exec'?'보고 주차':'문의 접수월'} 기준 · ${source} · 이름을 누르면 해당 담당자로 조회`,v10Table(['담당자','미팅','마케팅','소개','미팅 용량','평균 용량'],people.map(p=>[
  `<button data-v10-person="${role}" data-name="${esc(p.name)}">${esc(p.name)}</button>`,i(p.n),i(p.mk),i(p.ref),capS(p.cap),d1(p.n?p.cap/p.n:0)+' kW'

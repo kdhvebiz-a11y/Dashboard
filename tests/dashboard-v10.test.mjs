@@ -531,6 +531,48 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   '2026년 11월|100/16/8|직전 3개월(8~10월)|2025년 같은 기간|true|true|true|true|true|true|true|true|true|year:2026년 연간:220','통합 화면 액자: 순위 · 직전 대비 · 작년 대비 · 집중 분석');
 }
 
+// 2026-12-09 컨설팅 담당자 점수: 제안서 작성자 0.5 + 컨설팅 담당자 0.5(같은 사람 1점) · 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만.
+{
+ const sctx=vm.createContext({});vm.runInContext(server,sctx);
+ sctx.book={getSheets:()=>[{getName:()=>'2026',getLastRow:()=>5,getMaxColumns:()=>13,getRange:()=>({getDisplayValues:()=>[
+  ['10-0101','진행','발전사업 (토지)','a','경기','김','이','박','2026/10/01(목)','2026/10/05(월)','100','',''],
+  ['10-0102','진행','발전사업 (토지)','a','경기','김','김','박','','2026/10/06(화)','100','',''],
+  ['10-0103','종료','발전사업 (토지)','a','경기','김','김','박','2026/10/02(금)','','','','']]})}]};
+ const yd=JSON.parse(vm.runInContext('JSON.stringify(collectYearDataV10_(book))',sctx))[2026];
+ assert.equal(yd.pdKnown,true,'the server says it read the proposal-date column');
+ assert.deepEqual(yd.records.map(r=>[r.no,r.pd||'',r.date]),[['10-0101','2026-10-01','2026-10-05'],['10-0102','','2026-10-06'],['10-0103','2026-10-02','']],'제안서 작성날짜(I열)와 미팅날짜(J열)');
+ assert.equal(run(`(()=>{const keepP=V10.payload,keepDB=DB,keepS=JSON.stringify(state),keepU=CW.unit;
+  const rows=[{no:'10-0101',date:'2026-10-05',prop:'김',cons:'이',src:'마케팅',type:'발전사업 (토지)',cap:100},{no:'10-0102',date:'2026-10-06',prop:'김',cons:'김',src:'마케팅',type:'발전사업 (토지)',cap:100},{no:'10-0109',date:'2026-10-07',prop:'박',cons:'박',src:'소개',type:'발전사업 (토지)',cap:50}];
+  const score=m=>[...m.values()].map(c=>c.name+c.score).sort().join(',')+'/'+m.skipped;
+  V10.payload={at:21,yearData:{2026:${JSON.stringify(yd)}}};DB={...DB,year:'2026',rawYear:false,ledger:rows.map(r=>({...r,year:2026,meetingYear:2026,cmo:10,em:10}))};
+  const strict=score(v10ConsultingCredits(rows));
+  state.sect='consScore';state.mode='month';state.months=[10];state.quarters=[];CW.unit='month';
+  const page=VIEWS.consScore();
+  V10.payload={at:22,yearData:{2026:{records:${JSON.stringify(yd.records)}}}};
+  const loose=score(v10ConsultingCredits(rows)),old=VIEWS.consScore();
+  V10.payload=keepP;DB=keepDB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;V10.pdCache=null;
+  return [strict,loose,page.includes('컨설팅 담당자별 실적'),page.includes('점수에서 뺀 미팅')&&/점수에서 뺀 미팅[\\s\\S]{0,200}>1<em>건/.test(page),page.includes('cs-list')&&page.includes('pic-grid'),!page.includes('제안서 작성날짜를 아직 읽지 못했습니다'),old.includes('제안서 작성날짜를 아직 읽지 못했습니다'),!/NaN|undefined|\\[object/.test(page+old)].join('|');})()`),
+  '김0.5,박1,이0.5/1|김1.5,박1,이0.5/0|true|true|true|true|true|true','제안서 작성날짜가 없는 미팅은 점수에서 빠진다(서버가 날짜를 주기 전에는 모두 센다)');
+ assert.ok(run("EASY_MENU.find(g=>g.k==='inquiries').items.some(x=>x[0]==='consScore'&&x[1]==='담당자별 실적')"),'문의 · 상담 아래 담당자별 실적 메뉴');
+ assert.equal(run("easyMenuGroup('consScore')+'|'+cwHasUnit('consScore')"),'inquiries|true');
+ run("state.sect='consScore';CW.unit='week'");
+ const consWeek=run('VIEWS.consScore()');
+ assert.ok(consWeek.includes('주차')&&consWeek.includes('컨설팅 담당자별 실적')&&!/NaN|undefined|\[object/.test(consWeek),'담당자별 실적도 주차별로 바뀐다');
+ run("CW.unit='month'");
+}
+// 2026-12-09 문의 · 미팅 전환: 분기별이면 「분기별 …」, 년도별이면 지난 해와 비교(가로축 = 해). 문의 → 미팅 그래프의 첫 선은 「전체」.
+assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keepU=CW.unit;
+ const yd=(cells,meet='date')=>({types:['발전사업 (토지)','무응답'],cells,rows:0,has:{status:true,type:true,meet,sp:true,ug:false,ref:true}});
+ V10.payload={...V10.payload,funnel:{2024:yd([[3,0,0,50,5,1],[3,1,3,10,4,2]]),2025:yd([[3,0,0,80,8,1],[3,1,3,20,2,0]]),[DB.year]:yd([[3,0,0,100,10,1],[3,0,3,20,5,2]])}};
+ state.sect='inquiry';CW.unit='month';
+ state.mode='month';state.months=[3];state.quarters=[];const month=VIEWS.inquiry();
+ state.mode='quarter';state.quarters=[1];state.months=[];const quarter=VIEWS.inquiry();
+ state.mode='all';state.quarters=[];state.months=[];const year=VIEWS.inquiry(),pts=easyYearPoints();
+ V10.payload=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ return [month.includes('>월별 문의<')&&month.includes('>월별 문의 → 미팅<'),quarter.includes('>분기별 문의<')&&quarter.includes('>분기별 문의 → 미팅<')&&quarter.includes('>분기별 발전사업 미팅 전환율<')&&!quarter.includes('>월별 문의<')&&quarter.includes('선택한 분기에 접수된 문의'),
+  year.includes('>년도별 문의<')&&year.includes('>년도별 문의 → 미팅<')&&!year.includes('>월별 문의<')&&year.includes('2024년')&&year.includes('2025년')&&year.includes('선택한 해에 접수된 문의'),
+  pts.years.join('/'),pts.points.map(x=>[x.power,x.pwrMk,x.pwrRef,x.cohort,Math.round(x.rate*10)/10].join(':')).join(' '),!(month+quarter+year).includes("'미팅으로 이어진 건',color"),!/NaN|undefined|\\[object/.test(quarter+year)].join('|');})()`),
+ `true|true|true|2024/2025/${run('DB.year')}|60:50:10:9:8.3 100:80:20:10:8 120:100:20:15:12.5|true|true`,'문의 · 미팅 전환: 분기별 · 년도별 그래프');
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.
 assert.ok(html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 파일 내려받기 버튼');
 // Apps Script HtmlService 는 "<?" 를 서버 스크립틀릿으로 실행한다 → "<?xml" 이 한 개라도 섞이면 사이트 전체가 SyntaxError(2026-12-02 사고).
