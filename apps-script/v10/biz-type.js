@@ -145,7 +145,7 @@ function bizTrend(data){
  const pct=bizState.unit==='pct';
  const series=picked.map(key=>({name:key,color:bizColor(key,options.indexOf(key)),values:sums.map(s=>s.total.tot?(pct?bizShare(bizPick(s,key),s.total.tot):bizPick(s,key)):null)}));
  const chips=`<div class="biz-tools"><div class="seg biz-unit" role="group" aria-label="표시 단위"><button type="button" data-biz-unit="pct" class="${pct?'on':''}">비율 %</button><button type="button" data-biz-unit="n" class="${pct?'':'on'}">건수</button></div><div class="biz-chips" role="group" aria-label="차트에 표시할 사업형태">${options.map(k=>`<button type="button" class="${picked.includes(k)?'on':''}" data-biz-type="${esc(k)}" style="--chip:${bizColor(k,options.indexOf(k))}">${esc(k)}</button>`).join('')}</div></div>`;
- const chart=v10Line(pct?'사업형태별 문의 비율 추이':'사업형태별 문의 건수 추이',pct?'그 달 사업형태별 문의 합계 대비 비율(%) · 아래 사업형태를 눌러 선을 켜고 끕니다 · 선을 2개 이하로 줄이면 점마다 값이 표시됩니다':'월별 문의 건수 · 아래 사업형태를 눌러 선을 켜고 끕니다 · 선을 2개 이하로 줄이면 점마다 값이 표시됩니다',axis,series,pct?'%':'건',{noLabels:picked.length>4,fmt:pct?bizF:i});
+ const chart=v10Line(pct?'사업형태별 문의 비율 추이':'사업형태별 문의 건수 추이',pct?'그 달 사업형태별 문의 합계 대비 비율(%) · 점마다 값 표시 · 아래 사업형태를 눌러 선을 켜고 끕니다(숫자가 겹치면 선을 줄이세요)':'월별 문의 건수 · 점마다 값 표시 · 아래 사업형태를 눌러 선을 켜고 끕니다(숫자가 겹치면 선을 줄이세요)',axis,series,pct?'%':'건',{noLabels:true,fmt:pct?bizF:i,valueSeries:series.length}); /* 2026-12-09 사용자 요청: 선이 몇 개든 점마다 숫자(%)를 적는다 */
  return chart.replace('</p>','</p>'+chips);
 }
 const bizTint=s=>`rgba(35,100,210,${Math.min(0.34,s/100*0.85).toFixed(3)})`;
@@ -201,7 +201,9 @@ function bizYearTable(data){
 /* ===== 액자(카드) 한 장 (2026-12-09 사용자 요청: 긴 문장 대신 「액자」 모양으로 중요한 것만 딱딱) =====
    ul.pic-grid > li.pic 으로 그린다 — 한글 회의자료(hwpx-export)가 ul/li 를 글머리 줄로 읽기 때문(첫 줄 굵은 글씨 = 제목).
    한 줄(picRow) = 이름 · 큰 숫자 · 작은 설명 · (있으면) 막대. */
-const picRow=({rank,name,value,sub,bar,color})=>`<div class="pic-row">${rank?`<i class="pic-rank">${rank}</i>`:''}<span class="pic-name">${name}</span><strong>${value}</strong>${sub?`<small>${sub}</small>`:''}${bar===undefined?'':`<div class="pic-bar"><i style="width:${Math.max(2,Math.min(100,bar||0)).toFixed(1)}%${color?`;background:${color}`:''}"></i></div>`}</div>`;
+const picRow=({rank,name,value,sub,bar,color,extra})=>`<div class="pic-row">${rank?`<i class="pic-rank">${rank}</i>`:''}<span class="pic-name">${name}</span><strong>${value}</strong>${sub?`<small>${sub}</small>`:''}${bar===undefined?'':`<div class="pic-bar"><i style="width:${Math.max(2,Math.min(100,bar||0)).toFixed(1)}%${color?`;background:${color}`:''}"></i></div>`}${extra||''}</div>`;
+/* 네모 100칸(= 문의 100건) 중 몇 칸이 색칠됐는지로 비율을 보여 준다 — 건수가 많아 보이는 막대 대신 「문의 대비」라는 뜻이 바로 읽히게(2026-12-09 사용자 요청). */
+const picWaffle=(rate,color)=>{const on=Math.max(0,Math.min(100,Math.round(rate||0)));return `<div class="pic-waffle" style="--w:${color}" role="img" aria-label="100칸 중 ${on}칸">${'<i class="on"></i>'.repeat(on)}${'<i></i>'.repeat(100-on)}</div>`;};
 const picFrame=(title,note,color,rows,foot='')=>`<li class="pic" style="--c:${color}"><b class="pic-title">${esc(title)}</b>${note?`<small class="pic-note">${note}</small>`:''}${rows.length?rows.join(''):'<p class="pic-none">해당하는 곳이 없습니다</p>'}${foot?`<p class="pic-foot">${foot}</p>`:''}</li>`;
 const picGrid=frames=>`<ul class="pic-grid c${Math.min(4,frames.length)}">${frames.join('')}</ul>`;
 /* 자세한 표 묶음: 선택 기간 표 · 연간 표 · (추이 그래프) · 월별 표 · 사업형태 하나 보기 · 연도 비교. 통합 화면에서는 접어 둔다. */

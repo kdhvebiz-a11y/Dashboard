@@ -305,6 +305,8 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
   assert.ok(!/NaN|undefined|\[object/.test(mixMonth+mixWeek),'merged page has no broken values');
   // 주차별 숫자 = 그 주 월~금에 접수된 문의 원장 줄
   assert.equal(run("(()=>{const sc=mixScope();return sc.sum.all[0];})()"),run("(()=>{const y=Number(DB.year),r=cwRange(y,cwSelected(y));return (cwLedger(V10.payload,y)||[]).filter(x=>x.inquiryDate>=r.start&&x.inquiryDate<=r.end).length;})()"),'weekly inquiries on the merged page = ledger rows of that Mon-Fri week');
+  // 주차별에서도 「어디 문의에 집중할까」 기준에 그 주를 고를 수 있다(2026-12-09 사용자 요청)
+  assert.ok(mixWeek.includes('data-mix-focus="period"'),'the week itself is offered as a focus basis');
   run("CW.unit='month'");
  }
  // 주차별 문의 · 상담: 가로로 긴 그래프 두 장(1주차부터) + 좌우 화살표, 컨설팅 담당자 실적은 뺀다, 법인 표는 여기로 옮겼다.
@@ -531,7 +533,7 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   state.mode='all';state.months=[];const yr=mixScope();
   const out=[sc.label,sc.sum.all.join('/'),sc.base.label,sc.last.label,a.includes('가장 많이 들어온 문의'),a.includes('늘어난 문의')&&a.includes('줄어든 문의')&&a.includes('작년과 비교'),a.includes('문의 10건 중 <b>약 6건</b>이 <b>발전사업 (토지)</b>'),
    a.includes('<i class="pic-rank">1</i><span class="pic-name">발전사업 (토지)</span><strong>60.0%</strong><small>60건</small>'),a.includes('직전 25.0% <span class="biz-delta up">▲ 35.0p</span>'),a.includes('작년 70.0% <span class="biz-delta down">▼ 40.0p</span>'),
-   f.includes('문의 100건당 계약')&&f.includes('집중 유지')&&f.includes('더 키울 곳')&&f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
+   f.includes('문의 100건 중 계약 몇 건?')&&f.includes('pic-waffle')&&f.split('<i class="on"></i>').length-1===36&&f.includes('집중 유지')&&f.includes('더 키울 곳')&&f.includes('문의만 많은 곳')&&!f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
    yr.unit+':'+yr.label+':'+yr.sum.all[0]].join('|');
   V10.payload=keepP;DB=keepDB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;bizYear.cache={};return out;})()`),
   '2026년 11월|100/16/8|직전 3개월(8~10월)|2025년 같은 기간|true|true|true|true|true|true|true|true|true|year:2026년 연간:220','통합 화면 액자: 순위 · 직전 대비 · 작년 대비 · 집중 분석');
@@ -590,6 +592,11 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.se
  const m=VIEWS.inquiry(),pairAt=m.indexOf('>월별 발전사업 문의 · 전체 미팅<'),rateAt=m.indexOf('>월별 발전사업 미팅 전환율<');
  CW.unit='week';const w=VIEWS.inquiry();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  return [!m.includes('마케팅 · 소개별 전환'),pairAt>0&&rateAt>pairAt,m.includes('cw-band-svg'),(m.slice(pairAt,rateAt).match(/class="cw-year-title"/g)||[]).length,!w.includes('마케팅 · 소개별 전환')&&!w.includes('cw-band-svg'),!/NaN|undefined|\\[object/.test(m)].join('|');})()`),'true|true|true|2|true|true','문의 · 미팅 전환 둘째 줄: 발전사업 문의 · 전체 미팅 → 전환율');
+// 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
+assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
+ const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');
+ const headRow=html.slice(html.indexOf('<thead>'),html.indexOf('</thead>'));
+ return [first>=0&&first<land,(body.match(/<tr class="cf-total/g)||[]).length,body.includes('>합계</th>'),headRow.indexOf('>전체</th>')>0&&headRow.indexOf('>전체</th>')<headRow.indexOf('>그랜드썬</th>'),body.includes('<th scope="row">합계</th><td class="cf-i">60</td>')].join('|');})()`),'true|1|true|true|true','합계 줄이 맨 위 · 전체 묶음이 그랜드썬 왼쪽');
 // 2026-12-09: 통합 화면 첫 칸 제목 = 「기간 + 한눈에 보는 경향」, 액자 바로 아래에 법인 카드.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.sect='bizType';CW.unit='month';state.mode='month';state.months=[Number(v10Today().slice(5,7))];state.quarters=[];
  const sc=mixScope(),v=VIEWS.bizType(),at=v.indexOf('<h3>'+sc.label+' 한눈에 보는 경향</h3>'),cards=v.indexOf('class="mix-cards"'),focus=v.indexOf('id="mixFocusBox"');

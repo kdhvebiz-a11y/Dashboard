@@ -83,13 +83,14 @@ const cfAllHead=span=>`<th${span?` colspan="${span}"`:''} class="cf-gh" style="-
 function cfTable(first,rows){
  const sub=`<th class="cf-sub cf-first">문의<small>(비중)</small></th><th class="cf-sub">미팅<small>(비중) · 미팅률</small></th><th class="cf-sub">계약<small>(비중) · 계약률</small></th>`;
  const subAll=`<th class="cf-sub cf-first">문의</th><th class="cf-sub">미팅<small>미팅률</small></th><th class="cf-sub">계약<small>계약률</small></th>`;
- const head=`<tr><th rowspan="2" class="cf-lab">${esc(first)}</th>${CF_ALL.map(gi=>cfGroupHead(gi,3)).join('')}${cfAllHead(3)}</tr><tr>${CF_ALL.map(()=>sub).join('')}${subAll}</tr>`;
+ /* 2026-12-09 사용자 요청: 「전체」 묶음을 그랜드썬 왼쪽(맨 앞)에 둔다. */
+ const head=`<tr><th rowspan="2" class="cf-lab">${esc(first)}</th>${cfAllHead(3)}${CF_ALL.map(gi=>cfGroupHead(gi,3)).join('')}</tr><tr>${subAll}${CF_ALL.map(()=>sub).join('')}</tr>`;
  const share=(a,b)=>a&&b?`<span class="cf-sh">(${bizF(a/b*100)}%)</span>`:'';
  const rate=(label,a,b)=>b?`<small title="${label}">${bizF(a/b*100)}%</small>`:'';
  const three=(v,k,t)=>`<td class="cf-i">${cfN(v[0])}${t?share(v[0],t[0]):''}</td>`
   +`<td class="cf-m">${cfN(v[1],k.meet)}${k.meet&&t?share(v[1],t[1]):''}${k.meet?rate('미팅률',v[1],v[0]):''}</td>`
   +`<td class="cf-c">${k.ctr&&v[2]?`<b>${i(v[2])}</b>`:cfN(v[2],k.ctr)}${k.ctr&&t?share(v[2],t[2]):''}${k.ctr?rate('계약률',v[2],v[0]):''}</td>`;
- const body=rows.map(r=>`<tr class="${r.cls||''}"><th scope="row">${r.label}</th>${CF_ALL.map(gi=>three(r.g[gi],r.known,r.all)).join('')}${three(r.all,r.known,null)}</tr>`).join('');
+ const body=rows.map(r=>`<tr class="${r.cls||''}"><th scope="row">${r.label}</th>${three(r.all,r.known,null)}${CF_ALL.map(gi=>three(r.g[gi],r.known,r.all)).join('')}</tr>`).join('');
  /* 2026-12-09: 첫 칸만 고정 너비, 나머지 15칸(법인 4 + 전체 × 문의·미팅·계약)은 똑같은 너비(table-layout:fixed). */
  return `<div class="v10-table cf-table cf-count-table"><table><colgroup><col class="cf-col-lab"><col span="15"></colgroup><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
@@ -98,7 +99,8 @@ function cfTypeTable(yd,sum,period){
  const known=cfKnown(yd),types=cfTypeRows(sum);
  if(!types.length)return v10Panel(`${period} 사업형태별 문의 · 미팅 · 계약`,'',v10Empty('이 기간에 접수된 문의가 없습니다.'));
  const rows=types.map(([t,r])=>({label:esc(t),g:r.g,all:r.all,known}));
- rows.push({label:'합계',g:sum.groups,all:sum.all,known,cls:'cf-total'});
+ /* 2026-12-09 사용자 요청: 이 표는 합계 줄을 맨 위에 둔다(월별 · 연도별 법인 표는 그대로 맨 아래). */
+ rows.unshift({label:'합계',g:sum.groups,all:sum.all,known,cls:'cf-total cf-total-top'});
  const modern=(yd.types||[]).some(t=>/^발전사업 \(/.test(t));
  return v10Panel(`${period} 사업형태별 문의 · 미팅 · 계약`,`법인마다 「문의 → 그중 미팅 → 그중 계약」 건수 · 괄호 = 그 줄 전체 중 이 법인 비중 · 아래 작은 글씨 = 미팅률 · 계약률(문의 대비) · 문의 접수월 기준(그 문의가 나중에 미팅 · 계약된 것까지) · 문의가 많은 순${yd.has?.type&&!modern?' · 이 해는 사업형태를 옛 분류로 적었습니다':''}${!yd.has?.type?' · 이 해 탭에는 사업형태 칸이 없습니다':''}`,cfTable('사업형태',rows));
 }
@@ -121,7 +123,7 @@ function cfRateTable(yd,sum,period){
  return v10Panel(`${period} 사업형태 × 법인 미팅률 · 계약률`,`문의 대비 % · 칸마다 계약률(굵게) · 미팅률 · 문의 수 · 계약률이 높을수록 진한 초록 · 문의 ${minN}건 미만 칸은 표본이 적어 흐리게`,
   `<div class="v10-table cf-table cf-rate-table"><table><thead><tr><th>사업형태</th>${CF_ALL.map(gi=>cfGroupHead(gi)).join('')}${cfAllHead()}</tr></thead><tbody>${body}</tbody></table></div>`);
 }
-const CF_CLS={focus:['집중 유지','#0e7a55','계약률 평균 이상 · 문의 많음'],grow:['더 키울 곳','#2364d2','계약률 평균 이상인데 문의가 적음 → 문의를 늘리면 계약이 늘 곳'],filter:['선별 응대','#c2771b','문의는 많지만 계약률 평균 미만 → 첫 상담에서 걸러 시간 줄이기'],low:['후순위','#7d8896','문의도 적고 계약률도 평균 미만']};
+const CF_CLS={focus:['집중 유지','#0e7a55','계약률 평균 이상 · 문의 많음'],grow:['더 키울 곳','#2364d2','계약률 평균 이상인데 문의가 적음 → 문의를 늘리면 계약이 늘 곳'],filter:['문의만 많은 곳','#c2771b','문의는 많은데 계약으로 거의 안 이어짐(계약률 평균 미만) → 첫 상담에서 빨리 가려내기'],low:['후순위','#7d8896','문의도 적고 계약률도 평균 미만']};
 /* 어디 문의에 집중할까: 법인 × 사업형태 칸을 계약률(계약 칸이 없는 해는 미팅률)로 순위 매기고 평균 · 물량 기준 4분류.
    2026-12-09: 긴 문장 목록을 액자(cfFocusFrames)로 바꿨다. 계산(cfFocusData) · 액자 · 순위표(cfFocusRank)를 나눠 통합 화면이 액자만 따로 쓴다. */
 function cfFocusData(yd,sum){
@@ -141,12 +143,18 @@ function cfFocusFrames(d,sum){
  const {key,unit,ok,gl,tl,avg}=d,of=c=>ok.filter(s=>s.cls===c),dot=gi=>`<i class="easy-key" style="background:${CF_GROUPS[gi].color}"></i>`;
  const seg=s=>picRow({name:`${dot(s.gi)}${esc(cfSegName(s))}`,value:`${bizF(s.rate)}%`,sub:`문의 ${i(s.v[0])}건 → ${unit} ${i(s.v[key])}건`});
  const top=[];
- if(gl.length){const max=gl[0].r||1,gs=gl.find(x=>x.gi===0);
-  top.push(picFrame(`문의 100건당 ${unit}`,'법인별 · 어느 쪽 문의가 잘 이어지나','#1c4f91',gl.map(x=>picRow({name:`${dot(x.gi)}${esc(CF_GROUPS[x.gi].name)}`,value:`${bizF(x.r)}건`,sub:`문의 ${i(sum.groups[x.gi][0])}건 → ${unit} ${i(sum.groups[x.gi][key])}건`,bar:x.r/max*100,color:CF_GROUPS[x.gi].color})),gs&&gl[0].gi!==0&&gs.r>0?`${esc(CF_GROUPS[gl[0].gi].name)} 문의가 그랜드썬의 <b>${bizF(gl[0].r/gs.r)}배</b>`:''));}
+ /* 법인별 「문의 100건 중 몇 건이 ${unit}으로 이어졌나」: 건수가 많다는 뜻으로 읽히지 않게, 네모 100칸(문의 100건) 중 색칠한 칸으로 비율을 보여 주고 문의 수 1위와 비율 1위를 따로 적는다. */
+ if(gl.length){
+  const gs=gl.find(x=>x.gi===0),big=[...gl].sort((a,b)=>sum.groups[b.gi][0]-sum.groups[a.gi][0])[0],best=gl[0],bn=esc(CF_GROUPS[best.gi].name),gn=esc(CF_GROUPS[big.gi].name);
+  const foot=big.gi===best.gi?`문의 수도, ${unit}으로 이어지는 비율도 1위는 <b>${bn}</b>`
+   :`문의 수 1위는 ${gn}(${i(sum.groups[big.gi][0])}건)이지만, ${unit}으로 이어지는 비율 1위는 <b>${bn}</b>${gs&&best.gi!==0&&gs.r>0?` — 그랜드썬의 <b>${bizF(best.r/gs.r)}배</b>`:''}`;
+  top.push(picFrame(`문의 100건 중 ${unit} 몇 건?`,`법인별 ${unit}률 · 네모 100칸 = 문의 100건, 색칠한 칸 = ${unit}으로 이어진 건`,'#1c4f91',
+   gl.map(x=>picRow({name:`${dot(x.gi)}${esc(CF_GROUPS[x.gi].name)}`,value:`<em class="pic-pre">100건 중</em>${bizF(x.r)}건`,sub:`문의 ${i(sum.groups[x.gi][0])}건 → ${unit} ${i(sum.groups[x.gi][key])}건`,extra:picWaffle(x.r,CF_GROUPS[x.gi].color)})),foot));
+ }
  if(tl.length){const best=[...tl].sort((a,b)=>b.r-a.r)[0],big=[...tl].sort((a,b)=>b.n-a.n)[0],rows=[picRow({name:esc(best.t),value:`${bizF(best.r)}%`,sub:`${unit}률이 가장 높은 곳 · 문의 ${i(best.n)}건`})];
   if(big.t!==best.t)rows.push(picRow({name:esc(big.t),value:`${bizF(big.r)}%`,sub:`문의가 가장 많은 곳 · 문의 ${i(big.n)}건`}));
   top.push(picFrame(`사업형태별 ${unit}률`,'법인 합계','#5b6b7d',rows,`전체 평균 <b>${bizF(avg)}%</b>`));}
- const act=[['focus','집중 유지',`${unit}도 잘 되고 문의도 많은 곳`,of('focus')],['grow','더 키울 곳',`${unit}은 잘 되는데 문의가 적은 곳 → 문의 늘리기`,of('grow')],['filter','선별 응대',`문의는 많은데 ${unit}이 적은 곳 → 첫 상담에서 거르기`,of('filter').sort((a,b)=>b.v[0]-a.v[0])]]
+ const act=[['focus','집중 유지',`${unit}도 잘 되고 문의도 많은 곳`,of('focus')],['grow','더 키울 곳',`${unit}은 잘 되는데 문의가 적은 곳 → 문의 늘리기`,of('grow')],['filter','문의만 많은 곳',`문의는 많은데 ${unit}으로 거의 안 이어지는 곳 → 첫 상담에서 빨리 가려내기`,of('filter').sort((a,b)=>b.v[0]-a.v[0])]]
   .map(([c,title,note,list])=>picFrame(title,note,CF_CLS[c][1],list.slice(0,3).map(seg)));
  return (top.length?picGrid(top):'')+picGrid(act);
 }
@@ -277,10 +285,10 @@ function mixInquiryPanel(sc){
  const say=`<p class="pic-say"><span class="pic-say-tag">핵심</span>문의 10건 중 <b>${ten>=1?`약 ${ten}건`:'1건 미만'}</b>이 <b>${esc(top[0])}</b>입니다${up[0]?` · 요즘 늘어나는 곳은 <b>${esc(up[0].t)}</b>`:''}${down[0]?` · 줄어드는 곳은 <b>${esc(down[0].t)}</b>`:''}</p>`;
  return v10Panel(title,`${when}연도 탭 문의 원장 · 비율 = 사업형태가 적힌 문의 ${i(now.total)}건 대비 · 아래 카드 = 법인별 문의 → 미팅 → 계약`,say+picGrid(frames)+cards);
 }
-/* 어디 문의에 집중할까(계약): 기준을 [고른 기간 | 올해 연간 | 최근 3년 합산] 중에 고른다. 주차별은 건수가 적어 연간부터. */
+/* 어디 문의에 집중할까(계약): 기준을 [고른 기간 | 올해 연간 | 최근 3년 합산] 중에 고른다. 주차별도 그 주를 고를 수 있다(2026-12-09 사용자 요청 — 건수가 적으면 안내 문구가 붙는다). */
 function mixFocusPanel(sc){
  const recent=cfRecent(sc.src,sc.years),opts=[];
- if(sc.unit!=='week')opts.push(['period',sc.label]);
+ opts.push(['period',sc.label]);
  if(sc.unit!=='year'&&sc.src.years[sc.year])opts.push(['year',`${sc.year}년 연간`]);
  if(recent.length>1)opts.push(['recent',`최근 ${recent.length}년 합산 (${recent[0]}~${recent[recent.length-1]})`]);
  if(!opts.length)return '';
@@ -289,8 +297,7 @@ function mixFocusPanel(sc){
  const chips=opts.length>1?`<div class="biz-chips mix-chips" role="group" aria-label="분석 기준">${opts.map(([k,t])=>`<button type="button" data-mix-focus="${k}" class="${k===mode?'on':''}" style="--chip:#1c4f91">${esc(t)}</button>`).join('')}</div>`:'';
  if(!d)return v10Panel(title,'',chips+v10Empty('이 기간에는 미팅 · 계약 칸이 없어 전환율을 계산할 수 없습니다.'));
  const few=mode==='period'&&d.done<5?`<p class="v10-note">이 기간은 ${d.unit}이 ${i(d.done)}건이라 순위가 쉽게 바뀝니다. 위 「${sc.year}년 연간」이나 「최근 3년 합산」을 눌러 함께 보세요.</p>`:'';
- const week=sc.unit==='week'?'<p class="v10-note">주차별은 건수가 적어 집중 분석을 연간 기준으로 보여 줍니다.</p>':'';
- return v10Panel(title,cfFocusSub(d),chips+cfFocusFrames(d,sum)+few+week+(mode!=='recent'&&sc.partial&&!few?CF_PARTIAL:''));
+ return v10Panel(title,cfFocusSub(d),chips+cfFocusFrames(d,sum)+few+(mode!=='recent'&&sc.partial&&!few?CF_PARTIAL:''));
 }
 /* 추이: 월 단위는 사업형태 추이 그래프(눌러서 켜고 끄기), 주차별은 가로로 긴 주차 그래프(문의가 많은 사업형태 3개). */
 function mixTrend(sc){
