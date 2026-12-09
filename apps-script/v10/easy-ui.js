@@ -165,7 +165,7 @@ function easyInquiry(){
    peoplePanel:''})
  +v10Breakdown('corp',true)
  /* 2026-12-09 사용자 요청: 컨설팅 담당자 실적 표는 여기서 빼고 「담당자별 실적」 화면에서만 본다. */
- +v10PeriodTable()+`<details class="easy-details" open><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (접으려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
+ +v10PeriodTable()+`<details class="easy-details"><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (펼치려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
 }
 function easyActivity(){
  const ms=selMonths(),a=v10Aggregate(ms),axis=easyTrendAxis(),vals=axis.map(g=>v10Aggregate(g.months));
@@ -176,7 +176,7 @@ function easyActivity(){
  +`<div class="v10-grid">${v10Line('월별 미팅 추세','마케팅과 소개 문의로 실제 진행한 미팅',axis,[{name:'마케팅',color:V10.colors[0],values:vals.map(x=>x.actualMk)},{name:'소개',color:V10.colors[5],values:vals.map(x=>x.actualRef)}])}${v10PeoplePanel('own','exec')}</div>`
  +easyMeetingMonthlyTable(axis,vals)
  +(a.gap?`<div class="v10-callout">동일 보고 주차의 월별 집계 ${i(a.actual)}건과 원장 ${i(a.exeRows.length)}건이 일치하지 않습니다. 원본 집계 내용을 확인해 주세요.</div>`:'')
- +`<details class="easy-details" open><summary>실제 미팅 원장 ${i(a.exeRows.length)}건 (접으려면 클릭)</summary>${v10Ledger('exec')}</details>`;
+ +`<details class="easy-details"><summary>실제 미팅 원장 ${i(a.exeRows.length)}건 (펼치려면 클릭)</summary>${v10Ledger('exec')}</details>`;
 }
 // 컨설팅 담당자 월별 실적: 줄 = 담당자(기간 합계 점수 순), 칸 = 월, 칸마다 "N건 / S점". 점수는 컨설팅 담당자·제안서 작성자 동일 1점, 다르면 0.5점씩.
 function easyConsultantMonthly(axis,opts={}){
@@ -257,7 +257,7 @@ function easyPeople(role){
  +v10Line('담당자별 월간 미팅 흐름','위 담당자 표와 같은 집계 기준으로 매월 실적을 비교합니다.',axis,series)
  +v10Panel('담당자별 월간 미팅 수치','위 차트와 같은 기준 · 칸마다 전체 건수와 그 아래 마케팅(파랑) / 소개(분홍) 건수',v10Table(['담당자',...axis.map(g=>g.label),'합계','월평균'],trendRows)).replace('<section class="v10-panel">','<section class="v10-panel easy-people-months">')
  +`<div id="easyPeopleSrcTrend" class="easy-people-src">${easyPeopleSourceTrend()}</div>`
- +`<details class="easy-details" open><summary>담당자별 미팅 원장 (접으려면 클릭)</summary>${v10Ledger(state.basis)}</details>`;
+ +`<details class="easy-details"><summary>담당자별 미팅 원장 (펼치려면 클릭)</summary>${v10Ledger(state.basis)}</details>`;
 }
 function easyMarket(k){
  // 마케팅·소개 분해는 '문의 · 미팅 전환' 화면으로 옮겨서, 이 탭은 법인·지역·용량만 보여 준다 ('source' 키는 메뉴 호환용으로 법인 화면을 연다).

@@ -450,7 +450,7 @@ function v10Capacity(){
  const recorded=rows.filter(r=>r.cap>0),valid=capBands(recorded),missing=rows.length-recorded.length;
  return v10Banner('미팅 용량 분석',`${state.basis==='exec'?'보고 주차':'문의 접수월'} 기준 · 총 용량과 건당 평균을 함께 확인합니다.`)+v10Kpis(a)
  +v10Panel('용량 구간별 비율',`용량이 기록된 ${i(recorded.length)}건 기준 · 용량 미기재 또는 0인 ${i(missing)}건 제외 · 미팅 건수 1·2위 구간 표시`,v10Table(['용량 구간','미팅','건수 비중','미팅 용량','평균 용량'],valid.map((b,j)=>[v10RankLabel(labels[j],v10BandRank(valid,j)),i(b.n),v10Rate(b.n,recorded.length),capS(b.cap),d1(b.n?b.cap/b.n:0)+' kW'])))
- +v10CapacityMonthly(labels)+v10Ledger(state.basis);
+ +v10CapacityMonthly(labels)+v10LedgerFold(state.basis);
 }
 // 용량 구간 × 월 비교표: 담당자 표 대신, 구간별로 매월 미팅 건수와 용량을 "N건 / N kW" 한 칸에 적는다 (순위 표시 없음).
 function v10CapacityMonthly(labels){
@@ -472,7 +472,7 @@ function v10Capacity(){
  const recorded=rows.filter(r=>r.cap>0),valid=capBands(recorded),missing=rows.length-recorded.length;
  return v10Banner('미팅 용량 분석',`${state.basis==='exec'?'보고 주차':'문의 접수월'} 기준 · 총 용량과 건당 평균을 함께 확인합니다.`)+v10Kpis(a)
  +v10Panel('용량 구간별 비율',`용량이 기록된 ${i(recorded.length)}건 기준 · 용량 미기재 또는 0인 ${i(missing)}건 제외 · 미팅 건수 1·2위 구간 표시`,v10Table(['용량 구간','미팅','건수 비중','미팅 용량','평균 용량'],valid.map((b,j)=>[v10RankLabel(labels[j],v10BandRank(valid,j)),i(b.n),v10Rate(b.n,recorded.length),capS(b.cap),d1(b.n?b.cap/b.n:0)+' kW'])))
- +v10CapacityMonthly(labels)+v10Ledger(state.basis);
+ +v10CapacityMonthly(labels)+v10LedgerFold(state.basis);
 }
 function v10GoalView(){
  const ms=selMonths(),a=v10Aggregate(ms),g=v10Goals(ms),one=ms.length===1?v10GoalMonth(ms[0]):{};
@@ -497,6 +497,8 @@ function v10Insights(){
  cards.push(['계약 분석 대기','계약 엑셀의 확정 실적이 들어오면 계약일 기준 추세, 미팅 → 계약 전환, 목표 달성률을 보완합니다. 현재 시트 상태만으로 확정 계약 성과를 단정하지 않습니다.']);
  return cards.map(([t,b])=>`<article class="v10-insight"><h4>${esc(t)}</h4><p>${esc(b)}</p></article>`).join('');
 }
+/* 미팅 원장은 항상 접어 둔다(2026-12-09 사용자 요청). 누르면 펼쳐진다. */
+const v10LedgerFold=basis=>`<details class="easy-details"><summary>미팅 원장 (펼치려면 클릭)</summary>${v10Ledger(basis)}</details>`;
 function v10Ledger(basis=state.basis){
  const rows=v10Rows(selMonths(),basis);
  return v10Panel('미팅 원장',`${basis==='exec'?'보고 주차':'문의 접수월'} 기준 · ${i(rows.length)}건 · 문의 상세와 연락처는 표시하지 않습니다.`,
