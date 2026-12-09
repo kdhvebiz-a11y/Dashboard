@@ -583,6 +583,8 @@ assert.ok(html.includes("v10RefreshNote('busy',busy+'.')")||html.includes("note(
 assert.ok(/refreshFilters\(\);render\(\);setStatus\('live','시트 연결'\);\s*v10BackgroundFresh\(\);/.test(html),'저장본을 보여 준 뒤 뒤에서 최신 자료를 확인한다');
 assert.equal(run(`(()=>{const a={at:'1',tongye:[[1]],mal:[[2]],yearData:{2026:{records:[{no:'01-0101'}]}},weeklyMeetings:{at:'x',sheets:[]}},b=JSON.parse(JSON.stringify(a));b.at='2';b.weeklyMeetings.at='y';
  const same=v10PayloadKey(a)===v10PayloadKey(b);b.mal=[[3]];return [same,v10PayloadKey(a)===v10PayloadKey(b),typeof v10BackgroundFresh,typeof v10ApplyFresh].join('|');})()`),'true|false|function|function','읽은 시각만 다르면 같은 자료로 본다');
+// 2026-12-09: 「선택 기간」 칸은 다른 달 · 분기 · 단위를 고르면 다시 닫힌다.
+assert.ok(html.includes("const closeCustom=()=>{custom.classList.add('hide');")&&html.includes("(id==='easyMonth'&&t.value!=='custom')"),'picking another month closes the custom period panel');
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.
 assert.ok(html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 파일 내려받기 버튼');
 // Apps Script HtmlService 는 "<?" 를 서버 스크립틀릿으로 실행한다 → "<?xml" 이 한 개라도 섞이면 사이트 전체가 SyntaxError(2026-12-02 사고).

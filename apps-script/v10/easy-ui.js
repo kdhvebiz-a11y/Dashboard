@@ -772,6 +772,11 @@ function easyInstall(){
  const subtitle=document.createElement('p');subtitle.id='easySubtitle';titleGroup.appendChild(subtitle);
  const version=document.createElement('div');version.className='easy-version';version.textContent='실무 · 보고 통합 / v10.2 · 원본 대조';document.querySelector('.rail').appendChild(version);
  $('#easyCustomToggle').addEventListener('click',()=>{const open=custom.classList.toggle('hide')===false;$('#easyCustomToggle').setAttribute('aria-expanded',String(open));if(open&&state.mode==='all')state.mode='month';render();});
+ /* 2026-12-09 사용자 요청: 「선택 기간」 칸을 열어 둔 채 다른 달 · 분기 · 단위를 고르면 그 칸은 다시 닫는다(원래 모습으로).
+    칸 안의 월 · 분기 버튼은 여러 개를 골라 비교하는 용도라 눌러도 닫지 않는다. */
+ const closeCustom=()=>{custom.classList.add('hide');$('#easyCustomToggle').setAttribute('aria-expanded','false');};
+ document.addEventListener('click',e=>{if(e.target.closest?.('[data-easy-preset],[data-cw-scope],[data-cw-step],[data-cw-today],[data-cw-qstep],[data-cw-qnow],[data-cw-ystep],[data-cw-ynow]'))closeCustom();});
+ document.addEventListener('change',e=>{const t=e.target,id=t.id;if((id==='easyMonth'&&t.value!=='custom')||((id==='easyQuarter'||id==='easyYtd')&&t.value)||id==='cwQuarter'||id==='consultingWeek')closeCustom();});
  $('#easyFilterToggle').addEventListener('click',()=>{const open=filters.classList.toggle('hide')===false;$('#easyFilterToggle').setAttribute('aria-expanded',String(open));});
  $('#easyMonth').addEventListener('change',e=>{if(e.target.value==='custom'){custom.classList.remove('hide');$('#easyCustomToggle').setAttribute('aria-expanded','true');return;}state.mode='month';state.months=[Number(e.target.value)];state.quarters=[];if(state.sect==='owner')state.owner='전체';if(state.sect==='cons')state.cons='전체';refreshFilters();render();});
  // The main team menu opens on field activity. The consultant subtab opens on
