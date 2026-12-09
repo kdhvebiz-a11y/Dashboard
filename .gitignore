@@ -23,3 +23,4 @@ apps-script/v10/대시보드.gs
 apps-script/v10/contracts-data.gzip.b64
 Claude outputs/
 *.pdf
+tests/dashboard-auth.test.mjs

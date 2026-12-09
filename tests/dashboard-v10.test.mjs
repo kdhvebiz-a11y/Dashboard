@@ -533,10 +533,16 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   state.mode='all';state.months=[];const yr=mixScope();
   const out=[sc.label,sc.sum.all.join('/'),sc.base.label,sc.last.label,a.includes('가장 많이 들어온 문의'),a.includes('늘어난 문의')&&a.includes('줄어든 문의')&&a.includes('작년과 비교'),a.includes('문의 10건 중 <b>약 6건</b>이 <b>발전사업 (토지)</b>'),
    a.includes('<i class="pic-rank">1</i><span class="pic-name">발전사업 (토지)</span><strong>60.0%</strong><small>60건</small>'),a.includes('직전 25.0% <span class="biz-delta up">▲ 35.0p</span>'),a.includes('작년 70.0% <span class="biz-delta down">▼ 40.0p</span>'),
-   f.includes('문의 100건 중 계약 몇 건?')&&f.includes('pic-waffle')&&f.split('<i class="on"></i>').length-1===36&&f.includes('집중 유지')&&!f.includes('더 키울 곳')&&f.split('class="pic-grid').length-1===1&&f.includes('class="pic-grid c4"')&&f.includes('문의만 많은 곳')&&!f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
+   f.includes('법인별 계약률')&&!f.includes('pic-waffle')&&!f.includes('100건 중')&&f.includes('<div class="pic-bar"><i style="width:100.0%;background:#c2477b">')&&f.includes('집중 유지')&&!f.includes('더 키울 곳')&&f.split('class="pic-grid').length-1===1&&f.includes('class="pic-grid c4"')&&f.includes('문의만 많은 곳')&&!f.includes('선별 응대'),f.includes('data-mix-focus="year"')&&f.includes('data-mix-focus="recent"'),!a.includes('biz-insight')&&!f.includes('cf-insight'),
    yr.unit+':'+yr.label+':'+yr.sum.all[0]].join('|');
   V10.payload=keepP;DB=keepDB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;bizYear.cache={};return out;})()`),
   '2026년 11월|100/16/8|직전 3개월(8~10월)|2025년 같은 기간|true|true|true|true|true|true|true|true|true|year:2026년 연간:220','통합 화면 액자: 순위 · 직전 대비 · 작년 대비 · 집중 분석');
+ // 2026-12-09: 「그랜드썬 · 토지 계약 0건」 줄에 같은 사업형태 계약이 소개 쪽에 있음을 알려 준다. 계약이 하나도 없는 달은 막대를 그리지 않는다.
+ assert.equal(run(`(()=>{const keep=V10.payload,fy=cells=>({types:['발전사업 (토지)','발전사업 (공장, 창고)'],cells,rows:0,has:{status:true,type:true,meet:'date',sp:false,ug:false,ref:true}});
+  V10.payload={at:11,funnel:{2026:fy([[11,0,0,60,1,0],[11,0,3,20,2,1],[11,1,0,30,9,4],[12,0,0,40,1,0],[12,1,0,20,2,0]])}};
+  const yd=cfSource().years[2026],s11=cfSum(yd,[11]),f=cfFocusFrames(cfFocusData(yd,s11),s11),s12=cfSum(yd,[12]),z=cfFocusFrames(cfFocusData(yd,s12),s12);V10.payload=keep;
+  return [f.includes('문의 60건 → 계약 0건<em class="pic-also">같은 사업형태 계약 1건은 「소개」 쪽에 있음</em>'),f.split('pic-also').length-1,z.includes('아직 계약으로 이어진 건이 없습니다'),z.includes('<div class="pic-bar"><i style="width:0.0%')].join('|');})()`),
+  'true|1|true|true','집중 분석: 다른 묶음 계약 안내 · 계약 없는 달');
 }
 
 // 2026-12-09 컨설팅 담당자 점수: 제안서 작성자 0.5 + 컨설팅 담당자 0.5(같은 사람 1점) · 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만.
@@ -592,6 +598,26 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.se
  const m=VIEWS.inquiry(),pairAt=m.indexOf('>월별 발전사업 문의 · 전체 미팅<'),rateAt=m.indexOf('>월별 발전사업 미팅 전환율<');
  CW.unit='week';const w=VIEWS.inquiry();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  return [!m.includes('마케팅 · 소개별 전환'),pairAt>0&&rateAt>pairAt,m.includes('cw-band-svg'),(m.slice(pairAt,rateAt).match(/class="cw-year-title"/g)||[]).length,!w.includes('마케팅 · 소개별 전환')&&!w.includes('cw-band-svg'),!/NaN|undefined|\\[object/.test(m)].join('|');})()`),'true|true|true|2|true|true','문의 · 미팅 전환 둘째 줄: 발전사업 문의 · 전체 미팅 → 전환율');
+// 2026-12-09 일자별 문의: 서버는 「상담문의」 월 탭의 숫자 칸(L~P)만 읽고, 화면은 그래프 + 같은 날짜의 표를 한 칸에서 같이 넘긴다. 일자별 버튼은 문의 · 미팅 전환 화면에만.
+{
+ const sctx=vm.createContext({});vm.runInContext(server,sctx);
+ const asked=[];
+ sctx.SpreadsheetApp={openById:id=>({getSheets:()=>[
+  {getName:()=>'26.12',getRange:a1=>{asked.push(a1);return {getDisplayValues:()=>[['','','','',''],['01','24','23','1',''],['02','17 건','17','',''],['','41','40','1',''],['합계','9','9','','']]};}},
+  {getName:()=>'26담당',getRange:()=>{throw new Error('must not read other tabs');}},
+  {getName:()=>'24.12',getRange:()=>{throw new Error('must not read old tabs');}}]})};
+ const daily=JSON.parse(vm.runInContext('JSON.stringify(collectDailyInquiryV10_())',sctx));
+ assert.deepEqual([asked,daily.errors,daily.sheets],[['L3:P45'],[],[{sheet:'26.12',year:2026,month:12,days:[[1,24,23,1,0],[2,17,17,0,0]]}]],'일별 숫자 칸만 읽는다(합계 줄 · 다른 탭 제외)');
+ assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keepU=CW.unit,y=Number(DB.year);
+  const rec=(no,day,src)=>({no,year:y,cmo:12,inquiryDate:y+'-12-'+day,date:'',ct:src==='소개'?'소개':'진행',src,type:'발전사업 (토지)',corp:'그랜드썬'});
+  V10.payload={...V10.payload,yearData:{[y]:{records:[rec('12-0101','01','마케팅'),rec('12-0102','01','소개'),rec('12-0201','02','마케팅'),rec('12-0601','06','마케팅')]}},dailyInquiry:{at:'2026-12-09T00:00:00Z',errors:[],sheets:[{sheet:'x',year:y,month:12,days:[[1,24,23,1,0],[2,17,17,0,0]]}]}};
+  const days=cwDailyData(y,V10.payload,y+'-12-31');
+  state.sect='inquiry';CW.unit='day';const unit=cwUnit(),toggle=cwScopeToggle(),view=VIEWS.inquiry();
+  state.sect='goal';const other=cwUnit()+'/'+cwScopeToggle().includes('일자별');
+  V10.payload=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+  return [days.map(d=>[d.date.slice(5),d.total,d.gs,d.power,d.mk,d.ref].join(':')).join(' '),unit,toggle.includes('data-cw-scope="day"'),view.includes('일자별 문의')&&view.includes('cw-day-table')&&view.includes('cw-day-scroll')&&view.includes('data-cw-wide-step="-1"'),other,!/NaN|undefined|\\[object/.test(view)].join('|');})()`),
+  '12-01:24:23:2:1:1 12-02:17:17:1:1:0 12-06:::1:1:0|day|true|true|week/false|true','일자별: 전체 문의(상담문의 시트) + 발전사업 문의(문의 원장) · 버튼은 문의 화면에만');
+}
 // 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');

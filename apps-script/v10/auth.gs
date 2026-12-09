@@ -160,6 +160,7 @@ function dashApiTable_() {
     getDashboardData: getDashboardData_,
     getContractData: dashContractData_,
     collectWeeklyMeetingDataV10: collectWeeklyMeetingDataV10_,
+    collectDailyInquiryV10: collectDailyInquiryV10_,
     getPresentationComment: getPresentationComment_,
     listPresentationCommentMonths: listPresentationCommentMonths_,
     savePresentationComment: savePresentationComment_,

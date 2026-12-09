@@ -141,20 +141,25 @@ function cfFocusData(yd,sum){
 const cfSegName=s=>`${CF_GROUPS[s.gi].name}${s.t?` · ${s.t}`:''}`;
 function cfFocusFrames(d,sum){
  const {key,unit,ok,gl,tl,avg}=d,of=c=>ok.filter(s=>s.cls===c),dot=gi=>`<i class="easy-key" style="background:${CF_GROUPS[gi].color}"></i>`;
- const seg=s=>picRow({name:`${dot(s.gi)}${esc(cfSegName(s))}`,value:`${bizF(s.rate)}%`,sub:`문의 ${i(s.v[0])}건 → ${unit} ${i(s.v[key])}건`});
+ /* 「그랜드썬 · 토지 계약 0건」처럼 보여도 같은 사업형태의 계약이 다른 묶음(주로 소개)에 잡혀 있으면 그 사실을 한 줄로 알려 준다(2026-12-09 "토지 계약 있지 않나" 질문). */
+ const also=s=>{if(!s.t||s.v[key])return '';const r=sum.types.get(s.t),hit=r?CF_ALL.filter(gi=>gi!==s.gi&&r.g[gi]&&r.g[gi][key]>0):[];
+  return hit.length?`<em class="pic-also">같은 사업형태 ${unit} ${i(hit.reduce((a,gi)=>a+r.g[gi][key],0))}건은 「${hit.map(gi=>esc(CF_GROUPS[gi].name)).join(' · ')}」 쪽에 있음</em>`:'';};
+ const seg=s=>picRow({name:`${dot(s.gi)}${esc(cfSegName(s))}`,value:`${bizF(s.rate)}%`,sub:`문의 ${i(s.v[0])}건 → ${unit} ${i(s.v[key])}건${also(s)}`});
  const top=[];
- /* 법인별 「문의 100건 중 몇 건이 ${unit}으로 이어졌나」: 건수가 많다는 뜻으로 읽히지 않게, 네모 100칸(문의 100건) 중 색칠한 칸으로 비율을 보여 주고 문의 수 1위와 비율 1위를 따로 적는다. */
+ /* 법인별 계약률: 네모 100칸은 계약률이 1%도 안 되는 달에 한 칸도 안 칠해져 뜻이 안 통한다는 지적(2026-12-09)으로 뺐다.
+    비율(%)과 「문의 N건 → 계약 M건」, 1위 대비 막대 길이로 보여 주고, 문의 수 1위와 비율 1위를 아래에 따로 적는다. */
  if(gl.length){
-  const gs=gl.find(x=>x.gi===0),big=[...gl].sort((a,b)=>sum.groups[b.gi][0]-sum.groups[a.gi][0])[0],best=gl[0],bn=esc(CF_GROUPS[best.gi].name),gn=esc(CF_GROUPS[big.gi].name);
-  const foot=big.gi===best.gi?`문의 수도, ${unit}으로 이어지는 비율도 1위는 <b>${bn}</b>`
+  const gs=gl.find(x=>x.gi===0),big=[...gl].sort((a,b)=>sum.groups[b.gi][0]-sum.groups[a.gi][0])[0],best=gl[0],bn=esc(CF_GROUPS[best.gi].name),gn=esc(CF_GROUPS[big.gi].name),maxR=Math.max(...gl.map(x=>x.r));
+  const foot=!(maxR>0)?`이 기간 문의 중 아직 ${unit}으로 이어진 건이 없습니다`
+   :big.gi===best.gi?`문의 수도, ${unit}으로 이어지는 비율도 1위는 <b>${bn}</b>`
    :`문의 수 1위는 ${gn}(${i(sum.groups[big.gi][0])}건)이지만, ${unit}으로 이어지는 비율 1위는 <b>${bn}</b>${gs&&best.gi!==0&&gs.r>0?` — 그랜드썬의 <b>${bizF(best.r/gs.r)}배</b>`:''}`;
-  top.push(picFrame(`문의 100건 중 ${unit} 몇 건?`,`법인별 ${unit}률 · 네모 100칸 = 문의 100건, 색칠한 칸 = ${unit}으로 이어진 건`,'#1c4f91',
-   gl.map(x=>picRow({name:`${dot(x.gi)}${esc(CF_GROUPS[x.gi].name)}`,value:`<em class="pic-pre">100건 중</em>${bizF(x.r)}건`,sub:`문의 ${i(sum.groups[x.gi][0])}건 → ${unit} ${i(sum.groups[x.gi][key])}건`,extra:picWaffle(x.r,CF_GROUPS[x.gi].color)})),foot));
+  top.push(picFrame(`법인별 ${unit}률`,`문의가 ${unit}으로 이어진 비율 · 막대가 길수록 잘 이어지는 곳`,'#1c4f91',
+   gl.map(x=>picRow({name:`${dot(x.gi)}${esc(CF_GROUPS[x.gi].name)}`,value:`${bizF(x.r)}%`,sub:`문의 ${i(sum.groups[x.gi][0])}건 → ${unit} ${i(sum.groups[x.gi][key])}건`,bar:maxR>0?x.r/maxR*100:0,color:CF_GROUPS[x.gi].color})),foot));
  }
  if(tl.length){const best=[...tl].sort((a,b)=>b.r-a.r)[0],big=[...tl].sort((a,b)=>b.n-a.n)[0],rows=[picRow({name:esc(best.t),value:`${bizF(best.r)}%`,sub:`${unit}률이 가장 높은 곳 · 문의 ${i(best.n)}건`})];
   if(big.t!==best.t)rows.push(picRow({name:esc(big.t),value:`${bizF(big.r)}%`,sub:`문의가 가장 많은 곳 · 문의 ${i(big.n)}건`}));
   top.push(picFrame(`사업형태별 ${unit}률`,'법인 합계','#5b6b7d',rows,`전체 평균 <b>${bizF(avg)}%</b>`));}
- /* 2026-12-09 사용자 요청: 「더 키울 곳」 액자는 빼고, 네 장(100건 중 계약 · 사업형태별 계약률 · 집중 유지 · 문의만 많은 곳)을 한 줄에 놓는다. (순위표의 「더 키울 곳」 분류는 그대로) */
+ /* 2026-12-09 사용자 요청: 「더 키울 곳」 액자는 빼고, 네 장(법인별 계약률 · 사업형태별 계약률 · 집중 유지 · 문의만 많은 곳)을 한 줄에 놓는다. (순위표의 「더 키울 곳」 분류는 그대로) */
  const act=[['focus','집중 유지',`${unit}도 잘 되고 문의도 많은 곳`,of('focus')],['filter','문의만 많은 곳',`문의는 많은데 ${unit}으로 거의 안 이어지는 곳 → 첫 상담에서 빨리 가려내기`,of('filter').sort((a,b)=>b.v[0]-a.v[0])]]
   .map(([c,title,note,list])=>picFrame(title,note,CF_CLS[c][1],list.slice(0,3).map(seg)));
  return picGrid([...top,...act]);

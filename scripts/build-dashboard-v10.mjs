@@ -135,7 +135,7 @@ if(!/^[A-Za-z0-9._-]{1,40}$/.test(authReset))throw new Error('auth-reset.txt 는
 if(!server.includes("'__DASH_AUTH_RESET__'")||!server.includes("'__DASH_CONTRACT_JSON__'"))throw new Error('auth.gs markers missing');
 server=server.replace("'__DASH_AUTH_RESET__'",JSON.stringify(authReset)).replace("'__DASH_CONTRACT_JSON__'",()=>JSON.stringify(contractJson));
 // 자료를 주거나 바꾸는 함수는 이름 끝에 _ 를 붙여 화면(google.script.run)에서 직접 부를 수 없게 한다. 화면은 api(token,…) 로만 부른다.
-const PRIVATE_FUNCTIONS=['getDashboardData','getPayloadJson','collectData','readCache','writeCache','readViaApi','readViaSheet','paint','flatten','colA1','collectYearDataV10','collectMeetingRowsV10','collectFunnelV10','funnelYearV10','collectWeeklyMeetingDataV10','getPresentationComment','listPresentationCommentMonths','savePresentationComment','restorePresentationComment'];
+const PRIVATE_FUNCTIONS=['getDashboardData','getPayloadJson','collectData','readCache','writeCache','readViaApi','readViaSheet','paint','flatten','colA1','collectYearDataV10','collectMeetingRowsV10','collectFunnelV10','funnelYearV10','collectWeeklyMeetingDataV10','collectDailyInquiryV10','getPresentationComment','listPresentationCommentMonths','savePresentationComment','restorePresentationComment'];
 for(const name of PRIVATE_FUNCTIONS){
  if(!new RegExp('(^|\\n)function '+name+'\\(').test(server))throw new Error('private function not found: '+name);
  // 낱말 전체가 그 이름일 때만(앞에 점 · 글자 없음, 뒤에 글자 없음). 객체의 칸 이름(name:)이나 글자열 안에는 쓰이지 않는지 아래에서 확인한다.

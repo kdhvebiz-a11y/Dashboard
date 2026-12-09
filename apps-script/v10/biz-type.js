@@ -201,9 +201,7 @@ function bizYearTable(data){
 /* ===== 액자(카드) 한 장 (2026-12-09 사용자 요청: 긴 문장 대신 「액자」 모양으로 중요한 것만 딱딱) =====
    ul.pic-grid > li.pic 으로 그린다 — 한글 회의자료(hwpx-export)가 ul/li 를 글머리 줄로 읽기 때문(첫 줄 굵은 글씨 = 제목).
    한 줄(picRow) = 이름 · 큰 숫자 · 작은 설명 · (있으면) 막대. */
-const picRow=({rank,name,value,sub,bar,color,extra})=>`<div class="pic-row">${rank?`<i class="pic-rank">${rank}</i>`:''}<span class="pic-name">${name}</span><strong>${value}</strong>${sub?`<small>${sub}</small>`:''}${bar===undefined?'':`<div class="pic-bar"><i style="width:${Math.max(2,Math.min(100,bar||0)).toFixed(1)}%${color?`;background:${color}`:''}"></i></div>`}${extra||''}</div>`;
-/* 네모 100칸(= 문의 100건) 중 몇 칸이 색칠됐는지로 비율을 보여 준다 — 건수가 많아 보이는 막대 대신 「문의 대비」라는 뜻이 바로 읽히게(2026-12-09 사용자 요청). */
-const picWaffle=(rate,color)=>{const on=Math.max(0,Math.min(100,Math.round(rate||0)));return `<div class="pic-waffle" style="--w:${color}" role="img" aria-label="100칸 중 ${on}칸">${'<i class="on"></i>'.repeat(on)}${'<i></i>'.repeat(100-on)}</div>`;};
+const picRow=({rank,name,value,sub,bar,color,extra})=>`<div class="pic-row">${rank?`<i class="pic-rank">${rank}</i>`:''}<span class="pic-name">${name}</span><strong>${value}</strong>${sub?`<small>${sub}</small>`:''}${bar===undefined?'':`<div class="pic-bar"><i style="width:${(bar>0?Math.max(2,Math.min(100,bar)):0).toFixed(1)}%${color?`;background:${color}`:''}"></i></div>`}${extra||''}</div>`;
 const picFrame=(title,note,color,rows,foot='')=>`<li class="pic" style="--c:${color}"><b class="pic-title">${esc(title)}</b>${note?`<small class="pic-note">${note}</small>`:''}${rows.length?rows.join(''):'<p class="pic-none">해당하는 곳이 없습니다</p>'}${foot?`<p class="pic-foot">${foot}</p>`:''}</li>`;
 const picGrid=frames=>`<ul class="pic-grid c${Math.min(4,frames.length)}">${frames.join('')}</ul>`;
 /* 자세한 표 묶음: 선택 기간 표 · 연간 표 · (추이 그래프) · 월별 표 · 사업형태 하나 보기 · 연도 비교. 통합 화면에서는 접어 둔다. */

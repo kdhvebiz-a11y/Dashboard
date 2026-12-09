@@ -87,3 +87,18 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 .cw-wide-names{position:sticky;flex:none;width:0;height:0;z-index:2}
 .cw-wide-names b{position:absolute;left:10px;white-space:nowrap;font-size:14.5px;font-weight:800;padding:1px 8px;border-radius:6px;background:var(--surface)}
 .cw-wide-names small{font-size:12px;font-weight:600;color:var(--muted)}
+/* 일자별 문의: 그래프 + 같은 날짜의 표가 한 칸에서 같이 옆으로 움직인다 (cwDayBoard) 2026-12-09 */
+.cw-wide-scroll.cw-day-scroll{display:block}
+.cw-day-chart{display:flex;width:max-content}
+.cw-day-month{stroke:var(--axis);stroke-width:1;stroke-dasharray:2 4}.cw-wide-plot .cw-day-mlabel{font-size:13px;font-weight:800;fill:var(--ink2)}
+.cw-wide-plot .cw-day-dow{font-size:12px}.cw-wide-plot .cw-day-dow.off{fill:#c8442f}
+.cw-day-table{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13.5px;font-variant-numeric:tabular-nums;margin-top:2px}
+.cw-day-table th,.cw-day-table td{padding:7px 2px;text-align:center;border-top:1px solid var(--grid);white-space:nowrap;overflow:hidden}
+.cw-day-table thead th{font-size:12.5px;font-weight:700;color:var(--ink2);background:var(--plane)}.cw-day-table thead th small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+.cw-day-table thead th{position:static}
+.cw-day-table th:first-child{position:sticky;left:0;z-index:3;text-align:left;padding-left:8px;background:var(--surface);font-weight:700;color:var(--ink);border-right:1px solid var(--grid)}
+.cw-day-table thead th:first-child{background:var(--plane)}
+.cw-day-table tr.main td{font-weight:800;color:var(--ink);font-size:14.5px}.cw-day-table tr.sub td,.cw-day-table tr.sub th{color:var(--ink2);font-weight:500}.cw-day-table tr.sub th{padding-left:27px}
+.cw-day-table .easy-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.cw-day-table td.m,.cw-day-table th.m{border-left:1px dashed var(--axis)}.cw-day-table td.on,.cw-day-table th.on{background:#e8f0ff}
+.cw-year-svg .cw-year-some{font-size:12.5px;stroke-width:3.4px}

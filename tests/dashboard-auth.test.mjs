@@ -42,7 +42,7 @@ const denied=(fn,pattern=/AUTH_REQUIRED/)=>assert.throws(fn,pattern);
  const pub=[...server.matchAll(/(?:^|\n)function\s+([^\s(]+)\s*\(/g)].map(m=>m[1]).filter(n=>!n.endsWith('_')).sort();
  assert.deepEqual(pub,['api','dashAuthChange','dashAuthLogin','dashAuthSetup','dashAuthStatus','doGet','forgetFollowupAccess','fuInstallWarmTrigger','fuWarmCache','getFollowupDetail','getFollowupWorkspace','issueFollowupAccess','rememberFollowupAccess','saveFollowupRecord','설치','속도점검','캐시비우기','캐시채우기'].sort());
  const t=boot();
- for(const name of ['getDashboardData','getPayloadJson','collectData','readCache','writeCache','collectWeeklyMeetingDataV10','getPresentationComment','savePresentationComment','restorePresentationComment','listPresentationCommentMonths','collectYearDataV10','collectFunnelV10'])assert.equal(t.run('typeof '+name),'undefined',name+' must not be callable from the page');
+ for(const name of ['getDashboardData','getPayloadJson','collectData','readCache','writeCache','collectWeeklyMeetingDataV10','collectDailyInquiryV10','getPresentationComment','savePresentationComment','restorePresentationComment','listPresentationCommentMonths','collectYearDataV10','collectFunnelV10'])assert.equal(t.run('typeof '+name),'undefined',name+' must not be callable from the page');
  assert.equal(t.run('typeof getDashboardData_'),'function');
  assert.equal(t.run('캐시채우기()'),undefined,'the trigger function returns no data');
  assert.equal(t.run('캐시비우기()'),undefined);
