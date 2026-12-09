@@ -573,6 +573,12 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keep
   year.includes('>년도별 문의<')&&year.includes('>년도별 문의 → 미팅<')&&!year.includes('>월별 문의<')&&year.includes('2024년')&&year.includes('2025년')&&year.includes('선택한 해에 접수된 문의'),
   pts.years.join('/'),pts.points.map(x=>[x.power,x.pwrMk,x.pwrRef,x.cohort,Math.round(x.rate*10)/10].join(':')).join(' '),!(month+quarter+year).includes("'미팅으로 이어진 건',color"),!/NaN|undefined|\\[object/.test(quarter+year)].join('|');})()`),
  `true|true|true|2024/2025/${run('DB.year')}|60:50:10:9:8.3 100:80:20:10:8 120:100:20:15:12.5|true|true`,'문의 · 미팅 전환: 분기별 · 년도별 그래프');
+// 2026-12-09 새로고침: 누르면 진행 알림이 뜨고, 화면을 열 때마다 뒤에서 최신 자료를 확인한다. 「자동 갱신」 버튼은 숨긴다.
+assert.ok(html.includes('#syncToggle{display:none!important}'),'자동 갱신 버튼은 숨긴다');
+assert.ok(html.includes("v10RefreshNote('busy',busy+'.')")||html.includes("note('busy',busy+'.')"),'새로고침을 누르면 진행 알림이 뜬다');
+assert.ok(/refreshFilters\(\);render\(\);setStatus\('live','시트 연결'\);\s*v10BackgroundFresh\(\);/.test(html),'저장본을 보여 준 뒤 뒤에서 최신 자료를 확인한다');
+assert.equal(run(`(()=>{const a={at:'1',tongye:[[1]],mal:[[2]],yearData:{2026:{records:[{no:'01-0101'}]}},weeklyMeetings:{at:'x',sheets:[]}},b=JSON.parse(JSON.stringify(a));b.at='2';b.weeklyMeetings.at='y';
+ const same=v10PayloadKey(a)===v10PayloadKey(b);b.mal=[[3]];return [same,v10PayloadKey(a)===v10PayloadKey(b),typeof v10BackgroundFresh,typeof v10ApplyFresh].join('|');})()`),'true|false|function|function','읽은 시각만 다르면 같은 자료로 본다');
 // 한글 회의자료(.hwpx) 내려받기 (2026-12-01): 문의 · 미팅 전환 · 사업형태 · 법인별 화면에 버튼, 문서 XML 짝, 2쪽 맞춤.
 assert.ok(html.includes("hwpxButton.id='easyHwpxDownload'"),'한글 파일 내려받기 버튼');
 // Apps Script HtmlService 는 "<?" 를 서버 스크립틀릿으로 실행한다 → "<?xml" 이 한 개라도 섞이면 사이트 전체가 SyntaxError(2026-12-02 사고).

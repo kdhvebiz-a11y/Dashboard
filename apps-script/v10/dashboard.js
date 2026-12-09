@@ -620,6 +620,29 @@ function v10InstallControls(){
 }
 v10InstallControls();
 loadViaRun=async function(fresh){setStatus('','시트를 읽는 중…');const [d]=await Promise.all([runGet(fresh),dashLoadContracts()]);v10AcceptPayload(d,'구글 시트');refreshFilters();render();setStatus('live','시트 연결');};
+/* ===== 열 때마다 뒤에서 최신 자료 확인 (2026-12-09 사용자 결정: 「자동 갱신」 버튼은 없애고, 열면 저장본을 먼저 보여 준 뒤 시트를 다시 읽어 바뀐 게 있으면 바꾼다) =====
+   · 저장본이 3분 안에 읽은 것이면 다시 읽지 않는다(여러 사람이 같이 열 때 시트를 거듭 읽지 않게).
+   · 바뀐 게 없으면 화면을 다시 그리지 않는다. 입력 칸에 글을 쓰는 중이면 바로 바꾸지 않고 알림 띠를 누르면 바꾼다.
+   · 실패해도 저장본을 그대로 보여 준다(「새로고침」은 그대로 있다). */
+const V10_FRESH_SKIP_MS=3*60*1000;
+const v10PayloadKey=d=>{try{return JSON.stringify([d?.tongye,d?.mal,d?.yearData,d?.funnel,d?.weeklyMeetings?.sheets,d?.yearSheets]);}catch(error){return String(Math.random());}};
+const v10Editing=()=>{const el=document.activeElement;return !!el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName||'')&&!!el.closest?.('#view,dialog,[role="dialog"]');};
+function v10ApplyFresh(d){const y=window.scrollY;v10AcceptPayload(d,'구글 시트');refreshFilters();render();try{window.scrollTo(0,y);}catch(error){}setStatus('live','시트 연결');}
+async function v10BackgroundFresh(){
+ if(!RUN_MODE||v10BackgroundFresh.busy)return 'skip';
+ const at=Date.parse(V10.payload?.at||'');
+ if(Number.isFinite(at)&&Date.now()-at<V10_FRESH_SKIP_MS)return 'recent';
+ v10BackgroundFresh.busy=true;
+ try{
+  setStatus('','최신 자료 확인 중…');
+  const before=v10PayloadKey(V10.payload),d=await runGet(true);
+  if(d?.error)throw new Error(d.error);
+  if(v10PayloadKey(d)===before){if(V10.payload)V10.payload.at=d.at;setStatus('live','시트 연결');return 'same';}
+  if(v10Editing()){V10.pendingFresh=d;setStatus('live','시트 연결');v10RefreshNote('wait','시트에 바뀐 내용이 있습니다. 여기를 누르면 최신 자료로 바꿉니다.');return 'wait';}
+  v10ApplyFresh(d);v10RefreshNote('ok','시트에서 바뀐 내용을 반영했습니다.');return 'applied';
+ }catch(error){try{setStatus('live','시트 연결');}catch(ignore){}return 'failed';}
+ finally{v10BackgroundFresh.busy=false;}
+}
 async function v10Boot(){
  try{
   setStatus('','시트를 읽는 중…');
@@ -628,14 +651,39 @@ async function v10Boot(){
   // 비밀번호가 정해져 있으면 여기서 비밀번호 화면을 띄우고, 맞게 넣을 때까지 자료를 받지 않는다(auth.js).
   await dashAuthEnsure();
   if(window.__INLINE_DATA__?.tongye)v10AcceptPayload(window.__INLINE_DATA__,'구글 시트');
-  else if(RUN_MODE){await loadViaRun(false);return;}
+  else if(RUN_MODE){await loadViaRun(false);v10BackgroundFresh();return;}
   else {const r=await fetch('/data.json',{cache:'no-store'});if(!r.ok)throw new Error('데이터 연결 실패');v10AcceptPayload(await r.json(),'로컬 미리보기 · 구글 시트');}
   refreshFilters();render();setStatus('live','시트 연결');
+  v10BackgroundFresh();
  }catch(error){setStatus('err','자료 연결 확인 필요');view.innerHTML=v10Empty(error.message);}
 }
-refreshNow=async function(){
- try{if(RUN_MODE){await loadViaRun(true);return;}setStatus('','새 데이터를 읽는 중…');const r=await fetch('/data.json?fresh=1',{cache:'no-store'});if(!r.ok)throw new Error('갱신 실패');v10AcceptPayload(await r.json(),'구글 시트');refreshFilters();render();setStatus('live','시트 연결');}
- catch(error){setStatus('err','갱신 실패 · 이전 자료 유지');}
+/* 새로고침 진행 알림(2026-12-09 사용자 지적: 눌러도 반응이 없다 — 시트를 다시 읽는 1~2분 동안 화면에 아무 표시가 없었다).
+   화면 위쪽 가운데 알림 띠 + 버튼에 걸린 시간. 끝나면 「다시 읽었습니다」, 실패하면 이유를 남긴다. */
+function v10RefreshNote(kind,text){
+ let el=document.getElementById('v10RefreshNote');
+ if(!el){el=document.createElement('div');el.id='v10RefreshNote';el.setAttribute('role','status');el.addEventListener('click',()=>{el.hidden=true;const d=V10.pendingFresh;if(d){V10.pendingFresh=null;try{v10ApplyFresh(d);}catch(error){}}});document.body.appendChild(el);}
+ clearTimeout(v10RefreshNote.timer);
+ el.className='v10-toast '+kind;el.textContent=text;el.hidden=false;
+ if(kind==='ok')v10RefreshNote.timer=setTimeout(()=>{el.hidden=true;},7000);
+}
+refreshNow=async function(silent){
+ const quiet=silent===true,btn=quiet?null:document.getElementById('refreshBtn'),note=quiet?()=>{}:v10RefreshNote;
+ if(btn&&btn.dataset.busy)return false;
+ const started=Date.now(),secs=()=>Math.round((Date.now()-started)/1000),busy='구글 시트를 다시 읽는 중입니다. 보통 30초~2분 걸립니다. 끝나면 화면이 저절로 바뀝니다';
+ let timer=null;
+ if(btn){btn.dataset.busy='1';btn.disabled=true;btn.textContent='읽는 중… 0초';}
+ note('busy',busy+'.');
+ timer=setInterval(()=>{if(btn)btn.textContent=`읽는 중… ${secs()}초`;note('busy',`${busy} (${secs()}초 지남).`);},1000);
+ try{
+  if(RUN_MODE)await loadViaRun(true);
+  else{setStatus('','새 데이터를 읽는 중…');const r=await fetch('/data.json?fresh=1',{cache:'no-store'});if(!r.ok)throw new Error('갱신 실패');v10AcceptPayload(await r.json(),'구글 시트');refreshFilters();render();setStatus('live','시트 연결');}
+  V10.pendingFresh=null;note('ok',`시트를 다시 읽었습니다 (${secs()}초 걸림 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 기준).`);
+  return true;
+ }catch(error){
+  setStatus('err','갱신 실패 · 이전 자료 유지');
+  note('err',`새로고침에 실패했습니다: ${error&&error.message?error.message:error} — 이전 자료를 그대로 보여 줍니다. (누르면 닫힘)`);
+  return false;
+ }finally{clearInterval(timer);if(btn){delete btn.dataset.busy;btn.disabled=false;btn.textContent='새로고침';}}
 };
 // The deployed loader reads fresh cached data on demand; the timestamp remains visible.
 v10Boot();

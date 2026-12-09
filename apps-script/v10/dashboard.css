@@ -75,3 +75,13 @@ main.main {margin-left:0}
 svg.chart text.v10-xk-on{fill:#fff!important;font-weight:800!important}
 svg.chart rect.v10-xk-pill{fill:#2364d2;pointer-events:none}
 svg.chart circle.v10-pk-on{r:6.5px;stroke-width:2.5px}
+/* 새로고침 진행 알림 (v10RefreshNote) 2026-12-09 */
+.v10-toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;max-width:min(92vw,760px);padding:13px 20px;border-radius:12px;font-size:15.5px;font-weight:650;line-height:1.45;box-shadow:0 10px 30px rgba(10,25,60,.28);cursor:pointer}
+.v10-toast[hidden]{display:none}
+.v10-toast.busy{background:#1c4f91;color:#fff}
+.v10-toast.ok{background:#0e7a55;color:#fff}
+.v10-toast.err{background:#b42318;color:#fff}
+@media print{.v10-toast{display:none}}
+.v10-toast.wait{background:#8a5a00;color:#fff}
+/* 「자동 갱신」 버튼은 없앤다(2026-12-09 사용자 결정) — 열 때마다 뒤에서 최신 자료를 확인한다(v10BackgroundFresh). */
+#syncToggle{display:none!important}
