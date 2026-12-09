@@ -691,7 +691,44 @@ html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2
 .mix-cards{margin-top:14px}.mix-cards .cf-cards{margin:0}
 /* 같은 사업형태 계약이 다른 묶음에 있을 때의 안내 한 줄 (2026-12-09) */
 .pic-row small em.pic-also{display:block;font-style:normal;margin-top:3px;color:#8a5a00;font-weight:650}
+/* 사업형태별 계약률 액자: 마케팅 · 소개 두 줄 (2026-12-09) */
+.pic-split{grid-column:1/-1;display:grid;gap:4px;margin-top:7px;padding:8px 10px;border-radius:8px;background:var(--plane)}
+.pic-split-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;font-size:13.5px;line-height:1.4;color:var(--ink2)}
+.pic-split-row b{flex:0 0 64px;font-weight:750;color:var(--ink);white-space:nowrap}.pic-split-row .easy-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.pic-split-row em{flex:0 0 52px;font-style:normal;font-size:16px;font-weight:800;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.pic-split-row>span{margin-left:auto;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 합계 줄을 맨 위에 둔 표(사업형태별 문의 · 미팅 · 계약) */
 .cf-table tr.cf-total-top :is(th,td){border-top:0;border-bottom:2px solid #9ab2cf}
 /* 네 장을 한 줄에 놓을 때 설명 줄 수가 달라도 첫 줄 높이가 맞게 */
 .pic-grid.c4 .pic-note{min-height:calc(2.8em + 14px)}
+/* 건수 표 다듬기 (2026-12-09 사용자 요청: 테두리 예쁘게 · 합계 줄 색 구분 · 잘 보이게)
+   둥근 바깥 테두리, 법인 묶음 사이 세로줄, 옅은 줄무늬, 0은 흐리게, 합계 줄은 진한 남색 띠. 색은 테마 변수로 섞어 다크에서도 읽힌다. */
+.cf-count-table{border:1px solid color-mix(in srgb,var(--ink2) 34%,var(--surface));border-radius:12px;background:var(--surface)}
+.main .cf-count-table table{min-width:1180px!important}
+.main .cf-count-table :is(th,td){padding:7px 4px!important;border-bottom:1px solid color-mix(in srgb,var(--ink2) 14%,var(--surface))}
+.main .cf-count-table td{font-size:14.5px}
+.main .cf-count-table td.cf-i{font-size:15.5px;font-weight:800;color:var(--ink)}
+.cf-count-table .cf-sh{font-size:10.5px}
+.cf-count-table td.cf-m small,.cf-count-table td.cf-c small{font-size:12px}
+.cf-count-table thead tr:first-child th.cf-gh{padding:9px 4px!important;font-size:15.5px!important;border-bottom:1px solid color-mix(in srgb,var(--c) 30%,#fff)}
+.cf-count-table thead th.cf-lab{background:color-mix(in srgb,var(--ink2) 9%,var(--surface));color:var(--ink);font-size:14px!important;font-weight:800;text-align:center!important}
+.cf-count-table thead th.cf-sub{background:color-mix(in srgb,var(--ink2) 5%,var(--surface));color:var(--ink)}
+.cf-count-table thead tr:last-child th,.cf-count-table thead th.cf-lab{border-bottom:2px solid color-mix(in srgb,var(--ink2) 45%,var(--surface))}
+.cf-count-table th.cf-gh,.cf-count-table th.cf-first,.cf-count-table td.cf-i{border-left:2px solid color-mix(in srgb,var(--ink2) 30%,var(--surface))}
+.main .cf-count-table tbody th{padding-left:12px!important;font-size:14px;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--ink2) 5%,var(--surface))}
+.cf-count-table tbody tr:nth-child(even):not(.cf-total):not(.cf-on) td{background:color-mix(in srgb,var(--ink2) 3.5%,var(--surface))}
+.cf-count-table tbody tr:not(.cf-on) td.cf-all{background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.cf-count-table tbody tr:nth-child(even):not(.cf-total):not(.cf-on) td.cf-all{background:color-mix(in srgb,var(--s1) 9%,var(--surface))}
+.cf-count-table tbody tr:not(.cf-total):not(.cf-on):hover :is(th,td){background:color-mix(in srgb,var(--s1) 14%,var(--surface))}
+.main .cf-count-table tbody tr.cf-on :is(th,td){background:#fff3cf}
+.cf-count-table tbody tr:last-child :is(th,td){border-bottom:0}
+.cf-count-table .easy-dim{color:color-mix(in srgb,var(--ink2) 38%,var(--surface));font-weight:500}
+/* 합계 줄: 진한 남색 띠 + 흰 글씨 */
+.main .cf-count-table tr.cf-total :is(th,td){background:#1f3f6e!important;color:#fff!important;border-top:0;border-bottom:0;font-weight:800;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.main .cf-count-table tr.cf-total th{font-size:15px;letter-spacing:.04em}
+.main .cf-count-table tr.cf-total td.cf-i{font-size:16.5px;border-left-color:#5b7bab}
+.cf-count-table tr.cf-total .cf-sh,.cf-count-table tr.cf-total td small{color:#cfe0f8!important}
+.cf-count-table tr.cf-total td.cf-c b{color:#8df3c6}
+.cf-count-table tr.cf-total td.cf-c small{color:#a9efd0!important}
+.cf-count-table tr.cf-total .easy-dim{color:#8fa8cc}
+@media print{.main .cf-count-table table{min-width:0!important}.cf-count-table{border-radius:0}}

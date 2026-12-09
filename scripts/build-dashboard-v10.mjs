@@ -66,6 +66,7 @@ swap('xl+=`<text data-xk="${k}" x="${cx.toFixed(1)}" y="${H-P.b+26}" text-anchor
 swap("if(h>0) bars+=`<path d=\"${roundTopPath(x, Y(v), bw, h, 4)}\" fill=\"${col}\"/>`;","if(h>0) bars+=`<path d=\"${roundTopPath(x, Y(v), bw, h, 4)}\" fill=\"${col}\"/>`;\nif(cfg.barLabels)xl+=`<text class=\"bl\" x=\"${(x+bw/2).toFixed(1)}\" y=\"${H-P.b+18}\" text-anchor=\"middle\" style=\"fill:${col}\">${esc(s.name)}</text>`;");
 {
  // Value labels on up to three lines. At every x the highest point is labelled above, the lowest below and a middle one to the right, so crossing lines do not stack their labels.
+ // With four or more labelled lines (cfg.valueSeries>3) each label also carries its point (data-vk/px/py) so v10SpreadValueLabels (dashboard.js) can move overlapping numbers apart once the font size is known.
  const from=html.indexOf('if(!cfg.noVals && cfg.series.length<=2 && n<=13){'),to=html.indexOf('let hit=\'\';',from);
  if(from<0||to<0)throw Error('chartLine value-label block not found');
  html=html.slice(0,from)+`const labelCount = cfg.noVals ? 0 : n<=13 ? (cfg.valueSeries || (cfg.series.length<=3 ? cfg.series.length : 0)) : 0;
@@ -78,7 +79,7 @@ const y=Y(p.v);let ly,lx=X(k),anchor='middle';
 if(!multi||pts.length===1||rank===0)ly=y-10;
 else if(rank===pts.length-1){ly=y+17;if(ly>H-P.b-5)ly=y-10;}
 else {ly=y+4;lx=X(k)+8;anchor='start';}
-dl+=\`<text class="val\${multi?' vs':''}" x="\${lx.toFixed(1)}" y="\${ly.toFixed(1)}" text-anchor="\${anchor}"\${multi?\` style="fill:\${p.sv.color}"\`:''}>\${esc((cfg.fmt||d1)(p.v))}\${esc(cfg.unit||'')}</text>\`;
+dl+=\`<text class="val\${multi?' vs':''}"\${labelCount>3?\` data-vk="\${k}" data-px="\${X(k).toFixed(1)}" data-py="\${y.toFixed(1)}" data-vb="\${H-P.b}" data-ve="\${k===n-1&&showDL?1:0}"\`:''} x="\${lx.toFixed(1)}" y="\${ly.toFixed(1)}" text-anchor="\${anchor}"\${multi?\` style="fill:\${p.sv.color}"\`:''}>\${esc((cfg.fmt||d1)(p.v))}\${esc(cfg.unit||'')}</text>\`;
 });
 }
 }

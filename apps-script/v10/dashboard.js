@@ -34,6 +34,27 @@ function v10ChartFont(svg,widthPx){
  const slot=widthPx*0.8/Math.max(n-1,1),fit=slot/(longest*0.66);
  return Math.max(11,Math.min(16,fit))*(cfg.series.length>2?0.84:cfg.series.length>1?0.94:1);
 }
+/* 선이 네 개 이상인 꺾은선(cfg.valueSeries>3 — 권역별 추세 · 사업형태 비율 추이)의 값 숫자: 같은 달 숫자끼리 겹치면
+   점 위 → 점 아래 → 옆 순으로 자리를 옮기고, 그래도 자리가 없으면 그 숫자만 숨긴다(값 표와 마우스 올리기로는 계속 보임).
+   글자 크기가 정해진 뒤에야 폭을 잴 수 있어서, 크기가 바뀔 때마다(ResizeObserver) 처음 자리(data-px/py)에서 다시 계산한다. 2026-12-09 */
+function v10SpreadValueLabels(svg){
+ const cfg=CH[svg.getAttribute('data-line')];if(!cfg||!(cfg.valueSeries>3))return;
+ const labels=[...svg.querySelectorAll('text.val.vs[data-vk]')];if(!labels.length)return;
+ const font=parseFloat(getComputedStyle(labels[0]).fontSize)||12,gap=font*1.02,groups={};
+ labels.forEach(t=>{t.style.display='';(groups[t.dataset.vk]=groups[t.dataset.vk]||[]).push(t);});
+ Object.values(groups).forEach(list=>{
+  const used=[];
+  list.map(t=>({t,px:Number(t.dataset.px),py:Number(t.dataset.py),w:t.getComputedTextLength()})).sort((a,b)=>a.py-b.py).forEach(({t,px,py,w})=>{
+   if(!(w>0))return;
+   const bottom=Number(t.dataset.vb)-2,end=t.dataset.ve==='1',side=font*.8;
+   const up=py-font*.95,down=py+font*1.6,mid=py+font*.35,tries=[[px,up,'middle'],[px,down,'middle'],end?[px-side,mid,'end']:[px+side,mid,'start'],end?[px-side,up,'end']:[px-side,mid,'end']];
+   const box=([x,y,a])=>{const x0=a==='middle'?x-w/2:a==='end'?x-w:x;return {x0,x1:x0+w,y};};
+   const pick=tries.find(c=>{const b=box(c);return b.y-font>0&&b.y<=bottom&&!used.some(u=>Math.abs(u.y-b.y)<gap&&b.x0<u.x1+2&&u.x0<b.x1+2);});
+   if(!pick){t.style.display='none';return;}
+   t.setAttribute('x',pick[0].toFixed(1));t.setAttribute('y',pick[1].toFixed(1));t.setAttribute('text-anchor',pick[2]);used.push(box(pick));
+  });
+ });
+}
 const v10WireChartsOriginal=wireCharts;
 wireCharts=function(root){
  v10WireChartsOriginal(root);
@@ -42,6 +63,7 @@ wireCharts=function(root){
  chartReadabilityObserver=new ResizeObserver(entries=>entries.forEach(({target})=>{
   const box=target.getBoundingClientRect(),vb=target.viewBox.baseVal,scale=Math.min(box.width/vb.width,box.height/vb.height);
   if(scale>0)target.style.setProperty('--chart-readable-font',`${v10ChartFont(target,box.width)/scale}px`);
+  v10SpreadValueLabels(target);
  }));
  root.querySelectorAll('svg.chart').forEach(svg=>chartReadabilityObserver.observe(svg));
 };
@@ -442,7 +464,7 @@ function v10RegionTrend(names){
  const series=names.map((name,j)=>({name,color:V10.colors[j%6],values:perMonth.map(rows=>rows.filter(r=>regionOf(r.reg)===name||r.reg===name).length)}));
  const ranked=series.map((s,j)=>({j,total:s.values.reduce((a,b)=>a+b,0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total).slice(0,2);
  ranked.forEach((x,rank)=>{const s=series[x.j];s.endLabel=`${rank+1}위 ${s.name}`;s.name=`${rank+1}위 ${s.name} (${i(x.total)}건)`;});
- return v10Line('권역별 월간 미팅 추세',`문의 접수월 기준 · 기간 합계 1·2위 권역은 선 끝에 표시 · 권역이 미기재된 건은 미팅 원장에서 확인`,axis,series,'건',{noLabels:false,endLabels:ranked.map(x=>x.j)});
+ return v10Line('권역별 월간 미팅 추세',`문의 접수월 기준 · 점마다 건수 표시(0건 제외) · 기간 합계 1·2위 권역은 선 끝에 표시 · 권역이 미기재된 건은 미팅 원장에서 확인`,axis,series,'건',{noLabels:false,endLabels:ranked.map(x=>x.j),valueSeries:series.length}); /* 2026-12-09 사용자 요청: 점마다 숫자를 적는다(0건은 적지 않음) */
 }
 function v10Capacity(){
  const ms=selMonths(),rows=v10Rows(ms,state.basis),a=v10Aggregate(ms),bands=capBands(rows);

@@ -541,8 +541,8 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
  assert.equal(run(`(()=>{const keep=V10.payload,fy=cells=>({types:['발전사업 (토지)','발전사업 (공장, 창고)'],cells,rows:0,has:{status:true,type:true,meet:'date',sp:false,ug:false,ref:true}});
   V10.payload={at:11,funnel:{2026:fy([[11,0,0,60,1,0],[11,0,3,20,2,1],[11,1,0,30,9,4],[12,0,0,40,1,0],[12,1,0,20,2,0]])}};
   const yd=cfSource().years[2026],s11=cfSum(yd,[11]),f=cfFocusFrames(cfFocusData(yd,s11),s11),s12=cfSum(yd,[12]),z=cfFocusFrames(cfFocusData(yd,s12),s12);V10.payload=keep;
-  return [f.includes('문의 60건 → 계약 0건<em class="pic-also">같은 사업형태 계약 1건은 「소개」 쪽에 있음</em>'),f.split('pic-also').length-1,z.includes('아직 계약으로 이어진 건이 없습니다'),z.includes('<div class="pic-bar"><i style="width:0.0%')].join('|');})()`),
-  'true|1|true|true','집중 분석: 다른 묶음 계약 안내 · 계약 없는 달');
+  return [f.includes('문의 60건 → 계약 0건<em class="pic-also">같은 사업형태 계약 1건은 「소개」 쪽에 있음</em>'),f.includes('문의 80건 → 계약 1건 · 문의가 가장 많은 곳')&&f.includes('마케팅</b><em>0.0%</em><span>문의 60건 → 계약 0건</span>')&&f.includes('소개</b><em>5.0%</em><span>문의 20건 → 계약 1건</span>')&&f.includes('소개</b><em>—</em><span>문의 없음</span>'),f.split('pic-also').length-1,z.includes('아직 계약으로 이어진 건이 없습니다'),z.includes('<div class="pic-bar"><i style="width:0.0%')].join('|');})()`),
+  'true|true|1|true|true','집중 분석: 다른 묶음 계약 안내 · 계약 없는 달');
 }
 
 // 2026-12-09 컨설팅 담당자 점수: 제안서 작성자 0.5 + 컨설팅 담당자 0.5(같은 사람 1점) · 제안서 작성날짜와 미팅날짜가 둘 다 적힌 건만.
@@ -622,7 +622,7 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.se
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');
  const headRow=html.slice(html.indexOf('<thead>'),html.indexOf('</thead>'));
- return [first>=0&&first<land,(body.match(/<tr class="cf-total/g)||[]).length,body.includes('>합계</th>'),headRow.indexOf('>전체</th>')>0&&headRow.indexOf('>전체</th>')<headRow.indexOf('>그랜드썬</th>'),body.includes('<th scope="row">합계</th><td class="cf-i">60</td>')].join('|');})()`),'true|1|true|true|true','합계 줄이 맨 위 · 전체 묶음이 그랜드썬 왼쪽');
+ return [first>=0&&first<land,(body.match(/<tr class="cf-total/g)||[]).length,body.includes('>합계</th>'),headRow.indexOf('>전체</th>')>0&&headRow.indexOf('>전체</th>')<headRow.indexOf('>그랜드썬</th>'),body.includes('<th scope="row">합계</th><td class="cf-i cf-all">60</td>')&&body.split('cf-all').length-1===9].join('|');})()`),'true|1|true|true|true','합계 줄이 맨 위 · 전체 묶음이 그랜드썬 왼쪽');
 // 2026-12-09: 통합 화면 첫 칸 제목 = 「기간 + 한눈에 보는 경향」, 액자 바로 아래에 법인 카드.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.sect='bizType';CW.unit='month';state.mode='month';state.months=[Number(v10Today().slice(5,7))];state.quarters=[];
  const sc=mixScope(),v=VIEWS.bizType(),at=v.indexOf('<h3>'+sc.label+' 한눈에 보는 경향</h3>'),cards=v.indexOf('class="mix-cards"'),focus=v.indexOf('id="mixFocusBox"');

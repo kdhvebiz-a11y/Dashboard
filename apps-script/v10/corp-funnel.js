@@ -56,6 +56,8 @@ function cfScope(yd){
 }
 /* 2026-11-30 추가: 법인 4칸(그랜드썬 · SP · UGS · 소개)은 해마다 늘 보여 준다(UGS가 0건이어도 칸 유지). */
 const CF_ALL=[0,1,2,3];
+/* 마케팅 = 소개가 아닌 묶음(그랜드썬 · SP · 유지에스), 소개 = 네 번째 묶음 */
+const CF_MARKETING=[0,1,2],CF_REFERRAL=3;
 const cfRate=(a,b)=>b?a/b*100:null;
 /* 비율을 믿을 만한 최소 문의 수: 기간 문의의 1/300, 최소 10건 */
 const cfMinN=total=>Math.max(10,Math.round(total/300));
@@ -87,9 +89,10 @@ function cfTable(first,rows){
  const head=`<tr><th rowspan="2" class="cf-lab">${esc(first)}</th>${cfAllHead(3)}${CF_ALL.map(gi=>cfGroupHead(gi,3)).join('')}</tr><tr>${subAll}${CF_ALL.map(()=>sub).join('')}</tr>`;
  const share=(a,b)=>a&&b?`<span class="cf-sh">(${bizF(a/b*100)}%)</span>`:'';
  const rate=(label,a,b)=>b?`<small title="${label}">${bizF(a/b*100)}%</small>`:'';
- const three=(v,k,t)=>`<td class="cf-i">${cfN(v[0])}${t?share(v[0],t[0]):''}</td>`
-  +`<td class="cf-m">${cfN(v[1],k.meet)}${k.meet&&t?share(v[1],t[1]):''}${k.meet?rate('미팅률',v[1],v[0]):''}</td>`
-  +`<td class="cf-c">${k.ctr&&v[2]?`<b>${i(v[2])}</b>`:cfN(v[2],k.ctr)}${k.ctr&&t?share(v[2],t[2]):''}${k.ctr?rate('계약률',v[2],v[0]):''}</td>`;
+ /* 「전체」 묶음 세 칸에는 cf-all을 붙여 옅은 바탕으로 구분한다(2026-12-09 표 다듬기). */
+ const three=(v,k,t)=>{const all=t?'':' cf-all';return `<td class="cf-i${all}">${cfN(v[0])}${t?share(v[0],t[0]):''}</td>`
+  +`<td class="cf-m${all}">${cfN(v[1],k.meet)}${k.meet&&t?share(v[1],t[1]):''}${k.meet?rate('미팅률',v[1],v[0]):''}</td>`
+  +`<td class="cf-c${all}">${k.ctr&&v[2]?`<b>${i(v[2])}</b>`:cfN(v[2],k.ctr)}${k.ctr&&t?share(v[2],t[2]):''}${k.ctr?rate('계약률',v[2],v[0]):''}</td>`;};
  const body=rows.map(r=>`<tr class="${r.cls||''}"><th scope="row">${r.label}</th>${three(r.all,r.known,null)}${CF_ALL.map(gi=>three(r.g[gi],r.known,r.all)).join('')}</tr>`).join('');
  /* 2026-12-09: 첫 칸만 고정 너비, 나머지 15칸(법인 4 + 전체 × 문의·미팅·계약)은 똑같은 너비(table-layout:fixed). */
  return `<div class="v10-table cf-table cf-count-table"><table><colgroup><col class="cf-col-lab"><col span="15"></colgroup><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
@@ -156,9 +159,15 @@ function cfFocusFrames(d,sum){
   top.push(picFrame(`법인별 ${unit}률`,`문의가 ${unit}으로 이어진 비율 · 막대가 길수록 잘 이어지는 곳`,'#1c4f91',
    gl.map(x=>picRow({name:`${dot(x.gi)}${esc(CF_GROUPS[x.gi].name)}`,value:`${bizF(x.r)}%`,sub:`문의 ${i(sum.groups[x.gi][0])}건 → ${unit} ${i(sum.groups[x.gi][key])}건`,bar:maxR>0?x.r/maxR*100:0,color:CF_GROUPS[x.gi].color})),foot));
  }
- if(tl.length){const best=[...tl].sort((a,b)=>b.r-a.r)[0],big=[...tl].sort((a,b)=>b.n-a.n)[0],rows=[picRow({name:esc(best.t),value:`${bizF(best.r)}%`,sub:`${unit}률이 가장 높은 곳 · 문의 ${i(best.n)}건`})];
-  if(big.t!==best.t)rows.push(picRow({name:esc(big.t),value:`${bizF(big.r)}%`,sub:`문의가 가장 많은 곳 · 문의 ${i(big.n)}건`}));
-  top.push(picFrame(`사업형태별 ${unit}률`,'법인 합계','#5b6b7d',rows,`전체 평균 <b>${bizF(avg)}%</b>`));}
+ /* 2026-12-09 사용자 요청: 사업형태별 계약률도 「마케팅 · 소개」로 나눠 보여 준다. 마케팅 = 소개가 아닌 문의(그랜드썬 · SP · 유지에스), 소개 = 진행 칸에 '소개'가 적힌 문의.
+    사업형태 줄에는 합계(문의 N건 → 계약 M건)를 적어 토지처럼 비율이 0.1%여도 계약이 몇 건인지 바로 보이게 한다. */
+ if(tl.length){const best=[...tl].sort((a,b)=>b.r-a.r)[0],big=[...tl].sort((a,b)=>b.n-a.n)[0];
+  const part=(name,color,n,c)=>`<span class="pic-split-row"><b><i class="easy-key" style="background:${color}"></i>${name}</b><em>${n?`${bizF(cfRate(c,n))}%`:'—'}</em><span>${n?`문의 ${i(n)}건 → ${unit} ${i(c)}건`:'문의 없음'}</span></span>`;
+  const row=(x,tag)=>{const r=sum.types.get(x.t),mk=CF_MARKETING.reduce((a,gi)=>[a[0]+r.g[gi][0],a[1]+r.g[gi][key]],[0,0]),rf=r.g[CF_REFERRAL];
+   return picRow({name:esc(x.t),value:`${bizF(x.r)}%`,sub:`문의 ${i(x.n)}건 → ${unit} ${i(r.all[key])}건 · ${tag}`,extra:`<div class="pic-split">${part('마케팅',EASY_SRC.마케팅,mk[0],mk[1])}${part('소개',EASY_SRC.소개,rf[0],rf[key])}</div>`});};
+  const rows=[row(best,`${unit}률이 가장 높은 곳`)];
+  if(big.t!==best.t)rows.push(row(big,'문의가 가장 많은 곳'));
+  top.push(picFrame(`사업형태별 ${unit}률`,'마케팅 · 소개로 나눠 봄 (마케팅 = 소개가 아닌 문의)','#5b6b7d',rows,`전체 평균 <b>${bizF(avg)}%</b>`));}
  /* 2026-12-09 사용자 요청: 「더 키울 곳」 액자는 빼고, 네 장(법인별 계약률 · 사업형태별 계약률 · 집중 유지 · 문의만 많은 곳)을 한 줄에 놓는다. (순위표의 「더 키울 곳」 분류는 그대로) */
  const act=[['focus','집중 유지',`${unit}도 잘 되고 문의도 많은 곳`,of('focus')],['filter','문의만 많은 곳',`문의는 많은데 ${unit}으로 거의 안 이어지는 곳 → 첫 상담에서 빨리 가려내기`,of('filter').sort((a,b)=>b.v[0]-a.v[0])]]
   .map(([c,title,note,list])=>picFrame(title,note,CF_CLS[c][1],list.slice(0,3).map(seg)));
