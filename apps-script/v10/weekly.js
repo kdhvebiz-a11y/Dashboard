@@ -511,11 +511,45 @@ function cwDayToolbarHTML(year){
  return `<label class="cw-pick">날짜<select id="consultingDay" aria-label="날짜">${options}</select></label><div class="cw-nav" role="group" aria-label="날짜 이동"><button class="btn cw-step" type="button" data-cw-day-step="-1" ${k===0?'disabled':''}>◀ 전날</button><button class="btn cw-now${sel===today?' on':''}" type="button" data-cw-day-now ${sel===today?'aria-current="true"':''}>오늘</button><button class="btn cw-step" type="button" data-cw-day-step="1" ${k===days.length-1?'disabled':''}>다음날 ▶</button></div><strong class="cw-current">${year}년 ${Number(sel.slice(5,7))}월 ${Number(sel.slice(8))}일 (${CW_WEEKDAY[new Date(sel+'T00:00:00Z').getUTCDay()]}) <small>${sel===today?'오늘 · ':''}이 날 들어온 문의</small></strong>`;
 }
 document.addEventListener('change',e=>{if(e.target.id==='consultingDay'){CW.days[Number(DB.year)]=e.target.value;render();}});
+/* 2026-12-10 사용자 요청: 그래프 · 표에서 마우스로 날짜를 골라도 그 날 숫자가 바로 보이게.
+   ① 날짜 칸(그래프 세로 칸 · 표의 날짜 칸 · 표의 숫자 칸)에 마우스를 올리면 그 날 숫자 말풍선이 뜨고 그 날 칸이 표시된다.
+   ② 누르면 그 날로 바뀌되 화면이 맨 위로 튀지 않고(render 가 맨 위로 올리므로 세로 · 가로 스크롤 자리를 되돌린다), 그래프 바로 위 「고른 날」 줄에 그 날 숫자가 적힌다. */
+function cwDayOf(el){
+ const hit=el?.closest?.('.cw-day-wide [data-cw-day]');if(hit)return {el:hit,date:hit.getAttribute('data-cw-day')};
+ const td=el?.closest?.('.cw-day-table tbody td');if(!td)return null;
+ const th=td.closest('table').tHead?.rows[0]?.cells[td.cellIndex],date=th?.getAttribute('data-cw-day');
+ return date?{el:td,date}:null;
+}
+function cwDayPick(year,date){
+ const y=window.scrollY,old=document.querySelector('.cw-day-scroll'),left=old?old.scrollLeft:null;
+ CW.days[year]=date;render();
+ const now=document.querySelector('.cw-day-scroll');
+ if(now&&left!==null){now.style.scrollBehavior='auto';now.scrollLeft=left;now.style.scrollBehavior='';try{cwWideSync(now);}catch(error){}}
+ try{window.scrollTo({top:y,behavior:'instant'});}catch(error){window.scrollTo(0,y);}
+}
+function cwDayTip(at,show){
+ const box=at.el.closest('.cw-day-wide');if(!box)return;
+ const tip=box.querySelector('.cw-day-tip'),cross=box.querySelector('.cw-day-cross');if(!tip)return;
+ box.querySelectorAll('.cw-day-table .hov').forEach(x=>x.classList.remove('hov'));
+ if(!show){tip.classList.remove('on');if(cross)cross.setAttribute('opacity','0');return;}
+ const html=(CW.dayTip||{})[at.date];if(!html)return;
+ tip.innerHTML=html;tip.classList.add('on');
+ const hit=box.querySelector(`.cw-wide-hit[data-cw-day="${at.date}"]`),th=box.querySelector(`.cw-day-table thead th[data-cw-day="${at.date}"]`);
+ if(cross&&hit){cross.setAttribute('x',hit.getAttribute('x'));cross.setAttribute('opacity','1');}
+ if(th)[...th.closest('table').rows].forEach(tr=>tr.cells[th.cellIndex]?.classList.add('hov'));
+ const br=box.getBoundingClientRect(),hr=at.el.getBoundingClientRect(),center=hr.left-br.left+hr.width/2,width=tip.offsetWidth,height=tip.offsetHeight;
+ const left=center<br.width/2?center+hr.width/2+10:center-hr.width/2-width-10;
+ const top=at.el.tagName.toLowerCase()==='rect'?hr.top-br.top+6:hr.top-br.top+hr.height/2-height/2;
+ tip.style.left=Math.max(4,Math.min(left,br.width-width-4))+'px';tip.style.top=Math.max(4,Math.min(top,br.height-height-4))+'px';
+}
+document.addEventListener('mouseover',e=>{const at=cwDayOf(e.target);if(at)cwDayTip(at,true);});
+document.addEventListener('mouseout',e=>{const at=cwDayOf(e.target);if(at&&!cwDayOf(e.relatedTarget))cwDayTip(at,false);});
 document.addEventListener('click',e=>{
+ const cell=e.target.closest?.('.cw-day-table tbody td')?cwDayOf(e.target):null;if(cell){cwDayPick(Number(DB.year),cell.date);return;}
  const b=e.target.closest?.('[data-cw-day],[data-cw-day-step],[data-cw-day-now]');if(!b||b.disabled)return;
  const nowYear=Number(v10Today().slice(0,4));let year=Number(DB.year);
  if(b.hasAttribute('data-cw-day-now')){if(year!==nowYear&&v10Years().includes(nowYear)){cwGoYear(nowYear);year=nowYear;}delete CW.days[year];render();return;}
- if(b.hasAttribute('data-cw-day')){CW.days[year]=b.getAttribute('data-cw-day');render();return;}
+ if(b.hasAttribute('data-cw-day')){cwDayPick(year,b.getAttribute('data-cw-day'));return;}
  const days=cwDailyData(year);if(!days.length)return;
  CW.days[year]=days[Math.max(0,Math.min(days.length-1,cwDayIndex(year,days)+Number(b.getAttribute('data-cw-day-step'))))].date;render();
 });
@@ -529,7 +563,17 @@ function cwDayBoard(days,pick=days.length-1){
  const monday=d=>dow(d.date)===1,tag=(d,k)=>[first(k)?'m':'',monday(d)?'monday':'',d.date===picked?'on':''].filter(Boolean).join(' ');
  const axis=`<svg class="cw-wide-axis" width="${AX}" height="${H}" viewBox="0 0 ${AX} ${H}" aria-hidden="true">${grid.map(f=>`<text x="${AX-8}" y="${(Y(max*f)+4.5).toFixed(1)}" text-anchor="end">${num(max*f)}건</text>`).join('')}</svg>`;
  let g=days.map((d,k)=>monday(d)&&d.date!==picked?`<rect class="cw-day-monday" x="${STEP*k}" y="${T-18}" width="${STEP}" height="${H-T+26}" rx="4"/>`:'').join('')
+  +`<rect class="cw-day-cross" x="0" y="${T-18}" width="${STEP}" height="${PH+18}" rx="4" opacity="0"/>`
   +grid.map(f=>`<line class="${f?'gl':'ax'}" x1="0" y1="${Y(max*f).toFixed(1)}" x2="${PW}" y2="${Y(max*f).toFixed(1)}"/>`).join('');
+ /* 마우스를 올렸을 때 보여 줄 그 날 숫자(말풍선) — cwDayTip 이 꺼내 쓴다. */
+ const n0=v=>cwKnown(v)?`${num(v)}건`:'—',gap=(a,b)=>cwKnown(a)&&cwKnown(b)?(a===b?'전날과 같음':`전날보다 ${a>b?'▲':'▼'} ${num(Math.abs(a-b))}건`):'';
+ const trow=(color,name,text,cls)=>`<div class="row${cls?' '+cls:''}"><span class="nm">${color?`<i style="background:${color}"></i>`:''}${esc(name)}</span><span class="nv">${esc(text)}</span></div>`;
+ CW.dayTip={};
+ days.forEach((d,k)=>{const p=k?days[k-1]:null,change=p?gap(d.total,p.total):'';
+  CW.dayTip[d.date]=`<b>${cwDayLabel(d.date)}${d.date===today?' · 오늘':''}</b>`+trow(c[0],'전체 문의',n0(d.total))
+   +(cwKnown(d.total)?trow('','그랜드썬',n0(d.gs),'sub')+trow('','SP',n0(d.sp),'sub')+trow('','유지에스',n0(d.ugs),'sub'):'')
+   +trow(c[1],'발전사업 문의',n0(d.power))+(cwKnown(d.power)?trow('','마케팅',n0(d.mk),'sub')+trow('','소개',n0(d.ref),'sub'):'')
+   +(change?trow('','전체 문의',change,'note'):'');});
  days.forEach((d,k)=>{
   if(d.date===picked)g+=`<rect class="cw-year-sel" x="${STEP*k}" y="${T-18}" width="${STEP}" height="${PH+18}" rx="4"/>`;
   if(first(k))g+=`<line class="cw-day-month" x1="${STEP*k}" y1="${T-22}" x2="${STEP*k}" y2="${H}"/><text class="cw-day-mlabel" x="${STEP*k+6}" y="${T-12}">${Number(d.date.slice(5,7))}월</text>`;
@@ -544,14 +588,19 @@ function cwDayBoard(days,pick=days.length-1){
  days.forEach((d,k)=>{const w=dow(d.date),off=w===0||w===6,on=d.date===picked,now=d.date===today,mon=w===1&&!on;
   g+=`<text class="cw-wide-x${on?' on':''}${mon?' monday':''}" x="${X(k).toFixed(1)}" y="${base+19}" text-anchor="middle">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}</text><text class="cw-wide-x cw-day-dow${off?' off':''}${on?' on':''}${mon?' monday':''}${now&&!on?' now':''}" x="${X(k).toFixed(1)}" y="${base+36}" text-anchor="middle">${now?'오늘':CW_WEEKDAY[w]}</text>`;});
  /* 날짜 칸을 누르면 그 날로 바뀐다(주차 그래프의 cw-wide-hit 과 같음). 맨 위에 그려야 눌린다. */
- days.forEach((d,k)=>{g+=`<rect class="cw-wide-hit" data-cw-day="${d.date}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"><title>${cwDayLabel(d.date)}${d.date===today?' · 오늘':''}</title></rect>`;});
+ days.forEach((d,k)=>{g+=`<rect class="cw-wide-hit" data-cw-day="${d.date}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"/>`;});
  const cell=(d,k,key)=>`<td class="${tag(d,k)}">${cwKnown(d[key])?num(d[key]):'<span class="easy-dim">—</span>'}</td>`;
  const rows=[['전체 문의','total',c[0]],['그랜드썬','gs',''],['SP','sp',''],['유지에스','ugs',''],['발전사업 문의','power',c[1]],['마케팅','mk',''],['소개','ref','']]
   .map(([name,key,color])=>`<tr class="${color?'main':'sub'}"><th scope="row">${color?`<i class="easy-key" style="background:${color}"></i>`:''}${esc(name)}</th>${days.map((d,k)=>cell(d,k,key)).join('')}</tr>`).join('');
- const head=`<tr><th scope="col">날짜</th>${days.map((d,k)=>`<th scope="col" class="${tag(d,k)}" data-cw-day="${d.date}" title="${cwDayLabel(d.date)} 보기">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}<small>${CW_WEEKDAY[dow(d.date)]}</small></th>`).join('')}</tr>`;
+ const head=`<tr><th scope="col">날짜</th>${days.map((d,k)=>`<th scope="col" class="${tag(d,k)}" data-cw-day="${d.date}">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}<small>${CW_WEEKDAY[dow(d.date)]}</small></th>`).join('')}</tr>`;
  const table=`<table class="cw-day-table" style="width:${AX+PW}px"><colgroup><col style="width:${AX}px"><col span="${N}" style="width:${STEP}px"></colgroup><thead>${head}</thead><tbody>${rows}</tbody></table>`;
  const legend=series.map(s=>`<span><i class="ln" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')+(days.some(monday)?'<span><i class="cw-day-monday-key"></i>월요일</span>':'');
- return `<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 날짜 보기" title="앞 날짜">◀</button><div class="cw-wide-scroll cw-day-scroll" data-cw-wide-focus="${Math.max(0,Math.min(N-1,pick))}" data-cw-wide-axis="${AX}" data-cw-wide-step-px="${STEP}"><div class="cw-day-chart">${axis}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="일자별 문의 · ${N}일 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div>${table}</div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 날짜 보기" title="최근 날짜">▶</button></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 날짜를 넘겨 봅니다 · 날짜를 누르면 그 날로 바뀝니다</span></div>`;
+ /* 고른 날 숫자 줄: 그래프 바로 위에 두어, 그래프 · 표에서 날짜를 눌렀을 때 화면을 올리지 않아도 그 날 숫자가 보인다. */
+ const sel=days[pick],strip=sel?`<div class="cw-day-pick" role="status"><b>${cwDayLabel(sel.date)}${sel.date===today?' · 오늘':''}</b>`
+  +`<span><i class="easy-key" style="background:${c[0]}"></i>전체 문의 <strong>${cwKnown(sel.total)?num(sel.total):'—'}</strong>${cwKnown(sel.total)?`건 <small>그랜드썬 ${n0(sel.gs)} · SP ${n0(sel.sp)} · 유지에스 ${n0(sel.ugs)}</small>`:''}</span>`
+  +`<span><i class="easy-key" style="background:${c[1]}"></i>발전사업 문의 <strong>${cwKnown(sel.power)?num(sel.power):'—'}</strong>${cwKnown(sel.power)?`건 <small>마케팅 ${n0(sel.mk)} · 소개 ${n0(sel.ref)}</small>`:''}</span>`
+  +(pick>0&&gap(sel.total,days[pick-1].total)?`<span class="chg">전체 문의 ${gap(sel.total,days[pick-1].total)}</span>`:'')+`</div>`:'';
+ return strip+`<div class="cw-wide cw-day-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 날짜 보기" title="앞 날짜">◀</button><div class="cw-wide-scroll cw-day-scroll" data-cw-wide-focus="${Math.max(0,Math.min(N-1,pick))}" data-cw-wide-axis="${AX}" data-cw-wide-step-px="${STEP}"><div class="cw-day-chart">${axis}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="일자별 문의 · ${N}일 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div>${table}</div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 날짜 보기" title="최근 날짜">▶</button><div class="tip cw-day-tip" role="status"></div></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 날짜를 넘겨 봅니다 · 날짜에 마우스를 올리면 그 날 숫자가 보이고, 누르면 그 날로 바뀝니다</span></div>`;
 }
 function cwDailyInquiry(){
  cwDailyLoad();

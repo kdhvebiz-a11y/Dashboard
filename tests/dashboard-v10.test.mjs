@@ -639,6 +639,17 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keep
   view.includes('<b>12월 합계</b><span>12월 1일 ~ 12/8 (화)</span>')&&view.includes('<div class="cw-tile-value">60<em>건</em>'),view.includes('발전사업 문의 4건 · 하루 평균 20건'),!/NaN|undefined|\\[object/.test(view+bar)].join(',');
  return board+'|'+picker+'|'+tiles;})()`),
  '1,0,7,7,true,true,3,true,1|true,true,true,true,true,true,true,2,2|true,true,true,true,true,true,true,true,true,true','일자별: 월요일 열 구분 · 날짜 고르기 · 고른 날 기준 숫자 칸');
+// 2026-12-10 일자별: 마우스로 날짜를 골라도 그 날 숫자가 보인다 — 올리면 말풍선(CW.dayTip) + 그 날 칸 표시, 누르면 그래프 위 「고른 날」 줄(화면은 맨 위로 튀지 않음).
+assert.equal(run(`(()=>{const keepP=V10.payload,keepD=CW.days,y=Number(DB.year);
+ const rec=(no,day,src)=>({no,year:y,cmo:12,inquiryDate:y+'-12-'+day,date:'',ct:src==='소개'?'소개':'진행',src,type:'발전사업 (토지)',corp:'그랜드썬'});
+ V10.payload={...V10.payload,yearData:{[y]:{records:[rec('12-0401','04','마케팅'),rec('12-0701','07','마케팅'),rec('12-0702','07','소개')]}},dailyInquiry:{at:'2026-12-09T00:00:00Z',errors:[],sheets:[{sheet:'x',year:y,month:12,days:[[4,10,9,1,0],[7,30,28,1,1]]}]}};
+ const days=cwDailyData(y,V10.payload,y+'-12-31'),board=cwDayBoard(days,1),tip=CW.dayTip[y+'-12-07']||'',first=CW.dayTip[y+'-12-04']||'';
+ V10.payload=keepP;CW.days=keepD;
+ return [board.includes('<div class="cw-day-pick" role="status"><b>12/7 (월)')&&board.includes('전체 문의 <strong>30</strong>건 <small>그랜드썬 28건 · SP 1건 · 유지에스 1건</small>')&&board.includes('발전사업 문의 <strong>2</strong>건 <small>마케팅 1건 · 소개 1건</small>')&&board.includes('<span class="chg">전체 문의 전날보다 ▲ 20건</span>'),
+  board.includes('class="cw-wide cw-day-wide"')&&board.includes('<div class="tip cw-day-tip" role="status"></div>')&&board.split('class="cw-day-cross"').length-1===1&&!board.includes('<title>'),
+  tip.includes('<b>12/7 (월)</b>')&&tip.includes('전체 문의</span><span class="nv">30건')&&tip.includes('그랜드썬</span><span class="nv">28건')&&tip.includes('발전사업 문의</span><span class="nv">2건')&&tip.includes('소개</span><span class="nv">1건')&&tip.includes('전날보다 ▲ 20건'),
+  !first.includes('전날'),typeof cwDayOf==='function'&&typeof cwDayPick==='function'&&cwDayOf(null)===null,!/NaN|undefined|\\[object/.test(board+tip)].join('|');})()`),
+ 'true|true|true|true|true|true','일자별: 마우스로 고른 날 숫자(말풍선 · 고른 날 줄)');
 // 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');

@@ -116,3 +116,21 @@ html[data-theme="dark"] .cw-day-table td.on,html[data-theme="dark"] .cw-day-tabl
 html[data-theme="dark"] .cw-day-monday{opacity:.2}
 html[data-theme="dark"] .cw-wide-plot .cw-wide-x.monday,html[data-theme="dark"] .cw-day-table thead th.monday:not(.on),html[data-theme="dark"] .cw-day-table thead th.monday:not(.on) small{fill:#6fd3a6;color:#6fd3a6}
 .cw-year-svg .cw-year-some{font-size:12.5px;stroke-width:3.4px}
+/* 일자별: 마우스로 고른 날 숫자 (2026-12-10) — 올리면 말풍선 + 그 날 칸 표시, 누르면 그래프 위 「고른 날」 줄 */
+.cw-day-wide{position:relative}
+.cw-day-cross{fill:var(--s1);fill-opacity:.13;pointer-events:none}
+.cw-day-tip{min-width:210px;font-size:13.5px;padding:10px 12px}.cw-day-tip b{font-size:14.5px;margin-bottom:6px}
+.cw-day-tip .row{padding:2px 0;gap:18px}.cw-day-tip .row .nm{display:inline-flex;align-items:center;gap:7px;color:var(--ink);font-weight:700}
+.cw-day-tip .row .nv{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.cw-day-tip .row.sub .nm{padding-left:15px;color:var(--ink2);font-weight:500}.cw-day-tip .row.sub .nv{font-weight:600;color:var(--ink2)}
+.cw-day-tip .row.note{margin-top:5px;padding-top:5px;border-top:1px dashed var(--grid)}.cw-day-tip .row.note .nm{color:var(--muted);font-weight:500}.cw-day-tip .row.note .nv{font-weight:700;color:var(--ink2)}
+.cw-day-table tbody td{cursor:pointer}
+.cw-day-table td.hov{box-shadow:inset 0 0 0 999px rgba(35,100,210,.1)}
+.cw-day-table thead th.hov{box-shadow:inset 0 -3px 0 var(--s1),inset 0 0 0 999px rgba(35,100,210,.1)}
+.cw-day-pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 24px;margin:0 0 12px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--s1) 30%,var(--surface));border-left:4px solid var(--s1);border-radius:10px;background:color-mix(in srgb,var(--s1) 6%,var(--surface));font-size:14.5px;color:var(--ink2)}
+.cw-day-pick>b{font-size:16.5px;font-weight:800;color:var(--s1)}
+.cw-day-pick strong{font-size:21px;font-weight:800;color:var(--ink);margin-left:5px;font-variant-numeric:tabular-nums}
+.cw-day-pick small{font-size:13.5px;color:var(--ink2);margin-left:7px}
+.cw-day-pick .easy-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cw-day-pick .chg{font-size:13.5px;color:var(--ink2);margin-left:auto}
+@media print{.cw-day-tip{display:none}}
