@@ -31,7 +31,7 @@ function cwReportMonths(year){
 /* 미팅실적 화면들(미팅 현황 · 담당자별 실적): 조회 바의 주차 기간을 미팅 기준(금~목)으로 적는다. */
 const cwMeetSect=sect=>['meetExe','owner'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
 /* 계약 화면: 조회 바의 주차 기간을 계약 기준(금~목)으로 적는다. */
-const cwContractSect=sect=>(sect||(typeof state!=='undefined'&&state?state.sect:''))==='contract';
+const cwContractSect=sect=>['contract','contractTeam','contractBiz'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
 function cwThisWeek(year){return Math.max(1,Math.min(cwWeekCount(year),1+Math.floor((Date.parse(v10Today())-Date.parse(cwWeekOne(year)))/604800000)));}
 function cwSelected(year){const saved=Number(CW.weeks[year]);if(saved>=1&&saved<=cwWeekCount(year))return saved;return Math.max(1,Math.min(cwWeekCount(year),1+Math.floor((Date.parse(v10Today())-Date.parse(cwWeekOne(year)))/604800000)));}
 function cwPeriod(raw,year,month){

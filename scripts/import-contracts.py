@@ -80,11 +80,14 @@ def parse_date(v):
 
 def read_rows(ws, year, fname, records, issues):
     """한 상세 시트의 계약 행을 읽는다. 열: B NO, C 유입유형, D 설치유형, F 계약일, G 월, H 주, I 용량, J 금액(VAT 제외),
-    M 컨설팅, N 담당자, O 발전소명, Q 지역, R 설치장소, S 시공사, T 상담번호, U 유입, Y 상태.
+    M 컨설팅, N 담당자, O 발전소명, Q 지역, R 설치장소, S 시공사, T 상담번호, U 유입, 상태(머리글로 찾음).
     G 월 · H 주 = 보고 월 · 그 달 몇 주차(금~목 주차, 정리base 주차 표와 같은 칸). 계약일로 다시 계산하지 않는다 — 원장에 적힌 값이 기준이다."""
     sheet = ws.title
     business = DETAIL_RX.sub('', sheet).strip()
-    for row_no, row in enumerate(ws.iter_rows(min_row=3, max_col=25, values_only=True), start=3):
+    # 상태 칸은 해마다 자리가 다르다(2025 = X열, 2026 = Y열 — 2026 에 「프로모션」 칸이 하나 끼었다). 머리글(2행)에서 '상태'를 찾아 쓴다. 못 찾으면 Y열.
+    head = [re.sub(r'\s+', '', text(c)) for c in next(ws.iter_rows(min_row=2, max_row=2, max_col=30, values_only=True), [])]
+    status_ix = head.index('상태') if '상태' in head else ord('Y') - ord('A')
+    for row_no, row in enumerate(ws.iter_rows(min_row=3, max_col=30, values_only=True), start=3):
         col = lambda letter: row[ord(letter) - ord('A')] if ord(letter) - ord('A') < len(row) else None
         rid = f'{year}:{sheet}:{row_no}'
         plant = text(col('O'))
@@ -100,7 +103,7 @@ def read_rows(ws, year, fname, records, issues):
             issues.append({'id': rid, 'message': '계약일 형식 확인', 'value': text(raw_date)})
         month = num(col('G'))
         week = num(col('H'))
-        status = text(col('Y')) or '미기재'
+        status = text(row[status_ix] if status_ix < len(row) else None) or '미기재'
         category = re.sub(r'\s*\(.*?\)\s*', '', text(col('C'))).strip() or '미분류'
         records.append({
             'id': rid, 'file': fname, 'sheet': sheet, 'row': row_no, 'reportYear': year,
@@ -247,10 +250,14 @@ def main(argv):
         if not weeks:
             print(f"{s['name']}: 정리base 주차 표를 찾지 못했습니다 — 주차별 계약은 계약일(금~목)로 셉니다")
             continue
-        mine = [r for r in data['records'] if r['reportYear'] == s['reportYear'] and not r['cancelled']]
-        diff = [w for w in weeks if abs(sum(r['capacity'] or 0 for r in mine if r['reportMonth'] == w['month'] and r['reportWeek'] == w['nth']) - w['capacity']) > 0.01]
+        every = [r for r in data['records'] if r['reportYear'] == s['reportYear']]
+        mine = [r for r in every if not r['cancelled']]
+        slot = lambda rows, w: sum(r['capacity'] or 0 for r in rows if r['reportMonth'] == w['month'] and r['reportWeek'] == w['nth'])
+        diff = [w for w in weeks if abs(slot(mine, w) - w['capacity']) > 0.01]
+        only_cancel = [w for w in diff if abs(slot(every, w) - w['capacity']) <= 0.01]
         lost = [r for r in mine if not any(r['reportMonth'] == w['month'] and r['reportWeek'] == w['nth'] for w in weeks)]
-        print(f"{s['name']}: 주차 {len(weeks)}개({weeks[0]['start']} ~ {weeks[-1]['end']}) · 정리base 주차 합계와 다른 주 {len(diff)}개 · 주차 표에 없는 행 {len(lost)}개"
+        print(f"{s['name']}: 주차 {len(weeks)}개({weeks[0]['start']} ~ {weeks[-1]['end']}) · 정리base 주차 합계와 다른 주 {len(diff)}개"
+              + (f"(그중 {len(only_cancel)}개는 정리base 가 취소 행을 넣어 더한 차이)" if only_cancel else '') + f" · 주차 표에 없는 행 {len(lost)}개 · 취소 {len(every) - len(mine)}행"
               + ''.join('\n  · ' + w for w in s.get('weekWarnings') or []))
     print(f"날짜 오류 {len(data['issues'])}건 · JSON {OUT_JSON.stat().st_size:,} bytes · 비밀값 {len(b64):,} chars "
           f"({'OK' if len(b64) < 48000 else '48KB 초과 — GitHub 비밀값 한도'})")

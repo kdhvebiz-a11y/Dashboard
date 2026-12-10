@@ -367,9 +367,13 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
  run("CW.unit=null;state.sect='goal'");
 }
 // 계약 자료는 파일마다 바뀌므로 숫자를 고정하지 않고, 원장이 요약표(정리base 월별 집계)와 맞는지로 검사한다.
-const contractSource=JSON.parse(run('JSON.stringify(CONTRACT_DATA.sources[0])'));
-const contractTotal=Number(run('CONTRACT_DATA.records.length'));
-assert.ok(contractTotal>0&&contractSource.rows===contractTotal,'source row count matches the ledger');
+// 2026-12-10: 계약 파일이 여러 해(2025 · 2026 …) 들어 있다. 화면의 해(DB.year)에 맞는 파일과 그 해의 행으로 견준다(취소 행은 화면 숫자에서 빠진다).
+const contractSource=JSON.parse(run('JSON.stringify(CONTRACT_DATA.sources.find(s=>Number(s.reportYear)===Number(DB.year)))'));
+const contractYearRows=Number(run('CONTRACT_DATA.records.filter(r=>r.reportYear===Number(DB.year)).length'));
+const contractTotal=Number(run('CONTRACT_DATA.records.filter(r=>r.reportYear===Number(DB.year)&&!r.cancelled).length'));
+assert.ok(contractTotal>0&&contractSource.rows===contractYearRows,'source row count matches the ledger');
+assert.equal(run('CONTRACT_DATA.sources.reduce((t,s)=>t+s.rows,0)'),run('CONTRACT_DATA.records.length'),'every record belongs to one source file');
+assert.equal(run('new Set(CONTRACT_DATA.sources.map(s=>s.reportYear)).size'),run('CONTRACT_DATA.sources.length'),'one contract file per year');
 assert.ok(/^\d{4}년_RPS프로젝트_\d{4}-\d{2}-\d{2}\.xlsx$/.test(contractSource.name),'source is the RPS workbook');
 // 날짜 형식 오류 목록은 원본 파일에 따라 달라진다(10-06 파일 '26.26.29' 1건, 10-27 파일 0건) — 모양만 검사.
 assert.ok(Array.isArray(JSON.parse(run('JSON.stringify(CONTRACT_DATA.issues)'))),'issues list exists');
@@ -389,7 +393,44 @@ assert.ok(Math.abs(run(`contractAggregate([${lastMonth.month}],{basis:"date"}).c
 assert.ok(run("contractView().includes('카카오맵에서 위치 보기')"));
 assert.ok(Number(run('CONTRACT_DATA.issues.length'))===0||run("contractView().includes(CONTRACT_DATA.issues[0].value)"),'date issues, when present, are listed on the contract page');
 // 월별 마케팅·소개 계약 비율: 직영을 마케팅(U열 '그 외')·소개로 나누고, 직영+외주+입찰(+유형 미기재)이 전체 건수와 맞아야 한다.
-assert.ok(run("contractView().includes('월별 마케팅 · 소개 계약 비율')"),'contract page shows the marketing/referral split');
+// 2026-12-10: 계약실적을 하위 탭 3개로 나눴다 — 계약 현황 · 팀별 실적 · 사업형태별 실적. 있던 내용은 없애지 않고 자리만 옮겼다.
+assert.equal(run("JSON.stringify(EASY_MENU.find(x=>x.k==='contracts').items)"),JSON.stringify([['contract','계약 현황'],['contractTeam','팀별 실적'],['contractBiz','사업형태별 실적']]),'계약실적 has three sub tabs');
+assert.equal(run("['contract','contractTeam','contractBiz'].map(easyMenuGroup).join()"),'contracts,contracts,contracts');
+assert.equal(run("['contractTeam','contractBiz'].every(k=>SECTIONS.some(s=>s.k===k)&&CW_UNIT.includes(k)&&cwContractSect(k)&&typeof VIEWS[k]==='function')"),true,'new tabs are real sections with the unit buttons and the Fri~Thu week bar');
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JSON.stringify(contractFilter),keepPick=JSON.stringify(CT.pick),keepMetric=CT.metric,y=Number(DB.year),nowM=Number(v10Today().slice(5,7));
+ const bad=h=>/NaN|undefined|\\[object/.test(h),set=(unit,extra)=>{Object.assign(state,{mode:unit==='year'?'all':unit==='quarter'?'quarter':'month',months:unit==='month'||unit==='week'?[nowM]:[],quarters:unit==='quarter'?[qOf(nowM)]:[]},extra||{});CW.unit=unit;};
+ const out=[];
+ /* ① 계약 현황: 옮긴 것은 빠지고, 목록은 접혀 있고(조건이 걸리면 펼침), 월 15MW 선 · 년도별 비교가 붙는다 */
+ set('month');state.sect='contract';const st=VIEWS.contract();
+ out.push(st.includes('<h2>계약 현황</h2>')&&st.includes('계약 건수 추세')&&st.includes('월별 목표 대비 계약 달성')&&st.includes('카카오맵에서 위치 보기')&&!st.includes('월별 마케팅 · 소개 계약 비율')&&!st.includes('사업 분류별 계약')&&!st.includes('미팅 담당자별 계약')&&!st.includes('팀별 목표 달성'));
+ out.push(st.includes('<details class="easy-details ct-list-fold"><summary>계약 상세 목록 · ')&&st.includes('점선 = 월 15MW'));
+ contractFilter.query='가';const scoped=VIEWS.contract();contractFilter.query='';out.push(scoped.includes('<details class="easy-details ct-list-fold" open>'));
+ set('year');const stYear=VIEWS.contract();out.push(ctYears().length<2||(stYear.includes('년도별 계약 비교')&&stYear.includes('월별 계약 용량 · 해마다 겹쳐 보기')&&stYear.includes('<b>'+y+'년</b>')));
+ /* ② 팀별 실적 */
+ set('month');state.sect='contractTeam';const team=VIEWS.contractTeam();
+ out.push(team.includes(' 팀별 계약 실적</h2>')&&(team.includes('팀별 목표 달성')||team.includes('팀별 요약'))&&team.includes('팀별 월 흐름')&&team.includes('월 × 팀')&&team.includes('월별 마케팅 · 소개 계약 비율')&&team.includes('미팅 담당자별 계약')&&!team.includes('사업 분류별 계약'));
+ out.push(team.includes('data-ct-metric="capacity" class="on"')&&team.includes('data-ct-pick="team|직영"')&&team.includes('class="cw-wide-hit" data-cw-month="1"')&&team.includes('<tr class="ct-total"><th>전체</th>'));
+ /* ③ 사업형태별 실적 */
+ state.sect='contractBiz';const biz=VIEWS.contractBiz();
+ out.push(biz.includes(' 사업형태별 계약 실적</h2>')&&biz.includes('사업형태별 요약')&&biz.includes('사업형태별 월 흐름')&&biz.includes('월 × 사업형태')&&biz.includes('사업 분류별 계약')&&biz.includes('사업형태별 계약')&&!biz.includes('월별 마케팅 · 소개 계약 비율'));
+ out.push(biz.includes('data-ct-pick="biz|한전 판매"')&&biz.includes('data-ct-pick="biz|자가"')&&biz.includes('<h4><i></i>한전 판매</h4>')&&biz.includes('<h4><i></i>기타</h4>'));
+ /* 단위 넷 모두 · 고르기 */
+ const units=[];for(const k of ['contractTeam','contractBiz'])for(const u of ['year','quarter','month','week']){set(u);state.sect=k;const h=VIEWS[k]();units.push(!bad(h)&&h.includes(u==='year'?'년도 흐름':u==='quarter'?'분기 흐름':u==='week'?'주차 흐름':'월 흐름')&&h.includes(u==='week'?'금~목 · 보고 주차':'계약 원장 연도·보고 월'));}
+ out.push(units.every(Boolean));
+ set('year');state.sect='contractBiz';const bizYear=VIEWS.contractBiz();out.push(ctYears().length<2||(bizYear.includes('<th class="ct-sum">전년 대비</th>')&&bizYear.includes(y+'년 사업형태별 월 흐름')));
+ set('month');CT.pick.team=['외주'];CT.metric='count';state.sect='contractTeam';const one=VIEWS.contractTeam();
+ out.push(one.includes('data-ct-pick="team|외주" style="--chip:'+V10.colors[1]+'"')&&one.includes('class="on" data-ct-pick="team|외주"')&&one.includes('data-ct-metric="count" class="on"')&&!one.includes('class="on" data-ct-pick="team|*"'));
+ out.push(!bad(st+scoped+stYear+team+biz+bizYear+one));
+ Object.assign(state,JSON.parse(keepS));CW.unit=keepU;Object.assign(contractFilter,JSON.parse(keepF));CT.pick=JSON.parse(keepPick);CT.metric=keepMetric;
+ return out.join('|');})()`),Array(12).fill('true').join('|'),'계약 현황 · 팀별 실적 · 사업형태별 실적: 자리 옮김 · 네 단위 · 칩과 단추');
+/* 숫자: 분류로 나눠도 빠지는 행이 없다(분류 합 = 전체), 사업형태 큰 묶음은 시트 이름으로 정한다, 주차 칸은 금~목 보고 주차 */
+assert.equal(run(`(()=>{const y=Number(DB.year),rows=ctYearRows(y),sum=list=>Math.round(v10Sum(list,'capacity')*1000);
+ return ['team','biz'].map(kind=>{const K=CT_KINDS[kind],names=ctGroups(kind,rows).map(g=>g[0]);return sum(rows)===names.reduce((t,n)=>t+sum(rows.filter(r=>K.of(r)===n)),0)&&rows.every(r=>names.includes(K.of(r)));}).join()
+  +'|'+['발전사업','자가소비','환경부사업','PPA 사업','리스사업','임대사업','기타','협력사 EPC','프로젝트'].map(b=>ctBizGroup({business:b})).join()
+  +'|'+(()=>{const keepU=CW.unit,keepS=JSON.stringify(state);CW.unit='week';const C=ctCols('week'),w=cwSelected(y),same=C.cols.every((c,k)=>!c.rows||c.rows.length===cwContractWeek(cwRange(y,k+1)).count);Object.assign(state,JSON.parse(keepS));CW.unit=keepU;return same&&C.attr==='data-cw-week'&&C.selected[0]===w;})()
+  +'|'+(()=>{const C=ctCols('month');return C.cols.length===12&&C.cols.filter(c=>c.rows).reduce((t,c)=>t+c.rows.length,0)===rows.filter(r=>r.reportMonth).length;})();})()`),
+ 'true,true|한전 판매,자가,자가,자가,자가,임대,기타,기타,기타|true|true','분류 합 = 전체 · 사업형태 묶음 · 주차 = 금~목 보고 주차 · 월 칸 합 = 그 해 전체');
+assert.ok(run("(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.mode='month';state.months=[1];CW.unit='month';state.sect='contractTeam';const h=VIEWS.contractTeam();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;return h.includes('월별 마케팅 · 소개 계약 비율');})()"),'팀별 실적 shows the marketing/referral split (moved from the contract page)');
 assert.equal(run(`(()=>{const y=Number(DB.year),rows=CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.reportYear===y);const html=contractSourceSplit([{label:'연간',months:[1,2,3,4,5,6,7,8,9,10,11,12]}]);if(!rows.length)return html==='';
  const direct=rows.filter(r=>r.category==='직영'),mk=direct.filter(r=>r.source==='그 외').length,ref=direct.filter(r=>r.source==='소개').length;
  return html.includes('>'+mk.toLocaleString('ko-KR')+'건</b>')&&html.includes('>'+ref.toLocaleString('ko-KR')+'건</b>')&&html.includes('<td class="ct-src-all"><b>'+rows.length.toLocaleString('ko-KR')+'건</b>');})()`),true,'split counts reconcile with the ledger');

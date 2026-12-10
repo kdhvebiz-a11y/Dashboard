@@ -2,7 +2,7 @@
 const EASY_NAV=[
  {k:'inquiry',label:'문의 · 미팅 전환',sub:'들어온 문의의 후속 성과'},
  {k:'meetExe',label:'미팅 현황',sub:'선택한 달에 진행한 미팅'},
- {k:'contract',label:'실제 계약 실적',sub:'RPS 계약 · 용량 · 위치'},
+ {k:'contract',label:'계약 현황',sub:'RPS 계약 · 용량 · 위치'},
  {k:'owner',label:'담당자별 실적',sub:'현장 · 컨설팅 담당'},
  {k:'source',label:'지역 · 용량 · 법인',sub:'어느 지역·용량·법인의 문의인가'},
  {k:'goal',label:'목표 관리',sub:'목표와 남은 실적'},
@@ -17,7 +17,7 @@ const EASY_MENU=[
  {k:'summary',label:'주간 현황',sub:'이번 주 문의와 미팅',open:'weekly',items:[]},
  {k:'inquiries',label:'문의 · 상담',sub:'문의 유입부터 미팅 전환까지',open:'inquiry',items:[['inquiry','문의 · 미팅 전환'],['bizType','사업형태 · 법인'],['region','지역'],['capacity','용량']]},
  {k:'meetings',label:'미팅실적',sub:'사업주 미팅과 담당자 성과',open:'meetExe',items:[['meetExe','미팅 현황'],['owner','담당자별 실적']]},
- {k:'contracts',label:'계약실적',sub:'계약 건수 · 용량 · 위치',open:'contract',items:[['contract','실제 계약 실적']]},
+ {k:'contracts',label:'계약실적',sub:'계약 건수 · 용량 · 위치',open:'contract',items:[['contract','계약 현황'],['contractTeam','팀별 실적'],['contractBiz','사업형태별 실적']]},
  {k:'goals',label:'목표관리',sub:'목표와 남은 실적',open:'goal',items:[['goal','목표 관리']]},
  {k:'presentation',label:'실적발표',sub:'월간 · 연간 발표',open:'presentation',items:[]},
  {k:'salesMeeting',label:'영업회의 자료',sub:'주간 영업회의 보고',open:'salesMeeting',items:[]},
@@ -30,7 +30,7 @@ const easyMenuGroup=k=>{
  if(k==='followup')return 'followups';
  if(['inquiry','meetCoh','consScore','bizType','corpFunnel','source','corp','region','capacity'].includes(k))return 'inquiries';
  if(['meetExe','cons','owner','records'].includes(k))return 'meetings';
- if(k==='contract')return 'contracts';
+ if(['contract','contractTeam','contractBiz'].includes(k))return 'contracts';
  if(k==='goal')return 'goals';
  if(['report','insight','presentation'].includes(k))return 'presentation';
  if(k==='salesMeeting')return 'salesMeeting';

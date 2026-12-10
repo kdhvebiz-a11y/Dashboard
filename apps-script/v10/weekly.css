@@ -147,3 +147,56 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 /* 목표관리 주차 표: 기간 칸에 문의(월~금)와 미팅·계약(금~목) 기간을 나란히 적는다(2026-12-10: 주차 기간은 항목마다 다르다). */
 .main .gb-weeks table td.gb-week-span{width:230px;text-align:left;font-variant-numeric:tabular-nums;line-height:1.35}
 .gb-week-span span{display:block;white-space:nowrap}.gb-week-span small{display:inline-block;min-width:62px;margin-right:6px;font-size:11.5px;color:var(--muted)}
+/* 계약실적 하위 탭(계약 현황 · 팀별 실적 · 사업형태별 실적 — 2026-12-10). */
+.ct-flow-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 10px}.ct-flow-head .biz-chips{margin:0}
+.ct-metric button{padding:7px 14px;font-size:14px;font-weight:700}
+.ct-cards{gap:12px}
+.ct-card .ct-card-main{display:flex;align-items:baseline;gap:10px;margin:2px 0 8px}.ct-card .ct-card-main b{font-size:26px;font-weight:800;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}.ct-card .ct-card-main span{font-size:15px;font-weight:700;color:var(--ink2)}
+.ct-card .ct-card-share{display:block;margin-top:5px;font-size:12.5px;color:var(--muted)}
+.ct-card .ct-card-prev{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-size:12.5px;color:var(--ink2)}.ct-card .ct-card-prev em{font-style:normal;font-weight:800}
+.ct-up{color:#0e7a55}.ct-down{color:#c0392b}
+.ct-card-subs{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px dashed var(--border);display:grid;gap:4px}
+.ct-card-subs li{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:baseline;font-size:13px;color:var(--ink2)}.ct-card-subs li b{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}.ct-card-subs li small{min-width:34px;text-align:right;color:var(--muted);font-size:12px}
+@media(max-width:1100px){.ct-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.ct-matrix{border:1px solid color-mix(in srgb,var(--ink2) 30%,var(--surface));border-radius:12px;background:var(--surface);overflow:hidden}
+.ct-matrix .tblwrap{border:0;border-radius:0;margin:0}
+.main .ct-matrix .tblwrap table{width:100%;min-width:980px!important;table-layout:fixed;border-collapse:collapse}
+.ct-matrix.by-year .tblwrap table{min-width:0!important}
+.main .ct-matrix .tblwrap :is(th,td){padding:8px 5px;text-align:center;white-space:nowrap;font-size:14px;line-height:1.25;border-bottom:1px solid color-mix(in srgb,var(--ink2) 13%,var(--surface))}
+.main .ct-matrix .tblwrap thead th{background:color-mix(in srgb,var(--ink2) 6%,var(--surface));font-size:14px;font-weight:700;color:var(--ink)}
+.ct-matrix thead th small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:-.02em}
+.main .ct-matrix .tblwrap :is(th,td):first-child{width:150px;text-align:left!important;padding-left:16px;font-weight:800;font-size:15px;color:var(--ink)}
+.ct-matrix .easy-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.ct-matrix.by-year .tblwrap :is(th,td):first-child{width:190px}
+.ct-matrix td b{display:block;font-size:15px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.ct-matrix td small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.ct-matrix.by-year td b{font-size:19px}.ct-matrix.by-year td small{font-size:13px}
+.main .ct-matrix.by-year .tblwrap :is(th,td).ct-sum{width:230px}.ct-matrix.by-year tr.ct-sub td b{font-size:14px}.ct-matrix.by-year tr.ct-sub td small{font-size:12px}
+.ct-matrix td b em,.ct-years td b em{font-style:normal}
+.ct-matrix .ct-wait{opacity:.5}
+.main .ct-matrix .tblwrap tr.ct-sub :is(th,td){background:color-mix(in srgb,var(--ink2) 3%,var(--surface));padding-top:5px;padding-bottom:5px}
+.main .ct-matrix .tblwrap tr.ct-sub th{font-weight:500;font-size:13px;color:var(--ink2);padding-left:32px}.ct-matrix tr.ct-sub td b{font-size:13px;font-weight:650;color:var(--ink2)}.ct-matrix tr.ct-sub td small{font-size:11px}
+.main .ct-matrix .tblwrap :is(th,td).ct-sum{width:118px;background:color-mix(in srgb,var(--s1) 7%,var(--surface));border-left:2px solid color-mix(in srgb,var(--s1) 30%,var(--surface))}
+.main .ct-matrix .tblwrap tr.ct-total :is(th,td){background:#1f3f6e!important;color:#fff!important;border:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.ct-matrix tr.ct-total td b{color:#fff}.ct-matrix tr.ct-total .ct-up{color:#8df3c6}.ct-matrix tr.ct-total .ct-down{color:#ffb4a8}.ct-matrix tr.ct-total td small,.ct-matrix tr.ct-total .easy-dim{color:#cfe0f8!important}.main .ct-matrix .tblwrap tr.ct-total th{letter-spacing:.04em}
+.ct-matrix :is(th,td)[data-cw-week],.ct-matrix :is(th,td)[data-cw-month],.ct-matrix :is(th,td)[data-cw-quarter],.ct-matrix :is(th,td)[data-cw-year]{cursor:pointer}
+.main .ct-matrix .tblwrap :is(th,td).on{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1)}
+.main .ct-matrix .tblwrap thead th.on{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1),inset 0 2px 0 var(--s1);color:var(--s1)}
+.main .ct-matrix .tblwrap tr:not(.ct-total):not(.ct-sub) td.on{background:color-mix(in srgb,var(--s1) 7%,var(--surface))}
+.ct-years tr.on td{background:color-mix(in srgb,var(--s1) 7%,var(--surface))}.ct-years td small{color:var(--muted);font-size:12px;margin-left:4px}
+/* 기간 × 분류 표: 마우스를 올린 기간의 칸 전체에 옅은 띠(누르면 그 기간으로 바뀐다). */
+.main .ct-matrix table:has(:is(th,td):nth-child(2)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(2):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(3)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(3):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(4)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(4):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(5)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(5):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(6)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(6):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(7)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(7):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(8)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(8):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(9)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(9):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(10)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(10):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(11)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(11):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(12)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(12):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(13)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(13):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .ct-matrix table:has(:is(th,td):nth-child(14)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(14):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.ct-list-fold>summary{font-weight:700}
+html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{color:#ff9a8f}
+@media print{.ct-flow-head{display:none}.main .ct-matrix .tblwrap table{min-width:0!important}}

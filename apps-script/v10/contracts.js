@@ -138,25 +138,30 @@ function contractSourceSplit(axis){
  const chart=v10Line('직영 계약 유입 추세 · 마케팅 / 소개','직영 계약 건수를 마케팅(원본 유입 「그 외」)과 소개로 나눈 월별 흐름',axis,[{name:'마케팅',color:mkColor,values:groups.map(g=>g.t.mk.n)},{name:'소개',color:refColor,values:groups.map(g=>g.t.ref.n)}]);
  return '<div class="ct-src-wrap">'+chart+v10Panel('월별 마케팅 · 소개 계약 비율',`원본 유입(U열) 기준 · 소개는 직영 계약에만 있어 직영 안에서 비율을 냅니다 · 마케팅 = 유입 「그 외」 · 비율은 직영 합계 대비 · 외주·입찰은 건수만 함께 표시${contractFilter.source!=='전체'?' · 이 표는 유입 조건을 적용하지 않습니다':''}`,table).replace('<section class="v10-panel">','<section class="v10-panel ct-src-panel">')+'</div>';
 }
+/* 계약 현황(계약실적의 첫 탭 — 2026-12-10 탭 3개로 나눔): 요약 · 목표 달성 · (년도별) 해끼리 비교 · 추세 · 월별 목표 대비 달성 · 계약 목록(접어 둠).
+   팀별 목표 달성 · 월별 마케팅/소개 비율 · 미팅 담당자별 계약은 「팀별 실적」으로, 사업 분류별 · 사업형태별 계약은 「사업형태별 실적」으로 옮겼다(contract-tabs.js).
+   계약 조건(조건 바)은 지금처럼 맨 위에 두고 이 화면의 요약 · 추세 · 목록에 같이 걸린다. 목록은 접어 두되 조건이나 검색이 걸려 있으면 펼쳐서 보여 준다. */
 function contractView(){
  const a=contractAggregate(selMonths()),axis=easyTrendAxis(),vals=axis.map(g=>contractAggregate(g.months));
- const report=contractFilter.basis==='report';
  const all=CONTRACT_DATA.records.filter(r=>r.reportYear===Number(DB.year)||r.date?.startsWith(DB.year+'-'));
  const filters=[['business','사업형태'],['source','유입'],['consultant','컨설팅 담당'],['owner','현장 담당'],['corporation','시공사'],['region','지역']];
  const issues=CONTRACT_DATA.issues.map(x=>{const r=CONTRACT_DATA.records.find(r=>r.id===x.id);return [esc(r?.sheet||''),r?.row||'',esc(r?.plant||''),esc(x.message),esc(x.value)];});
  const partial=!CONTRACT_DATA.sources.some(s=>s.reportYear===Number(DB.year));
- return easyLead('실제 계약 실적','RPS 계약 원장을 기준으로 계약 건수·용량·공사금액·설치 위치를 확인합니다.',contractBasisLabel())
+ const scoped=filters.some(([k])=>contractFilter[k]!=='전체')||!!contractFilter.query;
+ /* 월 15MW 기준선(2026-12-10 사용자: "150MW 의 준공 목표 · 매월 15MW"): 달마다 한 점이면 15MW, 분기마다 한 점이면 45MW. 준공일 자료는 없어서 계약 용량과 견주는 선이다. */
+ const per=axis.length&&axis.every(g=>g.months.length===1)?1:axis.length&&axis.every(g=>g.months.length===3)?3:0,rule=per?{rule:{value:15000*per,label:per===1?'월 15MW':'분기 45MW'}}:{};
+ const byYear=typeof cwUnit==='function'&&cwUnit('contract')==='year';
+ const goal=contractGoalProgress();
+ return easyLead('계약 현황','RPS 계약 원장을 기준으로 계약 건수·용량·공사금액·설치 위치를 확인합니다. 팀별 · 사업형태별 실적은 왼쪽 계약실적 아래 탭에 있습니다.',contractBasisLabel())
  +contractControls(all,filters)
  +(partial?'<div class="v10-callout">선택 연도의 전체 계약 파일이 없습니다. 다른 연도 원장에 포함된 계약만 표시되므로 연간 전체 실적으로 사용하지 마세요.</div>':'')
- +contractKpis(a)+(contractTeamGoals()||(contractGoalProgress()?v10Panel('실제 계약 목표 달성','선택 기간과 연간 계약 용량',contractGoalProgress()):''))
+ +contractKpis(a)+(goal?v10Panel('실제 계약 목표 달성','선택 기간과 연간 계약 용량',goal):'')
  +`<p class="v10-note">계약서 수가 아닌 발전소별 원장 행을 셉니다. 동일 상담번호의 여러 발전소를 합치지 않습니다. 취소 ${a.cancelled}건 제외. 계약일이 과거 연도이거나 형식 오류여도 ${DB.year}년 원장과 보고 월이 있으면 ${DB.year}년 실적에 포함합니다.</p>`
- +contractMonthlyGoalTable()
- +contractSheetTable(a.rows)
- +`<div class="v10-grid">${v10Line('계약 건수 추세',contractBasisLabel()+' 기준',axis,[{name:'계약',color:V10.colors[4],values:vals.map(x=>x.count)}])}${v10Line('계약 용량 추세','원본 계약용량 · 단위 kWp',axis,[{name:'계약 용량',color:V10.colors[3],values:vals.map(x=>x.capacity)}],'kWp')}</div>`
+ +(byYear&&typeof ctYearCompare==='function'?ctYearCompare():'')
+ +`<div class="v10-grid">${v10Line('계약 건수 추세',contractBasisLabel()+' 기준',axis,[{name:'계약',color:V10.colors[4],values:vals.map(x=>x.count)}])}${v10Line('계약 용량 추세',`원본 계약용량 · 단위 kWp${per?` · 점선 = ${per===1?'월 15MW':'분기 45MW'}(연 150MW 를 나눠 본 기준)`:''}`,axis,[{name:'계약 용량',color:V10.colors[3],values:vals.map(x=>x.capacity)}],'kWp',rule)}</div>`
  +v10Line('공사금액 추세','VAT 제외 · 금액 기재분만 합산',axis,[{name:'공사금액',color:V10.colors[0],values:vals.map(x=>x.amount===null?null:x.amount/100000000)}],'억원')
- +contractSourceSplit(axis)
- +`<div class="v10-grid">${v10Panel('미팅 담당자별 계약','원본 N열 담당자(미팅)',v10Table(['담당자','건수','용량','공사금액'],contractGroup(a.rows,'owner')))}${v10Panel('사업형태별 계약','사업별 상세 시트 기준',v10Table(['사업형태','건수','용량','공사금액'],contractGroup(a.rows,'business')))}</div>`
- +v10Panel('계약 상세와 위치',`${a.rows.length}행 · 주소 기반 지도 검색 링크이며 현장 좌표를 검증한 것은 아닙니다.`,contractTable(a.rows))
+ +contractMonthlyGoalTable()
+ +`<details class="easy-details ct-list-fold"${scoped?' open':''}><summary>계약 상세 목록 · ${a.rows.length}행 (펼치려면 클릭)</summary>${v10Panel('계약 상세와 위치',`${a.rows.length}행 · 주소 기반 지도 검색 링크이며 현장 좌표를 검증한 것은 아닙니다.`,contractTable(a.rows))}</details>`
  +`<details class="easy-details"><summary>계약 원본 확인 · 확인 필요 ${issues.length}건 / 요약 대조</summary>${v10Table(['시트','행','발전소','확인 항목','원본 값'],issues)}${v10Table(['원본 파일','상세 행 수','요약표 건수','상세 용량','요약 용량','상세 공사금액','요약 공사금액'],CONTRACT_DATA.sources.map(s=>[esc(s.name),s.rows,v10Number(s.control.count),capS(s.detailCapacity),capS(s.control.capacity||0),contractMoney(s.detailAmount),contractMoney(s.control.amount??null)]))}<p>집계표의 수식 결과와 상세 원장에 차이가 있어도 원본을 수정하거나 행을 임의 삭제하지 않습니다. 파일명 날짜는 실제 계약일이나 데이터 마감일로 사용하지 않습니다.</p></details>`;
 }
 function contractReport(){const a=contractAggregate(selMonths(),{filtered:false});return v10Panel('실제 계약 실적','계약 원장 연도·보고 월 기준 · 문의·미팅 조건과 독립',contractSourceNote()+contractKpis(a));}
