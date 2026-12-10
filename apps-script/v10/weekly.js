@@ -11,6 +11,21 @@ function cwWeekCount(year){return Math.round((Date.parse(cwWeekOne(year+1))-Date
    (2026-12-08 에는 미팅도 문의와 같은 월~금으로 셌다 — 그래서 월별과 주차별 숫자가 달랐다.)
    weekEnd = 그 주 일요일(계약일 주차에 쓴다). sheetStart/sheetEnd = meetStart/meetEnd 와 같은 값(시트의 같은 주차 줄을 찾을 때). */
 function cwRange(year,week){const start=cwShift(cwWeekOne(year),(week-1)*7),meetStart=cwShift(start,-3),meetEnd=cwShift(start,3);return {year,week,start,end:cwShift(start,4),weekEnd:cwShift(start,6),meetStart,meetEnd,sheetStart:meetStart,sheetEnd:meetEnd};}
+/* 보고 월(2026-12-10 사용자: "각 월이 시작하는 주차 위에 11월 · 12월 시작 표시" · "월별은 1~30일이 아니라 주차별로 들어간 걸로"):
+   미팅 주차(금~목)가 어느 달의 몇 주차인지. 말 시트 미팅 주차 표(월별 화면의 보고 주차 — v10ReportRanges)에 적힌 주는 그대로 따르고,
+   표에 없는 주(아직 안 적힌 달 · 다른 해)는 그 주 화요일이 든 달로 본다 — 금 · 월 · 화 · 수 · 목 다섯 근무일의 가운데 날이라
+   11/27~12/3 → 12월 1주차, 10/30~11/5 → 11월 1주차, 9/25~10/1 → 9월처럼 시트와 같은 결과가 나온다.
+   반환: [{week, month, nth(그 달 몇 주차), first(그 달이 시작하는 주)}] */
+function cwReportMonths(year){
+ const count=cwWeekCount(year),byStart=new Map();
+ try{if(typeof v10ReportRanges==='function'&&typeof DB!=='undefined'&&DB&&Number(DB.year)===Number(year))for(let m=1;m<=12;m++)v10ReportRanges([m]).forEach(r=>{if(!byStart.has(r.start))byStart.set(r.start,m);});}catch(error){}
+ const out=[];let prev=0,nth=0;
+ for(let w=1;w<=count;w++){const r=cwRange(year,w),tue=cwShift(r.start,1),ty=Number(tue.slice(0,4));
+  let m=byStart.get(r.meetStart)||(ty===Number(year)?Number(tue.slice(5,7)):ty<Number(year)?1:12);
+  if(m<prev)m=prev;
+  nth=m===prev?nth+1:1;out.push({week:w,month:m,nth,first:m!==prev});prev=m;}
+ return out;
+}
 /* 미팅실적 화면들(미팅 현황 · 담당자별 실적): 조회 바의 주차 기간을 미팅 기준(금~목)으로 적는다. */
 const cwMeetSect=sect=>['meetExe','owner'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
 function cwThisWeek(year){return Math.max(1,Math.min(cwWeekCount(year),1+Math.floor((Date.parse(v10Today())-Date.parse(cwWeekOne(year)))/604800000)));}
@@ -378,7 +393,7 @@ function cwMeetingView(){
  const all=Array.from({length:cwWeekCount(year)},(_,n)=>{const range=cwRange(year,n+1);return {range,meeting:cwLedgerMeetings(DB.ledger,range,today)};});
  let last=Math.max(week,nowWeek||all.length);for(let k=all.length;k>last;k--)if(all[k-1].meeting.n){last=k;break;}
  const sets=all.slice(0,last),blank=x=>x.range.meetStart>today&&!x.meeting.n,val=pick=>sets.map(x=>blank(x)?null:pick(x.meeting));
- const chart=cwWideLine('주차별 미팅 추세',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체 = 마케팅 + 소개(유입 미분류 포함)`,sets.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목)`})),
+ const rm=cwReportMonths(year),chart=cwWideLine('주차별 미팅 추세',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체 = 마케팅 + 소개(유입 미분류 포함) · 점선 = 그 달(보고 월)이 시작하는 주`,sets.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목) · ${rm[n].month}월 ${rm[n].nth}주차`,mark:rm[n].first?`${rm[n].month}월 시작`:''})),
   [{name:'전체',color:V10.colors[3],values:val(x=>x.n)},{name:'마케팅',color:EASY_SRC.마케팅,values:val(x=>x.marketing.n)},{name:'소개',color:EASY_SRC.소개,values:val(x=>x.referral.n)}],
   {week,now:nowWeek,spread:true,detail:k=>blank(sets[k])?null:['미팅 용량',`${capS(sets[k].meeting.cap)}${sets[k].meeting.scheduled?` · 예정 ${i(sets[k].meeting.scheduled)}건 포함`:''}`]});
  return easyLead(`${week}주차 미팅 현황`,`${cwLabel(r.meetStart,r.meetEnd)} 금~목(보고 주차)에 실제로 한 사업주 미팅입니다(미팅 원장의 미팅날짜 기준). 월별 화면의 보고 주차와 같은 기간입니다.`,`보고 주차 기준 · ${cwLabel(r.meetStart,r.meetEnd)}`)
@@ -420,8 +435,8 @@ function cwPeopleView(){
  const cell=o=>o.n?`<b>${i(o.n)}건</b><small><i class="easy-src-dot" style="background:${EASY_SRC.마케팅}"></i>${i(o.mk)} <i class="easy-src-dot" style="background:${EASY_SRC.소개}"></i>${i(o.ref)}</small>`:'<span class="easy-dim">—</span>';
  const trend=series.map(s=>{const list=sets.map(x=>of(x,s.name)),sum=key=>list.reduce((t,o)=>t+(o[key]||0),0);return [`<span class="easy-person-key"><i style="background:${s.color}"></i>${esc(s.name)}</span>`,...list.map(cell),cell({n:sum('n'),mk:sum('mk'),ref:sum('ref')})];});
  const top=m.owners[0];
- const flow=names.map(name=>{const list=wide.map(x=>blank(x)?null:of(x.meeting,name));return {name,values:list.map(o=>o?o.n:null),mk:list.map(o=>o?o.mk:0),ref:list.map(o=>o?o.ref:0),cap:list.map(o=>o?o.cap:0)};});
- const chart=cwOwnerFlow('담당자별 주간 미팅 흐름',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체(담당자 합산)와 담당자별을 한 그래프에 · 0건은 숫자를 적지 않습니다`,wide.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목)`})),flow,
+ const rm=cwReportMonths(year),flow=names.map(name=>{const list=wide.map(x=>blank(x)?null:of(x.meeting,name));return {name,values:list.map(o=>o?o.n:null),mk:list.map(o=>o?o.mk:0),ref:list.map(o=>o?o.ref:0),cap:list.map(o=>o?o.cap:0)};});
+ const chart=cwOwnerFlow('담당자별 주간 미팅 흐름',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체(담당자 합산)와 담당자별을 한 그래프에 · 0건은 숫자를 적지 않습니다 · 점선 = 그 달(보고 월)이 시작하는 주`,wide.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목) · ${rm[n].month}월 ${rm[n].nth}주차`,mark:rm[n].first?`${rm[n].month}월 시작`:''})),flow,
   {totals:wide.map(x=>blank(x)?null:x.meeting.n),all:k=>({mk:wide[k].meeting.marketing.n,ref:wide[k].meeting.referral.n,cap:wide[k].meeting.cap}),step:CW_WIDE_STEP,wide:{week,now:nowWeek}});
  return easyLead(`${week}주차 현장 미팅 담당자별 실적`,`${cwLabel(r.meetStart,r.meetEnd)} 금~목(보고 주차)에 실제로 한 미팅을 미팅 원장의 담당자별로 나눴습니다.`,`보고 주차 기준 · ${cwLabel(r.meetStart,r.meetEnd)}`)
  +`<div class="v10-kpis">${v10Card('담당자 수',i(m.owners.length)+' 명',`${week}주차 참여 인원`,V10.colors[0],'owner')}${v10Card('미팅 건수',i(m.n)+' 건','실제 한 미팅',V10.colors[3],'owner')}${v10Card('미팅 용량',capS(m.cap),'담당자 합계',V10.colors[4],'owner')}${v10Card('최다 담당자',top?top.name:'—',top?`${i(top.n)}건 · ${capS(top.cap)}`:'이 주 미팅 없음',V10.colors[5],'owner')}</div>`
@@ -446,7 +461,8 @@ function cwWideLine(title,sub,weeks,series,opts={}){
  const keyOf=w=>w.key!==undefined?w.key:w.week,labelOf=w=>w.label!==undefined?w.label:`${w.week}주`,titleOf=w=>w.title!==undefined?w.title:`${w.week}주차`,attr=opts.attr||'data-cw-week',nowLabel=opts.nowLabel||'이번 주';
  const picks=Array.isArray(opts.selected)?opts.selected:(opts.week!==undefined&&opts.week!==null?[opts.week]:[]),isSel=w=>picks.includes(keyOf(w)),isNow=w=>opts.now!==undefined&&opts.now!==null&&opts.now!==0&&keyOf(w)===opts.now;
  const bands=opts.bands||(opts.split&&series.length>1?series.map((_,j)=>[j]):[series.map((_,j)=>j)]),split=bands.length>1,bandOf=series.map((_,j)=>Math.max(0,bands.findIndex(list=>list.includes(j))));
- const T=split?42:34,B=62,GAP=split?48:0,heights=bands.map((_,b)=>(opts.bandHeights&&opts.bandHeights[b])||(split?112:opts.height||196)),grid=split?[0,.5,1]:[0,.25,.5,.75,1];
+ /* 칸에 mark 글이 있으면(예: '12월 시작') 그 칸 왼쪽에 점선을 긋고 맨 위에 글을 적는다. 글 자리를 위해 위 여백을 조금 키운다. */
+ const marked=weeks.some(w=>w.mark),T=(split?42:34)+(marked?16:0),B=62,GAP=split?48:0,heights=bands.map((_,b)=>(opts.bandHeights&&opts.bandHeights[b])||(split?112:opts.height||196)),grid=split?[0,.5,1]:[0,.25,.5,.75,1];
  const num=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1}),fine=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return [1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(x=>x>=m-1e-9)*p;};
  let edge=T;
  const scales=bands.map((list,b)=>{const top=edge,h=heights[b],max=(split?fine:cwNice)(Math.max(1,...list.flatMap(j=>series[j].values).filter(cwKnown))*1.15);edge+=h+GAP;return {top,h,max,Y:v=>top+h*(1-v/max)};});
@@ -454,6 +470,7 @@ function cwWideLine(title,sub,weeks,series,opts={}){
  const axis=`<svg class="cw-wide-axis" width="${CW_WIDE_AXIS}" height="${H}" viewBox="0 0 ${CW_WIDE_AXIS} ${H}" aria-hidden="true">${scales.map(sc=>grid.map(f=>`<text x="${CW_WIDE_AXIS-6}" y="${(sc.Y(sc.max*f)+4.5).toFixed(1)}" text-anchor="end">${esc(num(sc.max*f))}${esc(unit)}</text>`).join('')).join('')}</svg>`;
  let g=scales.map(sc=>grid.map(f=>`<line class="${f?'gl':'ax'}" x1="0" y1="${sc.Y(sc.max*f).toFixed(1)}" x2="${PW}" y2="${sc.Y(sc.max*f).toFixed(1)}"/>`).join('')).join(''),focus=N-1;
  weeks.forEach((w,k)=>{if(isSel(w)){focus=k;g+=`<rect class="cw-year-sel" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${base-T+16}" rx="4"/>`;}});
+ weeks.forEach((w,k)=>{if(w.mark)g+=`<line class="cw-day-month" x1="${STEP*k}" y1="${T-32}" x2="${STEP*k}" y2="${base}"/><text class="cw-day-mlabel cw-wide-mark" x="${STEP*k+5}" y="${T-21}">${esc(w.mark)}</text>`;});
  const spread=bands.map(list=>list.length>3||(!!opts.spread&&list.length>1)),pend=bands.map((_,b)=>spread[b]?weeks.map(()=>[]):null);
  series.forEach((s,j)=>{
   const b=bandOf[j],list=bands[b],at=list.indexOf(j),sc=scales[b],Y=sc.Y;

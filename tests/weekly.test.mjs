@@ -18,6 +18,10 @@ assert.equal(run('cwRange(2026,49).meetStart+"~"+cwRange(2026,49).meetEnd'),'202
 assert.equal(run('cwRange(2026,49).start+"~"+cwRange(2026,49).end'),'2026-11-30~2026-12-04','week 49 inquiries stay Mon~Fri');
 assert.equal(run('cwRange(2026,42).sheetStart+"~"+cwRange(2026,42).sheetEnd'),'2026-10-09~2026-10-15','the sheet week row is the same Fri~Thu week');
 assert.equal(run("cwMeetSect('meetExe')&&cwMeetSect('owner')&&!cwMeetSect('inquiry')&&!cwMeetSect('weekly')"),true,'meeting screens label the week by the meeting period');
+// 2026-12-10: 보고 월 — 미팅 주차가 어느 달 몇 주차인지(시트 표가 없으면 그 주 화요일이 든 달). 11/27~12/3 = 12월 1주차, 10/30~11/5 = 11월 1주차, 9/25~10/1 = 9월.
+assert.equal(run("JSON.stringify(cwReportMonths(2026).filter(x=>[40,41,45,48,49,50].includes(x.week)).map(x=>[x.week,x.month,x.nth,x.first]))"),'[[40,9,5,false],[41,10,1,true],[45,11,1,true],[48,11,4,false],[49,12,1,true],[50,12,2,false]]','report months follow the Fri~Thu weeks');
+assert.equal(run("cwReportMonths(2026).filter(x=>x.first).map(x=>x.month).join(',')"),'1,2,3,4,5,6,7,8,9,10,11,12','every month starts exactly once');
+assert.equal(run("cwReportMonths(2026).length"),53);
 assert.equal(run("cwPeriod('12/26~1/1',2026,1).start"),'2025-12-26');
 assert.equal(run("cwPeriod('12/26~1/1',2026,1).end"),'2026-01-01');
 run(`V10.payload={tongye:[],weeklyMeetings:{sheets:[{sheet:'26.10',rows:[['날짜','주차','총 미팅용량','총 미팅건수','마케팅 미팅용량','마케팅 미팅건수','소개 미팅용량','소개 미팅건수'],['10/9~10/15','2주차','3017.305 kW','11 건','2620.63 kW','9 건','396.675 kW','2 건'],['10/23~10/29','4주차','','','','','','']]},{sheet:'26.11',rows:[['10/23~10/29','4주차','','','','']]}]},
