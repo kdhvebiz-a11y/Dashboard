@@ -134,3 +134,6 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-x.monday,html[data-theme="dark"] 
 .cw-day-pick .easy-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .cw-day-pick .chg{font-size:13.5px;color:var(--ink2);margin-left:auto}
 @media print{.cw-day-tip{display:none}}
+/* 가로로 긴 주차 그래프: 말풍선 자리 기준 + 고른 주 숫자 줄 (2026-12-10) */
+.cw-wide{position:relative}
+.cw-wide-tip{min-width:190px}

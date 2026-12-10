@@ -10,10 +10,14 @@ assert.equal(run('cwWeekCount(2025)'),52);
 assert.equal(run('cwWeekCount(2026)'),53,'2026 year-end must not be clamped into week 52');
 assert.equal(run('cwRange(2026,42).start'),'2026-10-12');
 assert.equal(run('cwRange(2026,42).end'),'2026-10-16');
-assert.equal(run('cwRange(2026,42).weekEnd'),'2026-10-18','meetings share the inquiry week; Sat/Sun meetings stay in it');
-assert.equal(run('cwRange(2026,42).sheetStart'),'2026-10-09','the Fri~Thu sheet week is kept only as a reference');
-assert.equal(run('cwRange(2026,42).sheetEnd'),'2026-10-15');
-assert.equal(run('cwRange(2026,42).meetingStart'),undefined,'there is no separate meeting period any more (2026-12-08)');
+assert.equal(run('cwRange(2026,42).weekEnd'),'2026-10-18','the calendar week ends on Sunday (contract weeks)');
+// 2026-12-10: 미팅 주차 = 보고 주차 금~목(그 주 월요일 직전 금요일 ~ 그 주 목요일). 사용자: "49주차는 11/27~12/3 — 금요일부터 목요일까지 확인".
+assert.equal(run('cwRange(2026,42).meetStart'),'2026-10-09','the meeting week starts on the Friday before');
+assert.equal(run('cwRange(2026,42).meetEnd'),'2026-10-15','and ends on Thursday');
+assert.equal(run('cwRange(2026,49).meetStart+"~"+cwRange(2026,49).meetEnd'),'2026-11-27~2026-12-03','week 49 meetings = 11/27~12/3');
+assert.equal(run('cwRange(2026,49).start+"~"+cwRange(2026,49).end'),'2026-11-30~2026-12-04','week 49 inquiries stay Mon~Fri');
+assert.equal(run('cwRange(2026,42).sheetStart+"~"+cwRange(2026,42).sheetEnd'),'2026-10-09~2026-10-15','the sheet week row is the same Fri~Thu week');
+assert.equal(run("cwMeetSect('meetExe')&&cwMeetSect('owner')&&!cwMeetSect('inquiry')&&!cwMeetSect('weekly')"),true,'meeting screens label the week by the meeting period');
 assert.equal(run("cwPeriod('12/26~1/1',2026,1).start"),'2025-12-26');
 assert.equal(run("cwPeriod('12/26~1/1',2026,1).end"),'2026-01-01');
 run(`V10.payload={tongye:[],weeklyMeetings:{sheets:[{sheet:'26.10',rows:[['날짜','주차','총 미팅용량','총 미팅건수','마케팅 미팅용량','마케팅 미팅건수','소개 미팅용량','소개 미팅건수'],['10/9~10/15','2주차','3017.305 kW','11 건','2620.63 kW','9 건','396.675 kW','2 건'],['10/23~10/29','4주차','','','','','','']]},{sheet:'26.11',rows:[['10/23~10/29','4주차','','','','']]}]},
@@ -26,24 +30,27 @@ run(`V10.payload={tongye:[],weeklyMeetings:{sheets:[{sheet:'26.10',rows:[['날�
 assert.equal(run('cwData(2026,42).sheet.count'),11,'monthly sheet week row is kept for cross-checking');
 assert.equal(run('cwData(2026,42).sheet.capacity'),3017.305);
 run(`const LEDGER=[{date:'2026-10-09',cap:100,src:'마케팅',own:'조성현'},{date:'2026-10-15',cap:250.5,src:'소개',own:'진으뜸'},{date:'2026-10-16',cap:50,src:'마케팅',own:'조성현'},{date:'2026-10-08',cap:70,src:'마케팅',own:''}];`);
-// 2026-12-08: 주간 미팅 = 미팅 원장의 미팅날짜가 문의와 같은 주(월~금, 토·일 포함)에 든 미팅. 금~목 시트 집계는 참고용.
-assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.source'),'ledger','weekly meetings are counted from the ledger for the inquiry week');
-assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.n'),2,'10/15 and 10/16 fall in 10/12~10/16; 10/09 belongs to the week before');
-assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.cap'),300.5);
+// 2026-12-10: 주간 미팅 = 미팅 원장의 미팅날짜가 그 주차의 보고 주차(금~목)에 든 미팅. 주간 업무 진행사항 시트의 같은 주차 줄과 같은 기간.
+assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.source'),'ledger','weekly meetings are counted from the ledger');
+assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.n'),2,'10/09 (Fri) and 10/15 (Thu) fall in 10/09~10/15; 10/16 (Fri) starts the next meeting week');
+assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.cap'),350.5);
 assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.marketing.n'),1);
 assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.referral.n'),1);
 assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.referral.cap'),250.5);
-assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").sheet.count'),11,'the Fri~Thu sheet row stays available as a reference');
-assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.scheduled'),2,'future-dated ledger meetings are flagged as scheduled');
+assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").sheet.count'),11,'the sheet row of the same Fri~Thu week stays available for cross-checking');
+assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.scheduled'),1,'future-dated ledger meetings (10/15) are flagged as scheduled');
 assert.equal(run('cwData(2026,42,V10.payload,LEDGER,"2026-10-10").meeting.owners[0].name'),'조성현','owner split comes from the ledger');
-assert.equal(run('cwData(2026,41,V10.payload,LEDGER,"2026-10-10").meeting.n'),2,'10/08 and 10/09 fall in 10/05~10/09');
-assert.equal(run('cwData(2026,41,V10.payload,LEDGER,"2026-10-10").meeting.cap'),170);
+assert.equal(run('cwData(2026,41,V10.payload,LEDGER,"2026-10-10").meeting.n'),1,'only 10/08 falls in 10/02~10/08');
+assert.equal(run('cwData(2026,41,V10.payload,LEDGER,"2026-10-10").meeting.cap'),70);
+assert.equal(run('cwData(2026,43,V10.payload,LEDGER,"2026-10-10").meeting.n'),1,'10/16 (Fri) belongs to week 43 (10/16~10/22)');
 assert.equal(run('cwData(2026,41,V10.payload,LEDGER,"2026-10-10").meeting.owners[0].name'),'미지정','blank owner is labelled');
 assert.equal(run('cwData(2026,41,V10.payload,LEDGER,"2026-10-10").meeting.weekend'),0);
 run(`const WEEKEND=[{date:'2026-10-17',cap:10,src:'마케팅',own:'A'},{date:'2026-10-18',cap:20,src:'소개',own:'A'},{date:'2026-10-19',cap:40,src:'마케팅',own:'A'}];`);
-assert.equal(run('cwData(2026,42,V10.payload,WEEKEND,"2026-10-30").meeting.n'),2,'Sat/Sun meetings are kept in that week, the next Monday is not');
-assert.equal(run('cwData(2026,42,V10.payload,WEEKEND,"2026-10-30").meeting.weekend'),2);
-assert.equal(run('cwData(2026,43,V10.payload,WEEKEND,"2026-10-30").meeting.n'),1);
+assert.equal(run('cwData(2026,42,V10.payload,WEEKEND,"2026-10-30").meeting.n'),0,'10/17 (Sat) is after 10/15 (Thu)');
+assert.equal(run('cwData(2026,43,V10.payload,WEEKEND,"2026-10-30").meeting.n'),3,'Sat/Sun/Mon 10/17~10/19 all fall in 10/16~10/22');
+assert.equal(run('cwData(2026,43,V10.payload,WEEKEND,"2026-10-30").meeting.weekend'),2,'weekend meetings inside the Fri~Thu week are counted too');
+// 주차를 더하면 그 기간 미팅이 빠짐없이 한 번씩 들어간다(겹치거나 비는 날이 없다).
+assert.equal(run('[41,42,43].reduce((n,w)=>n+cwData(2026,w,V10.payload,LEDGER,"2026-12-31").meeting.n,0)'),4,'consecutive Fri~Thu weeks neither overlap nor leave gaps');
 assert.equal(run('cwData(2026,42).totals.total'),167,'whole-inquiry week comes from the 말 weekly table');
 assert.equal(run('cwData(2026,42).totals.gs'),162);
 assert.deepEqual(JSON.parse(JSON.stringify(run('cwData(2026,42).totals.missing'))),[]);

@@ -199,7 +199,7 @@ function goalBoard(){
  const D=goalBoardData(),ms=[...new Set(selMonths())].sort((a,b)=>a-b).filter(m=>m<=D.nowM);
  const sel=ms.length?ms:[D.nowM],live=D.thisYear&&sel.includes(D.nowM),label=sel.length===1?sel[0]+'월':`${sel[0]}~${sel[sel.length-1]}월`;
  const ytd=D.months.filter(m=>m<=D.nowM),sum=(arr,ix)=>ix.reduce((t,m)=>arr[m-1]===null?t:t+arr[m-1],0);
- // 이번 주(문의 · 미팅 모두 월~금)
+ // 이번 주: 문의는 월~금, 미팅은 보고 주차 금~목(2026-12-10 — 월별 보고 주차와 같은 기간)
  let wk=null;try{if(D.thisYear&&typeof cwData==='function'){const w=cwThisWeek(D.year),d=cwData(D.year,w);wk={w,range:d.range,inq:d.totals?d.totals.total:null,meet:d.meeting?d.meeting.n:null};}}catch(e){wk=null;}
  const line=(title,act,goal,unit,isLive,note)=>{const rate=goal&&act!==null&&act!==undefined?act/goal*100:null;return `<div class="gb-line"><div class="gb-line-head"><span>${title}</span>${goalBadge(rate,isLive)}</div><div class="gb-line-nums"><b class="${goalCls(rate,isLive)}">${rate===null?'—':d1(rate)+'%'}</b><span><strong>${goalFmt(act,unit)}</strong><small>목표 ${goalFmt(goal,unit)}</small></span></div><div class="v10-track gb-track"><span class="${goalCls(rate,isLive)}" style="width:${rate===null?0:Math.min(rate,100)}%"></span></div>${note?`<small class="gb-note">${note}</small>`:''}</div>`;};
  // 카드 머리: 팀 이름 크게, 그 아래 목표 기준을 한 줄 칩으로(주 350건 · 월 1,516건).
@@ -210,7 +210,7 @@ function goalBoard(){
  const wkLabel=wk?`이번 주 (${wk.w}주)`:'이번 주';
  const cards=`<div class="gb-cards">`
   +card('마케팅',`전체 문의 · 주 ${i(D.board.marketing.week)}건 · 월 ${i(D.board.marketing.month)}건`,V10.colors[0],(wk?line(wkLabel,wk.inq,D.board.marketing.week,'건',true,`${cwLabel(wk.range.start,wk.range.end)} 월~금 · 말 시트 주차 표`):'')+line(label,sum(mk.acts,sel),sum(mk.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(mk.acts,ytd),sum(mk.goals,ytd),'건',false,annualNote(mk)))
-  +card('컨설팅',`사업주 미팅 · 주 ${i(D.board.consulting.week)}건 · 월 ${i(D.board.consulting.month)}건`,V10.colors[3],(wk?line(wkLabel,wk.meet,D.board.consulting.week,'건',true,`${cwLabel(wk.range.start,wk.range.end)} 월~금 · 미팅 원장 미팅날짜`):'')+line(label,sum(cs.acts,sel),sum(cs.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(cs.acts,ytd),sum(cs.goals,ytd),'건',false,annualNote(cs)))
+  +card('컨설팅',`사업주 미팅 · 주 ${i(D.board.consulting.week)}건 · 월 ${i(D.board.consulting.month)}건`,V10.colors[3],(wk?line(wkLabel,wk.meet,D.board.consulting.week,'건',true,`${cwLabel(wk.range.meetStart,wk.range.meetEnd)} 금~목 · 미팅 원장 미팅날짜`):'')+line(label,sum(cs.acts,sel),sum(cs.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(cs.acts,ytd),sum(cs.goals,ytd),'건',false,annualNote(cs)))
   +card('계약','계약 용량 · 직영·외주·입찰 월 목표',V10.colors[4],line(`${label} 계약 전체`,sum(fa.acts,sel),sum(fa.goals,sel),'kW',live)
     +`<div class="gb-teams">${['직영','외주','입찰'].map(cat=>{const r=R('field-'+cat),g=sum(r.goals,sel),a=sum(r.acts,sel),rate=g?a/g*100:null,yg=sum(r.goals,ytd),ya=sum(r.acts,ytd),yr=yg?ya/yg*100:null;return `<div class="gb-team"><b>${cat}</b><span>${label} <em class="${goalCls(rate,live)}">${rate===null?'—':d1(rate)+'%'}</em><small>${goalFmt(a,'kW')} / ${goalFmt(g,'kW')}</small></span><span>누적 <em class="${goalCls(yr,false)}">${yr===null?'—':d1(yr)+'%'}</em><small>${goalFmt(ya,'kW')} / ${goalFmt(yg,'kW')}</small></span></div>`;}).join('')}</div>`
     +line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(fa.acts,ytd),sum(fa.goals,ytd),'kW',false,annualNote(fa)))
@@ -226,7 +226,7 @@ function goalBoard(){
   const yg=sum(r.goals,ytd),ya=sum(r.acts,ytd),yr=yg?ya/yg*100:null;
   return `<tr class="${r.sub?'gb-sub':''}"><td>${r.sub?'':r.team}</td><td>${r.label}</td>${cells}<td class="ct-cell total ${goalCls(yr,false)}"><small>목표 ${goalFmt(yg,r.unit)}</small><b>${goalFmt(ya,r.unit)}</b><em>${yr===null?'':d1(yr)+'%'}</em><small class="gb-hit">${due}달 중 ${done}달 달성</small></td></tr>`;}).join('');
  const table=v10Panel('매월 목표 달성',`${D.year}년 · 칸마다 목표 / 실적 / 달성률 · 100% 이상 초록(달성), 70% 이상 노랑, 그 아래 빨강 · 이번 달은 진행 중(파랑) · 올해 누적은 1~${D.nowM}월 목표 합계 대비`,`<div class="easy-chart-table easy-wide ct-goal gb-table"><div class="tblwrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`);
- const basis=`<p class="v10-note gb-basis">마케팅 = 말 시트 전체 문의(월별), 컨설팅 = 실제 진행 사업주 미팅(미팅일 기준), 계약 = RPS 계약 원장 보고 월 기준 계약 용량(목표는 원본 정리base 시트). 이번 주 문의와 미팅은 같은 주(월~금) 기준입니다. 주 단위 목표 달성은 「주차별」을 누르면 나옵니다.</p>`;
+ const basis=`<p class="v10-note gb-basis">마케팅 = 말 시트 전체 문의(월별), 컨설팅 = 실제 진행 사업주 미팅(미팅일 기준), 계약 = RPS 계약 원장 보고 월 기준 계약 용량(목표는 원본 정리base 시트). 이번 주 문의는 월~금, 미팅은 보고 주차(금~목) 기준입니다. 주 단위 목표 달성은 「주차별」을 누르면 나옵니다.</p>`;
  return cards+table+basis
   +`<details class="easy-details"><summary>예전 목표 설정 도구 (주간 52주 목표표 · 월별 직접 입력)</summary>${contractOldGoals()}</details>`;
 }

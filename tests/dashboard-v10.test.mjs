@@ -650,6 +650,24 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepD=CW.days,y=Number(DB.year);
   tip.includes('<b>12/7 (월)</b>')&&tip.includes('전체 문의</span><span class="nv">30건')&&tip.includes('그랜드썬</span><span class="nv">28건')&&tip.includes('발전사업 문의</span><span class="nv">2건')&&tip.includes('소개</span><span class="nv">1건')&&tip.includes('전날보다 ▲ 20건'),
   !first.includes('전날'),typeof cwDayOf==='function'&&typeof cwDayPick==='function'&&cwDayOf(null)===null,!/NaN|undefined|\\[object/.test(board+tip)].join('|');})()`),
  'true|true|true|true|true|true','일자별: 마우스로 고른 날 숫자(말풍선 · 고른 날 줄)');
+// 2026-12-10: 미팅 주차 = 보고 주차 금~목(49주차 = 11/27~12/3). 주차별 미팅 추세 · 담당자별 주간 흐름은 가로로 긴 그래프(전체 합산 선 · 점마다 숫자 · 말풍선 · 고른 주 줄), 미팅 원장은 접어 둔다.
+assert.equal(run(`(()=>{const keepL=DB.ledger,keepS=JSON.stringify(state),keepU=CW.unit,keepW=CW.weeks,y=Number(DB.year),r=cwRange(y,49);
+ const L=(date,src,own,cap)=>({no:'t-'+date,date,src,own,cap,type:'발전사업 (토지)',corp:'그랜드썬',cons:'',reg:'',cmo:11,em:Number(date.slice(5,7)),year:y,meetingYear:y});
+ DB.ledger=[L(r.meetStart,'마케팅','가',100),L(cwShift(r.meetStart,4),'소개','나',50),L(r.meetEnd,'마케팅','가',30),L(cwShift(r.meetEnd,1),'마케팅','가',70)];
+ CW.weeks={[y]:49};CW.unit='week';state.sect='meetExe';CW.wideTips={};
+ const period=cwLabel(r.meetStart,r.meetEnd),view=cwMeetingView(),tip=Object.values(CW.wideTips).pop()[48],bar=cwToolbarHTML(y);
+ state.sect='owner';const people=cwPeopleView();state.sect='inquiry';const other=cwToolbarHTML(y);
+ const wk=[cwData(y,49).meeting.n,cwData(y,49).meeting.cap,cwData(y,50).meeting.n,cwData(y,48).meeting.n].join('/');
+ DB.ledger=keepL;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CW.weeks=keepW;
+ return [r.meetStart.slice(5)+'~'+r.meetEnd.slice(5)+'|'+r.start.slice(5)+'~'+r.end.slice(5),wk,
+  view.includes('<div class="cw-day-pick cw-wide-pick" role="status"><b>49주차 · '+period+' (금~목)')&&view.includes('전체 <strong>3</strong>건')&&view.includes('마케팅 <strong>2</strong>건')&&view.includes('소개 <strong>1</strong>건')&&view.includes('<span class="chg">미팅 용량 180 kW'),
+  view.includes('<details class="easy-details cw-ledger-fold"><summary>49주차 미팅 원장 · 3건 (펼치려면 클릭)</summary>')&&!view.includes('<details class="easy-details cw-ledger-fold" open'),
+  view.includes('data-cw-week="49" data-cw-wide-id=')&&view.includes('class="tip cw-day-tip cw-wide-tip"')&&view.includes(period+' 금~목(보고 주차)에 실제로 한 사업주 미팅'),
+  tip.includes('<b>49주차 · '+period+' (금~목)')&&tip.includes('전체</span><span class="nv">3건')&&tip.includes('소개</span><span class="nv">1건')&&tip.includes('미팅 용량'),
+  bar.includes('49주차 · '+period)&&bar.includes('<small>미팅 '+period+' (금~목)</small>'),other.includes('문의 '+cwLabel(r.start,r.end)+' (월~금) · 미팅 '+period+' (금~목)'),
+  people.includes('전체 (담당자 합산)')&&people.includes('가 <strong>2</strong>건')&&people.includes('나 <strong>1</strong>건')&&people.includes('<span class="chg">마케팅 / 소개 2건 / 1건'),
+  !/NaN|undefined|\\[object/.test(view+people+bar)].join('|');})()`),
+ '11-27~12-03|11-30~12-04|3/180/1/0|true|true|true|true|true|true|true|true','미팅 주차 = 금~목 · 주차별 미팅 추세(가로 그래프 · 고른 주 줄 · 말풍선) · 원장 접기');
 // 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');

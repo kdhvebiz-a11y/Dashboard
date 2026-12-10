@@ -262,7 +262,7 @@ function easyPeople(role){
  +`<div class="easy-rolemenu"><label>보고 싶은 실적 <select id="easyTeamBasis"><option value="cohort" ${state.basis==='cohort'?'selected':''}>이번 문의에서 이어진 미팅</option><option value="exec" ${state.basis==='exec'?'selected':''}>이번 기간 실제로 한 미팅</option></select></label></div>`
  +`<div class="v10-kpis">${v10Card('담당자 수',i(current.length)+' 명',periodLabel()+' 참여 인원',V10.colors[0],state.sect)}${v10Card('미팅 건수',i(total)+' 건',state.basis==='exec'?'실제 미팅월 기준':'문의 접수월 기준',V10.colors[3],state.sect)}${v10Card('미팅 용량',capS(capacity),'담당자 합계',V10.colors[4],state.sect)}${v10Card(scored?'최고 점수 담당자':'최다 담당자',top?top.name:'—',top?(scored?v10Score(top.score||0)+'점 · 컨설팅 '+i(top.asCons||0)+'건 · 제안서 '+i(top.asProp||0)+'건':i(top.n)+'건 · '+capS(top.cap)):'선택 기간 실적 없음',V10.colors[5],state.sect)}</div>`
  +v10PeoplePanel(role,state.basis)
- +v10Line('담당자별 월간 미팅 흐름','위 담당자 표와 같은 집계 기준으로 매월 실적을 비교합니다.',axis,series)
+ +v10Line('담당자별 월간 미팅 흐름','위 담당자 표와 같은 집계 기준으로 매월 실적을 비교합니다. 점마다 건수를 적습니다(0건 제외 · 겹치는 숫자는 비켜 적음).',axis,series,'건',{valueSeries:series.length}) /* 2026-12-10 사용자 요청: 월별 · 분기별 · 년도별 모두 숫자 표시 */
  +v10Panel('담당자별 월간 미팅 수치','위 차트와 같은 기준 · 칸마다 전체 건수와 그 아래 마케팅(파랑) / 소개(분홍) 건수',v10Table(['담당자',...axis.map(g=>g.label),'합계','월평균'],trendRows)).replace('<section class="v10-panel">','<section class="v10-panel easy-people-months">')
  +`<div id="easyPeopleSrcTrend" class="easy-people-src">${easyPeopleSourceTrend()}</div>`
  +`<details class="easy-details"><summary>담당자별 미팅 원장 (펼치려면 클릭)</summary>${v10Ledger(state.basis)}</details>`;
@@ -296,7 +296,9 @@ function easyWeekRange(year,week){
  const friday=new Date(monday);friday.setUTCDate(monday.getUTCDate()+4);
  const iso=d=>`${d.getUTCFullYear()}-${easyPad(d.getUTCMonth()+1)}-${easyPad(d.getUTCDate())}`;
  const short=d=>`${d.getUTCMonth()+1}/${d.getUTCDate()}(${['일','월','화','수','목','금','토'][d.getUTCDay()]})`;
- return {week:Number(week),start:iso(monday),end:iso(friday),label:`${short(monday)}~${short(friday)}`};
+ /* 미팅은 보고 주차 금~목(월요일 직전 금요일 ~ 그 주 목요일) — weekly.js cwRange 의 meetStart/meetEnd 와 같다(2026-12-10). */
+ const meetFrom=new Date(monday);meetFrom.setUTCDate(monday.getUTCDate()-3);const meetTo=new Date(monday);meetTo.setUTCDate(monday.getUTCDate()+3);
+ return {week:Number(week),start:iso(monday),end:iso(friday),label:`${short(monday)}~${short(friday)}`,meetStart:iso(meetFrom),meetEnd:iso(meetTo),meetLabel:`${short(meetFrom)}~${short(meetTo)}`};
 }
 function easyGoalWeek(){
  const y=Number(DB.year),saved=Number(easyGoalState.weeks[y]);
@@ -314,7 +316,7 @@ function easyWeekGoals(week){
  return saved?{...saved,source:'주간 직접 설정 · 이 브라우저'}:easyWeekDefaultGoals();
 }
 function easyWeekActual(range){
- const rows=DB.ledger.filter(r=>r.date&&r.date>=range.start&&r.date<=range.end&&r.date<=v10Today()&&Number(r.meetingYear)===Number(DB.year)&&v10Match(r));
+ const rows=DB.ledger.filter(r=>r.date&&r.date>=(range.meetStart||range.start)&&r.date<=(range.meetEnd||range.end)&&r.date<=v10Today()&&v10Match(r));
  const meeting=sumRows(rows),today=v10Today();
  return {rows,meeting:meeting.n,capacity:meeting.cap,contracts:null,contractCap:null};
 }
@@ -324,8 +326,8 @@ function easyWeeklyGoals(){
  const rows=Array.from({length:52},(_,i)=>{const w=i+1,r=easyWeekRange(DB.year,w),g=easyWeekGoals(w);return [`${w}주차`,r.label,g.total===null?'—':d1(g.total),g.power===null?'—':d1(g.power),g.meeting===null?'—':d1(g.meeting),g.contractCount===null?'—':d1(g.contractCount),g.contractCap===null?'—':d1(g.contractCap),esc(g.source)];});
  return `<div class="easy-week-select"><button class="btn" data-easy-week-step="-1" ${week===1?'disabled':''}>이전 주</button><label>조회 주차<select id="v10GoalWeek">${option}</select></label><button class="btn" data-easy-week-step="1" ${week===52?'disabled':''}>다음 주</button><strong>${DB.year}년 ${week}주차 · ${range.label}</strong></div>`
  +`<div class="easy-summary"><strong>월~금 5일을 1주로 집계</strong><span>전체 문의 기본 목표는 주 ${i(easyInquiryTargets().weekly)}건입니다. 일 ${i(easyInquiryTargets().daily)}건·월 ${i(easyInquiryTargets().monthly)}건과 별도로 설정한 값입니다. 그 외 주간 목표는 연간 목표÷52이며, 아래에서 주차별로 조정할 수 있습니다.</span></div>`
- +`<div class="v10-kpis">${v10Card('주간 사업주 미팅',i(actual.meeting)+' 건',`${range.label} · 미팅일 원장`,V10.colors[3],'meetExe')}${v10Card('주간 미팅 용량',capS(actual.capacity),'월~금 사업주 미팅',V10.colors[0],'capacity')}${v10Card('주간 계약','—','계약은 원장 보고 월 단위로 집계',V10.colors[4],'contract')}${v10Card('주간 계약 용량','—','계약일로 주간 실적을 나누지 않음',V10.colors[5],'contract')}</div>`
- +v10Panel('선택 주 목표 달성','미팅은 실제 미팅일 기준입니다. 문의 접수일과 계약 보고 일자가 없어 문의·계약 주간 실적은 표시하지 않습니다.',v10GoalBar('전체 문의',null,goal.total,'건',V10.colors[0])+v10GoalBar('전체 사업 문의',null,goal.power,'건',V10.colors[1])+v10GoalBar('사업주 미팅',scoped?null:actual.meeting,goal.meeting,'건',V10.colors[3]))
+ +`<div class="v10-kpis">${v10Card('주간 사업주 미팅',i(actual.meeting)+' 건',`${range.meetLabel} · 보고 주차(금~목) · 미팅일 원장`,V10.colors[3],'meetExe')}${v10Card('주간 미팅 용량',capS(actual.capacity),'금~목 사업주 미팅',V10.colors[0],'capacity')}${v10Card('주간 계약','—','계약은 원장 보고 월 단위로 집계',V10.colors[4],'contract')}${v10Card('주간 계약 용량','—','계약일로 주간 실적을 나누지 않음',V10.colors[5],'contract')}</div>`
+ +v10Panel('선택 주 목표 달성','미팅은 실제 미팅일 기준(보고 주차 금~목 · 오늘까지)입니다. 문의 접수일과 계약 보고 일자가 없어 문의·계약 주간 실적은 표시하지 않습니다.',v10GoalBar('전체 문의',null,goal.total,'건',V10.colors[0])+v10GoalBar('전체 사업 문의',null,goal.power,'건',V10.colors[1])+v10GoalBar('사업주 미팅',scoped?null:actual.meeting,goal.meeting,'건',V10.colors[3]))
  +`<div class="v10-callout">주간 문의 실적은 현재 대시보드 자료에 문의 접수 ‘일자’가 없어 임의로 나누지 않았습니다. 원본에 정확한 접수일 열을 연결하면 주간 문의 달성률도 계산할 수 있습니다.</div>`
  +v10Panel('주차별 목표 설정',`${week}주차 ${range.label}에만 적용됩니다. 이 브라우저에 저장되며 원본 스프레드시트는 수정하지 않습니다.`,`<form id="v10WeekGoalForm" data-week="${week}"><div class="v10-settings">${[['total','전체 문의 (건)'],['power','전체 사업 문의 (건)'],['meeting','실제 미팅 (건)'],['contractCount','계약 (건)'],['contractCap','계약 용량 (kWp)']].map(([k,label])=>`<label>${label}<input type="number" name="${k}" min="0" step="0.1" value="${goal[k]===null||goal[k]===undefined?'':Number(goal[k].toFixed(1))}" placeholder="미설정"></label>`).join('')}</div><div class="v10-actions"><button class="btn primary" type="submit">${week}주차 목표 저장</button><button class="btn" type="button" data-easy-week-action="restore">기본 목표로 복원</button><span id="v10WeekGoalStatus" role="status"></span></div></form>`)
  +`<details class="easy-details"><summary>1~52주 목표표 펼치기</summary>${v10Table(['주차','월~금 기간','전체 문의','전체 사업 문의','미팅','계약','계약 용량(kWp)','설정 기준'],rows)}</details>`;
