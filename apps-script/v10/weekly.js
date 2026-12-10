@@ -391,7 +391,8 @@ function cwMeetingView(){
 function cwPeopleView(){
  const year=Number(DB.year),week=cwSelected(year),d=cwData(year,week),r=d.range,m=d.meeting,today=v10Today(),nowWeek=year===Number(today.slice(0,4))?cwThisWeek(year):0;
  /* 담당자별 주간 미팅 흐름(2026-12-10 사용자 요청): 1주차부터 가로로 길게(좌우로 넘김) · 점마다 숫자 · 전체(담당자 합산) 선 추가 · 마케팅/소개 합산은 말풍선과 고른 주 줄에.
-    주차 칸을 누르면 그 주로 바뀌며 그 열이 색으로 표시되고 그래프 위 한 줄에 그 주 숫자가 적힌다. */
+    주차 칸을 누르면 그 주로 바뀌며 그 열이 색으로 표시되고 그래프 위 한 줄에 그 주 숫자가 적힌다.
+    전체와 담당자별은 한 그래프(한 눈금)에 같이 그린다(2026-12-10 사용자 요청 — 처음에는 위아래 두 칸으로 나눴었다). 대신 그림을 높게 그려 담당자 선이 눌리지 않게 한다. */
  const all=Array.from({length:cwWeekCount(year)},(_,n)=>{const range=cwRange(year,n+1);return {range,meeting:cwLedgerMeetings(DB.ledger,range,today)};});
  let last=Math.max(week,nowWeek||all.length);for(let k=all.length;k>last;k--)if(all[k-1].meeting.n){last=k;break;}
  const wide=all.slice(0,last),blank=x=>x.range.meetStart>today&&!x.meeting.n,axis=cwWeekAxis(year,week),sets=axis.map(a=>all[a.week-1].meeting);
@@ -401,9 +402,15 @@ function cwPeopleView(){
  const cell=o=>o.n?`<b>${i(o.n)}건</b><small><i class="easy-src-dot" style="background:${EASY_SRC.마케팅}"></i>${i(o.mk)} <i class="easy-src-dot" style="background:${EASY_SRC.소개}"></i>${i(o.ref)}</small>`:'<span class="easy-dim">—</span>';
  const trend=series.map(s=>{const list=sets.map(x=>of(x,s.name)),sum=key=>list.reduce((t,o)=>t+(o[key]||0),0);return [`<span class="easy-person-key"><i style="background:${s.color}"></i>${esc(s.name)}</span>`,...list.map(cell),cell({n:sum('n'),mk:sum('mk'),ref:sum('ref')})];});
  const top=m.owners[0];
- const chart=cwWideLine('담당자별 주간 미팅 흐름',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 위 = 전체(담당자 합산), 아래 = 담당자별 · 0건은 숫자를 적지 않습니다`,wide.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목)`})),
-  [{name:'전체',color:'var(--ink2)',values:wide.map(x=>blank(x)?null:x.meeting.n)},...names.map((name,j)=>({name,color:V10.colors[j%6],values:wide.map(x=>blank(x)?null:of(x.meeting,name).n)}))],
-  {week,now:nowWeek,...(names.length?{bands:[[0],names.map((_,j)=>j+1)],bandNames:['전체 (담당자 합산)','담당자별'],bandHeights:[96,216]}:{}),detail:k=>blank(wide[k])?null:['마케팅 / 소개',`${i(wide[k].meeting.marketing.n)}건 / ${i(wide[k].meeting.referral.n)}건 · ${capS(wide[k].meeting.cap)}`]});
+ /* 사람 고르기(2026-12-10 사용자 요청: "사람을 선택하게 해서 특정인만 볼 수 있게"): 그래프 위 이름 칩. 고르지 않았으면 모두, 이름을 누르면 그 사람(들)만 그린다.
+    전체(합산)도 칩 하나로 켜고 끈다. 색은 고르기와 상관없이 사람마다 같다. 고른 이름은 화면이 열려 있는 동안만 기억한다(CW.ownPick). */
+ const full=[{name:'전체',color:'var(--ink2)',values:wide.map(x=>blank(x)?null:x.meeting.n)},...names.map((name,j)=>({name,color:V10.colors[j%6],values:wide.map(x=>blank(x)?null:of(x.meeting,name).n)}))];
+ const picked=(CW.ownPick||[]).filter(n=>full.some(sv=>sv.name===n)),shown=picked.length?full.filter(sv=>picked.includes(sv.name)):full,who=picked.filter(n=>n!=='전체'),part=who.length&&!picked.includes('전체');
+ const chips=`<div class="biz-chips cw-own-chips" role="group" aria-label="그래프에 표시할 담당자"><button type="button" class="${picked.length?'':'on'}" data-cw-own="*" style="--chip:var(--s1)">모두 보기</button>${full.map(sv=>`<button type="button" class="${picked.includes(sv.name)?'on':''}" data-cw-own="${esc(sv.name)}" style="--chip:${sv.color}">${esc(sv.name)}</button>`).join('')}<small class="cw-own-hint">이름을 누르면 그 사람만 봅니다 · 여러 명을 같이 고를 수 있습니다</small></div>`;
+ const chart=cwWideLine('담당자별 주간 미팅 흐름',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체(담당자 합산)와 담당자별을 한 그래프에 · 0건은 숫자를 적지 않습니다`,wide.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목)`})),shown,
+  {week,now:nowWeek,height:400,spread:true,head:chips,detail:k=>{if(blank(wide[k]))return null;const mt=wide[k].meeting;
+   if(!part)return ['마케팅 / 소개',`${i(mt.marketing.n)}건 / ${i(mt.referral.n)}건 · ${capS(mt.cap)}`];
+   const list=who.map(n=>of(mt,n)),sum=key=>list.reduce((t,o)=>t+(o[key]||0),0);return [`${who.length===1?who[0]:`고른 ${who.length}명`} 마케팅 / 소개`,`${i(sum('mk'))}건 / ${i(sum('ref'))}건 · ${capS(sum('cap'))}`];}});
  return easyLead(`${week}주차 현장 미팅 담당자별 실적`,`${cwLabel(r.meetStart,r.meetEnd)} 금~목(보고 주차)에 실제로 한 미팅을 미팅 원장의 담당자별로 나눴습니다.`,`보고 주차 기준 · ${cwLabel(r.meetStart,r.meetEnd)}`)
  +`<div class="v10-kpis">${v10Card('담당자 수',i(m.owners.length)+' 명',`${week}주차 참여 인원`,V10.colors[0],'owner')}${v10Card('미팅 건수',i(m.n)+' 건','실제 한 미팅',V10.colors[3],'owner')}${v10Card('미팅 용량',capS(m.cap),'담당자 합계',V10.colors[4],'owner')}${v10Card('최다 담당자',top?top.name:'—',top?`${i(top.n)}건 · ${capS(top.cap)}`:'이 주 미팅 없음',V10.colors[5],'owner')}</div>`
  +v10Panel(`${week}주차 담당자별 미팅`,'현장 미팅 담당자 · 마케팅 / 소개',m.owners.length?v10Table(['담당자','미팅','마케팅','소개','미팅 용량','건당 평균'],m.owners.map(o=>[esc(o.name),`<b>${i(o.n)}건</b>`,i(o.mk),i(o.ref),esc(capS(o.cap)),o.n?d1(o.cap/o.n)+' kW':'—'])):v10Empty('이 주에 기록된 미팅이 없습니다.'))
@@ -417,12 +424,12 @@ const CW_WIDE_STEP=68,CW_WIDE_AXIS=58;
 function cwWideLine(title,sub,weeks,series,opts={}){
  /* 칸(band) 나누기: 눈금이 크게 다른 숫자를 한 눈금에 겹치지 않게 위아래 칸으로 나눈다.
     · opts.split = 선마다 칸 하나(발전사업 문의 수백 건 · 미팅 수십 건)
-    · opts.bands = [[선 번호…],[…]] 처럼 칸을 직접 묶는다(담당자별 흐름: 위 칸 = 전체 합산, 아래 칸 = 담당자들). opts.bandNames · opts.bandHeights 로 칸 이름 · 높이.
+    · opts.bands = [[선 번호…],[…]] 처럼 칸을 직접 묶는다. opts.bandNames · opts.bandHeights 로 칸 이름 · 높이. 칸을 나누지 않을 때 opts.height 로 그림 높이를 키울 수 있다.
     숫자 자리: 칸에 선이 하나면 점 위, 둘 · 셋이면 위 / 옆 / 아래. 넷 이상이거나 opts.spread 면 주마다 겹치지 않는 자리(위 → 아래 → 오른쪽 → 왼쪽)를 찾아 적는다
     (넷 이상일 때 0건은 적지 않고, 같은 주에 같은 숫자가 여럿이면 한 번만 적는다 — 2026-12-10). */
  const N=weeks.length,STEP=CW_WIDE_STEP,PW=Math.max(N,4)*STEP,X=k=>STEP*(k+.5),unit=opts.unit||'건';
  const bands=opts.bands||(opts.split&&series.length>1?series.map((_,j)=>[j]):[series.map((_,j)=>j)]),split=bands.length>1,bandOf=series.map((_,j)=>Math.max(0,bands.findIndex(list=>list.includes(j))));
- const T=split?42:34,B=62,GAP=split?48:0,heights=bands.map((_,b)=>(opts.bandHeights&&opts.bandHeights[b])||(split?112:196)),grid=split?[0,.5,1]:[0,.25,.5,.75,1];
+ const T=split?42:34,B=62,GAP=split?48:0,heights=bands.map((_,b)=>(opts.bandHeights&&opts.bandHeights[b])||(split?112:opts.height||196)),grid=split?[0,.5,1]:[0,.25,.5,.75,1];
  const num=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1}),fine=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return [1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(x=>x>=m-1e-9)*p;};
  let edge=T;
  const scales=bands.map((list,b)=>{const top=edge,h=heights[b],max=(split?fine:cwNice)(Math.max(1,...list.flatMap(j=>series[j].values).filter(cwKnown))*1.15);edge+=h+GAP;return {top,h,max,Y:v=>top+h*(1-v/max)};});
@@ -467,7 +474,7 @@ function cwWideLine(title,sub,weeks,series,opts={}){
  /* 칸 이름(나눈 그래프): 옆으로 넘겨도 왼쪽에 붙어 있는 글자 */
  const names=split?`<div class="cw-wide-names" style="left:${CW_WIDE_AXIS}px">${bands.map((list,b)=>{const one=list.length===1?series[list[0]]:null,name=(opts.bandNames&&opts.bandNames[b])||(one?one.name:'');return name?`<b style="top:${scales[b].top-36}px;color:${one?one.color:'var(--ink)'}">${esc(name)} <small>(${esc(unit)})</small></b>`:'';}).join('')}</div>`:'';
  const legend=series.map(s=>`<span><i class="ln" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
- return v10Panel(title,sub,strip+`<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 주차 보기" title="앞 주차">◀</button><div class="cw-wide-scroll" data-cw-wide-focus="${focus}">${axis}${names}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="${esc(title)} · ${N}주 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 주차 보기" title="최근 주차">▶</button><div class="tip cw-day-tip cw-wide-tip" role="status"></div></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 주차를 넘겨 봅니다 · 주차에 마우스를 올리면 그 주 숫자가 보이고, 누르면 그 주로 바뀝니다</span></div>`).replace('<section class="v10-panel">','<section class="v10-panel cw-wide-panel">');
+ return v10Panel(title,sub,(opts.head||'')+strip+`<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 주차 보기" title="앞 주차">◀</button><div class="cw-wide-scroll" data-cw-wide-focus="${focus}">${axis}${names}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="${esc(title)} · ${N}주 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 주차 보기" title="최근 주차">▶</button><div class="tip cw-day-tip cw-wide-tip" role="status"></div></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 주차를 넘겨 봅니다 · 주차에 마우스를 올리면 그 주 숫자가 보이고, 누르면 그 주로 바뀝니다</span></div>`).replace('<section class="v10-panel">','<section class="v10-panel cw-wide-panel">');
 }
 function cwWideSync(scroll){
  const box=scroll.closest('.cw-wide');if(!box)return;
@@ -512,6 +519,14 @@ function cwWideTip(hit,show){
  const left=center<br.width/2?center+hr.width/2+10:center-hr.width/2-width-10;
  tip.style.left=Math.max(4,Math.min(left,br.width-width-4))+'px';tip.style.top=Math.max(4,Math.min(hr.top-br.top+6,br.height-height-4))+'px';
 }
+/* 화면을 다시 그리되 보던 자리(세로 스크롤 · 가로 그래프 스크롤)를 그대로 둔다 — 그래프 안에서 고르는 조작(담당자 칩 등)에 쓴다. */
+function cwRenderKeep(){
+ const y=window.scrollY,old=document.querySelector('.cw-wide-scroll'),left=old?old.scrollLeft:null;render();
+ if(left!==null)document.querySelectorAll('.cw-wide-scroll').forEach(sc=>{sc.style.scrollBehavior='auto';sc._cwEcho=left;sc.scrollLeft=left;sc.style.scrollBehavior='';try{cwWideSync(sc);}catch(error){}});
+ try{window.scrollTo({top:y,behavior:'instant'});}catch(error){window.scrollTo(0,y);}
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-own]');if(!b)return;const name=b.getAttribute('data-cw-own'),list=(CW.ownPick||[]).slice();
+ CW.ownPick=name==='*'?[]:list.includes(name)?list.filter(n=>n!==name):[...list,name];cwRenderKeep();});
 document.addEventListener('mouseover',e=>{const hit=e.target.closest?.('.cw-wide-hit[data-cw-wide-id]');if(hit)cwWideTip(hit,true);});
 document.addEventListener('mouseout',e=>{const hit=e.target.closest?.('.cw-wide-hit[data-cw-wide-id]');if(hit&&!e.relatedTarget?.closest?.('.cw-wide-hit[data-cw-wide-id]'))cwWideTip(hit,false);});
 

@@ -665,7 +665,7 @@ assert.equal(run(`(()=>{const keepL=DB.ledger,keepS=JSON.stringify(state),keepU=
  DB.ledger=[L(r.meetStart,'마케팅','가',100),L(cwShift(r.meetStart,4),'소개','나',50),L(r.meetEnd,'마케팅','가',30),L(cwShift(r.meetEnd,1),'마케팅','가',70)];
  CW.weeks={[y]:49};CW.unit='week';state.sect='meetExe';CW.wideTips={};
  const period=cwLabel(r.meetStart,r.meetEnd),view=cwMeetingView(),tip=Object.values(CW.wideTips).pop()[48],bar=cwToolbarHTML(y);
- state.sect='owner';const people=cwPeopleView();state.sect='inquiry';const other=cwToolbarHTML(y);
+ state.sect='owner';const keepPick=CW.ownPick;CW.ownPick=[];const people=cwPeopleView();CW.ownPick=['가','없는사람'];const only=cwPeopleView();CW.ownPick=keepPick;state.sect='inquiry';const other=cwToolbarHTML(y);
  const wk=[cwData(y,49).meeting.n,cwData(y,49).meeting.cap,cwData(y,50).meeting.n,cwData(y,48).meeting.n].join('/');
  DB.ledger=keepL;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CW.weeks=keepW;
  return [r.meetStart.slice(5)+'~'+r.meetEnd.slice(5)+'|'+r.start.slice(5)+'~'+r.end.slice(5),wk,
@@ -674,9 +674,10 @@ assert.equal(run(`(()=>{const keepL=DB.ledger,keepS=JSON.stringify(state),keepU=
   view.includes('data-cw-week="49" data-cw-wide-id=')&&view.includes('class="tip cw-day-tip cw-wide-tip"')&&view.includes(period+' 금~목(보고 주차)에 실제로 한 사업주 미팅'),
   tip.includes('<b>49주차 · '+period+' (금~목)')&&tip.includes('전체</span><span class="nv">3건')&&tip.includes('소개</span><span class="nv">1건')&&tip.includes('미팅 용량'),
   bar.includes('49주차 · '+period)&&bar.includes('<small>미팅 '+period+' (금~목)</small>'),other.includes('문의 '+cwLabel(r.start,r.end)+' (월~금) · 미팅 '+period+' (금~목)'),
-  people.includes('전체 (담당자 합산)')&&people.includes('가 <strong>2</strong>건')&&people.includes('나 <strong>1</strong>건')&&people.includes('<span class="chg">마케팅 / 소개 2건 / 1건'),
+  !people.includes('cw-wide-names')&&people.includes('전체(담당자 합산)와 담당자별을 한 그래프에')&&people.includes('전체 <strong>3</strong>건')&&people.includes('가 <strong>2</strong>건')&&people.includes('나 <strong>1</strong>건')&&people.includes('<span class="chg">마케팅 / 소개 2건 / 1건')&&people.includes('<button type="button" class="on" data-cw-own="*"')&&people.includes('<button type="button" class="" data-cw-own="가"'),
+  only.includes('<button type="button" class="on" data-cw-own="가"')&&only.includes('<button type="button" class="" data-cw-own="*"')&&only.includes('가 <strong>2</strong>건')&&!only.includes('나 <strong>')&&!only.includes('전체 <strong>')&&only.includes('<span class="chg">가 마케팅 / 소개 2건 / 0건'),
   !/NaN|undefined|\\[object/.test(view+people+bar)].join('|');})()`),
- '11-27~12-03|11-30~12-04|3/180/1/0|true|true|true|true|true|true|true|true','미팅 주차 = 금~목 · 주차별 미팅 추세(가로 그래프 · 고른 주 줄 · 말풍선) · 원장 접기');
+ '11-27~12-03|11-30~12-04|3/180/1/0|true|true|true|true|true|true|true|true|true','미팅 주차 = 금~목 · 주차별 미팅 추세(가로 그래프 · 고른 주 줄 · 말풍선) · 원장 접기');
 // 2026-12-10: 미팅실적의 「년도별」은 지난 해와 견준다(서버 funnel meets/owners). 자료가 없으면(예전 캐시) 새로고침 안내 + 월별만.
 assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keepU=CW.unit,nowY=Number(v10Today().slice(0,4));
  const tab=(meets,owners,has)=>({types:[],cells:[],rows:0,meets,owners,has:{status:true,type:true,meet:'date',cap:true,own:true,...has}});

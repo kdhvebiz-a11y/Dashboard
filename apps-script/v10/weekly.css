@@ -137,3 +137,6 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-x.monday,html[data-theme="dark"] 
 /* 가로로 긴 주차 그래프: 말풍선 자리 기준 + 고른 주 숫자 줄 (2026-12-10) */
 .cw-wide{position:relative}
 .cw-wide-tip{min-width:190px}
+/* 담당자별 주간 미팅 흐름: 사람 고르기 칩 (2026-12-10) */
+.cw-own-chips{align-items:center;margin:0 0 12px}.cw-own-chips .cw-own-hint{margin-left:6px;font-size:12.5px;color:var(--muted)}
+@media print{.cw-own-chips .cw-own-hint{display:none}}
