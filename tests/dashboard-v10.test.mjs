@@ -687,14 +687,18 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keep
  const my=easyMeetYears(),sum=my.years.map(x=>[x.year-nowY,x.n,x.mk,x.ref,x.cap,x.capKnown,x.owners.size].join(':')).join(' ');
  state.mode='all';state.months=[];state.quarters=[];CW.unit='year';state.basis='exec';
  state.sect='meetExe';const exe=VIEWS.meetExe();state.sect='owner';const own=VIEWS.owner();
- state.mode='month';state.months=[3];CW.unit='month';state.sect='meetExe';const month=VIEWS.meetExe();
+ state.mode='month';state.months=[3];CW.unit='month';state.sect='meetExe';const month=VIEWS.meetExe();state.sect='owner';const ownMonth=VIEWS.owner();state.mode='quarter';state.quarters=[1];state.months=[];CW.unit='quarter';const ownQuarter=VIEWS.owner();
  V10.payload={...V10.payload,funnel:{}};state.mode='all';state.months=[];CW.unit='year';const wait=VIEWS.meetExe();
  V10.payload=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  return [sum,my.partial,my.basis.includes((nowY-2)+'년은 미팅날짜 칸이 없어'),
   exe.includes('연도별 미팅 추세')&&exe.includes('연도별 미팅 요약')&&exe.includes('<th>'+(nowY-1)+'년</th>')&&exe.includes('월별 미팅 요약'),exe.includes('<b>1.0 MW</b>')||exe.includes('1,000'),
   own.includes('담당자별 연도별 미팅 흐름')&&own.includes('담당자별 연도별 미팅 수치')&&own.includes('김가')&&own.includes('<b>10건</b>'),
+  /* 2026-12-10: 담당자별 흐름은 월별 · 분기별 · 년도별도 주차별과 같은 그래프(사람 고르기 칩 · 고른 칸 줄 · 칸 누르기) */
+  own.includes('cw-own-chips')&&own.includes('data-cw-own="김가"')&&own.includes('class="cw-wide-hit" data-cw-year="'+nowY+'"')&&own.includes('<b>'+nowY+'년 · 올해</b>')&&own.includes('김가 <strong>5</strong>건'),
+  ownMonth.includes('cw-own-chips')&&ownMonth.includes('class="cw-wide-hit" data-cw-month="3"')&&ownMonth.includes('class="cw-day-pick cw-wide-pick"')&&ownMonth.includes('담당자별 월간 미팅 흐름')&&!ownMonth.includes('담당자별 연도별 미팅 흐름'),
+  ownQuarter.includes('class="cw-wide-hit" data-cw-quarter="1"')&&ownQuarter.includes('담당자별 분기 미팅 흐름')&&!/NaN|undefined|\\[object/.test(ownMonth+ownQuarter),
   !month.includes('연도별 미팅 추세'),wait.includes('년도별 자료를 아직 받지 못했습니다')&&!wait.includes('연도별 미팅 추세'),!/NaN|undefined|\\[object/.test(exe+own)].join('|');})()`),
- '-2:3:3:0:0:false:0 -1:10:6:4:1000:true:1 0:7:5:2:550:true:2|2|true|true|true|true|true|true|true','미팅실적 년도별 = 지난 해와 비교');
+ '-2:3:3:0:0:false:0 -1:10:6:4:1000:true:1 0:7:5:2:550:true:2|2|true|true|true|true|true|true|true|true|true|true','미팅실적 년도별 = 지난 해와 비교 · 담당자별 흐름 그래프는 네 단위 공통');
 // 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');

@@ -275,13 +275,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-cw-scope]'
 document.addEventListener('change',e=>{if(e.target.id==='cwQuarter')cwGoQuarter(Number(e.target.value),Number(DB.year));});
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-cw-qstep],[data-cw-qnow],[data-cw-ystep],[data-cw-ynow],[data-cw-quarter],[data-cw-year]');if(!b||b.disabled)return;
- const today=v10Today(),nowYear=Number(today.slice(0,4)),year=Number(DB.year);
- if(b.hasAttribute('data-cw-quarter')){cwGoQuarter(Number(b.dataset.cwQuarter),year);return;}
+ const today=v10Today(),nowYear=Number(today.slice(0,4)),year=Number(DB.year),inChart=!!b.classList?.contains('cw-wide-hit');
+ if(b.hasAttribute('data-cw-quarter')){const go=()=>cwGoQuarter(Number(b.dataset.cwQuarter),year);if(inChart)cwKeepScroll(go);else go();return;}
  if(b.hasAttribute('data-cw-qnow')){cwGoQuarter(qOf(Number(today.slice(5,7))),nowYear);return;}
  if(b.hasAttribute('data-cw-qstep')){let q=(Number(state.quarters[0])||1)+Number(b.dataset.cwQstep),y=year;if(q<1){q=4;y--;}if(q>4){q=1;y++;}if(y!==year&&!v10Years().includes(y))return;cwGoQuarter(q,y);return;}
  const target=b.hasAttribute('data-cw-year')?Number(b.dataset.cwYear):b.hasAttribute('data-cw-ynow')?nowYear:year+Number(b.dataset.cwYstep);
  if(!v10Years().includes(target))return;
- cwGoYear(target);state.mode='all';state.months=[];state.quarters=[];CW.unit='year';if(typeof refreshFilters==='function')refreshFilters();render();
+ const goYear=()=>{cwGoYear(target);state.mode='all';state.months=[];state.quarters=[];CW.unit='year';if(typeof refreshFilters==='function')refreshFilters();render();};
+ if(inChart)cwKeepScroll(goYear);else goYear();
 });
 /* 분기별일 때 추세 그래프는 고른 분기 한 점이 아니라 그 해의 분기를 모두 보여 준다(고른 분기 숫자는 위 칸에). */
 const cwAxisOriginal=v10TrendAxis;
@@ -388,6 +389,23 @@ function cwMeetingView(){
  +`<details class="easy-details cw-ledger-fold"><summary>${week}주차 미팅 원장 · ${i(rows.length)}건 (펼치려면 클릭)</summary>${v10Panel(`${week}주차 미팅 원장`,`${i(rows.length)}건 · 미팅날짜 순 · 문의 상세와 연락처는 표시하지 않습니다.`,rows.length?v10Table(['상담번호','미팅일','유입','법인','사업형태','컨설팅 담당','미팅 담당','권역','용량'],rows.map(x=>[esc(x.no),esc(x.date),esc(x.src),esc(x.corp),esc(x.type),esc(x.cons||'미지정'),esc(x.own||'미지정'),esc(regionOf(x.reg)==='기타'?x.reg:regionOf(x.reg)),d1(x.cap)+' kW'])):v10Empty('이 주에 기록된 미팅이 없습니다.'))}</details>`;
 }
 /* 담당자별 실적 · 주차별: 현장 미팅 담당자의 주간 실적과 최근 주 흐름. (컨설팅 담당자 실적은 주차별에서 보여 주지 않는다 — 2026-12-09 사용자 요청) */
+/* 담당자별 미팅 흐름 그래프(주 · 월 · 분기 · 년도 공통 — 2026-12-10 사용자: "월별도 분기별도 년도별도 똑같이 그래프 적용").
+   전체(담당자 합산)와 담당자별을 한 그래프에, 점마다 숫자, 고른 칸은 색 + 그래프 위 한 줄, 칸에 마우스를 올리면 말풍선.
+   사람 고르기 칩("사람을 선택하게 해서 특정인만 볼 수 있게"): 고르지 않았으면 모두, 이름을 누르면 그 사람(들)만. 전체(합산)도 칩 하나. 색은 사람마다 고정.
+   고른 이름은 화면이 열려 있는 동안만 기억한다(CW.ownPick — 단위를 바꿔도 유지).
+   rows = [{name, values:[건수…], mk:[…], ref:[…], cap:[…]}] (건수 많은 순 · values 가 null 인 칸은 자료 없음),
+   opts.totals = 전체 선 값(없으면 rows 합), opts.all(k) = 전원의 {mk,ref,cap}(없으면 rows 합), opts.wide = cwWideLine 에 넘길 것(attr · selected · now …). */
+function cwOwnerFlow(title,sub,cols,rows,opts={}){
+ const palette=[...V10.colors,'#5c6b7a','#9aa5b1'],N=cols.length,sumAt=(list,key,k)=>list.reduce((t,r)=>t+((r[key]&&r[key][k])||0),0);
+ const totals=opts.totals||cols.map((_,k)=>rows.every(r=>!cwKnown(r.values[k]))?null:sumAt(rows,'values',k));
+ const full=[{name:'전체',color:'var(--ink2)',values:totals},...rows.map((r,j)=>({name:r.name,color:palette[j%palette.length],values:r.values}))];
+ const picked=(CW.ownPick||[]).filter(n=>full.some(sv=>sv.name===n)),shown=picked.length?full.filter(sv=>picked.includes(sv.name)):full,who=picked.filter(n=>n!=='전체'),part=who.length&&!picked.includes('전체');
+ const chips=`<div class="biz-chips cw-own-chips" role="group" aria-label="그래프에 표시할 담당자"><button type="button" class="${picked.length?'':'on'}" data-cw-own="*" style="--chip:var(--s1)">모두 보기</button>${full.map(sv=>`<button type="button" class="${picked.includes(sv.name)?'on':''}" data-cw-own="${esc(sv.name)}" style="--chip:${sv.color}">${esc(sv.name)}</button>`).join('')}<small class="cw-own-hint">이름을 누르면 그 사람만 봅니다 · 여러 명을 같이 고를 수 있습니다</small></div>`;
+ const detail=k=>{if(!cwKnown(totals[k]))return null;
+  if(!part){const a=opts.all?opts.all(k):{mk:sumAt(rows,'mk',k),ref:sumAt(rows,'ref',k),cap:sumAt(rows,'cap',k)};return ['마케팅 / 소개',`${i(a.mk)}건 / ${i(a.ref)}건${a.cap?` · ${capS(a.cap)}`:''}`];}
+  const list=rows.filter(r=>who.includes(r.name));return [`${who.length===1?who[0]:`고른 ${who.length}명`} 마케팅 / 소개`,`${i(sumAt(list,'mk',k))}건 / ${i(sumAt(list,'ref',k))}건 · ${capS(sumAt(list,'cap',k))}`];};
+ return cwWideLine(title,sub,cols,shown,{height:400,spread:true,head:chips,detail,step:opts.step||(N<=20?Math.max(CW_WIDE_STEP,Math.min(330,Math.round(1300/Math.max(N,1)))):CW_WIDE_STEP),...(opts.wide||{})});
+}
 function cwPeopleView(){
  const year=Number(DB.year),week=cwSelected(year),d=cwData(year,week),r=d.range,m=d.meeting,today=v10Today(),nowWeek=year===Number(today.slice(0,4))?cwThisWeek(year):0;
  /* 담당자별 주간 미팅 흐름(2026-12-10 사용자 요청): 1주차부터 가로로 길게(좌우로 넘김) · 점마다 숫자 · 전체(담당자 합산) 선 추가 · 마케팅/소개 합산은 말풍선과 고른 주 줄에.
@@ -398,19 +416,13 @@ function cwPeopleView(){
  const wide=all.slice(0,last),blank=x=>x.range.meetStart>today&&!x.meeting.n,axis=cwWeekAxis(year,week),sets=axis.map(a=>all[a.week-1].meeting);
  const totals=new Map();wide.forEach(x=>x.meeting.owners.forEach(o=>totals.set(o.name,(totals.get(o.name)||0)+o.n)));
  const names=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]),of=(s,name)=>s.owners.find(o=>o.name===name)||{n:0,mk:0,ref:0,cap:0};
- const series=names.map((name,j)=>({name,color:V10.colors[j%6],values:sets.map(s=>of(s,name).n)}));
+ const ownColors=[...V10.colors,'#5c6b7a','#9aa5b1'],series=names.map((name,j)=>({name,color:ownColors[j%ownColors.length],values:sets.map(s=>of(s,name).n)}));
  const cell=o=>o.n?`<b>${i(o.n)}건</b><small><i class="easy-src-dot" style="background:${EASY_SRC.마케팅}"></i>${i(o.mk)} <i class="easy-src-dot" style="background:${EASY_SRC.소개}"></i>${i(o.ref)}</small>`:'<span class="easy-dim">—</span>';
  const trend=series.map(s=>{const list=sets.map(x=>of(x,s.name)),sum=key=>list.reduce((t,o)=>t+(o[key]||0),0);return [`<span class="easy-person-key"><i style="background:${s.color}"></i>${esc(s.name)}</span>`,...list.map(cell),cell({n:sum('n'),mk:sum('mk'),ref:sum('ref')})];});
  const top=m.owners[0];
- /* 사람 고르기(2026-12-10 사용자 요청: "사람을 선택하게 해서 특정인만 볼 수 있게"): 그래프 위 이름 칩. 고르지 않았으면 모두, 이름을 누르면 그 사람(들)만 그린다.
-    전체(합산)도 칩 하나로 켜고 끈다. 색은 고르기와 상관없이 사람마다 같다. 고른 이름은 화면이 열려 있는 동안만 기억한다(CW.ownPick). */
- const full=[{name:'전체',color:'var(--ink2)',values:wide.map(x=>blank(x)?null:x.meeting.n)},...names.map((name,j)=>({name,color:V10.colors[j%6],values:wide.map(x=>blank(x)?null:of(x.meeting,name).n)}))];
- const picked=(CW.ownPick||[]).filter(n=>full.some(sv=>sv.name===n)),shown=picked.length?full.filter(sv=>picked.includes(sv.name)):full,who=picked.filter(n=>n!=='전체'),part=who.length&&!picked.includes('전체');
- const chips=`<div class="biz-chips cw-own-chips" role="group" aria-label="그래프에 표시할 담당자"><button type="button" class="${picked.length?'':'on'}" data-cw-own="*" style="--chip:var(--s1)">모두 보기</button>${full.map(sv=>`<button type="button" class="${picked.includes(sv.name)?'on':''}" data-cw-own="${esc(sv.name)}" style="--chip:${sv.color}">${esc(sv.name)}</button>`).join('')}<small class="cw-own-hint">이름을 누르면 그 사람만 봅니다 · 여러 명을 같이 고를 수 있습니다</small></div>`;
- const chart=cwWideLine('담당자별 주간 미팅 흐름',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체(담당자 합산)와 담당자별을 한 그래프에 · 0건은 숫자를 적지 않습니다`,wide.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목)`})),shown,
-  {week,now:nowWeek,height:400,spread:true,head:chips,detail:k=>{if(blank(wide[k]))return null;const mt=wide[k].meeting;
-   if(!part)return ['마케팅 / 소개',`${i(mt.marketing.n)}건 / ${i(mt.referral.n)}건 · ${capS(mt.cap)}`];
-   const list=who.map(n=>of(mt,n)),sum=key=>list.reduce((t,o)=>t+(o[key]||0),0);return [`${who.length===1?who[0]:`고른 ${who.length}명`} 마케팅 / 소개`,`${i(sum('mk'))}건 / ${i(sum('ref'))}건 · ${capS(sum('cap'))}`];}});
+ const flow=names.map(name=>{const list=wide.map(x=>blank(x)?null:of(x.meeting,name));return {name,values:list.map(o=>o?o.n:null),mk:list.map(o=>o?o.mk:0),ref:list.map(o=>o?o.ref:0),cap:list.map(o=>o?o.cap:0)};});
+ const chart=cwOwnerFlow('담당자별 주간 미팅 흐름',`1~${last}주차 · 보고 주차(금~목)에 실제로 한 미팅 · 전체(담당자 합산)와 담당자별을 한 그래프에 · 0건은 숫자를 적지 않습니다`,wide.map((x,n)=>({week:n+1,period:`${cwLabel(x.range.meetStart,x.range.meetEnd)} (금~목)`})),flow,
+  {totals:wide.map(x=>blank(x)?null:x.meeting.n),all:k=>({mk:wide[k].meeting.marketing.n,ref:wide[k].meeting.referral.n,cap:wide[k].meeting.cap}),step:CW_WIDE_STEP,wide:{week,now:nowWeek}});
  return easyLead(`${week}주차 현장 미팅 담당자별 실적`,`${cwLabel(r.meetStart,r.meetEnd)} 금~목(보고 주차)에 실제로 한 미팅을 미팅 원장의 담당자별로 나눴습니다.`,`보고 주차 기준 · ${cwLabel(r.meetStart,r.meetEnd)}`)
  +`<div class="v10-kpis">${v10Card('담당자 수',i(m.owners.length)+' 명',`${week}주차 참여 인원`,V10.colors[0],'owner')}${v10Card('미팅 건수',i(m.n)+' 건','실제 한 미팅',V10.colors[3],'owner')}${v10Card('미팅 용량',capS(m.cap),'담당자 합계',V10.colors[4],'owner')}${v10Card('최다 담당자',top?top.name:'—',top?`${i(top.n)}건 · ${capS(top.cap)}`:'이 주 미팅 없음',V10.colors[5],'owner')}</div>`
  +v10Panel(`${week}주차 담당자별 미팅`,'현장 미팅 담당자 · 마케팅 / 소개',m.owners.length?v10Table(['담당자','미팅','마케팅','소개','미팅 용량','건당 평균'],m.owners.map(o=>[esc(o.name),`<b>${i(o.n)}건</b>`,i(o.mk),i(o.ref),esc(capS(o.cap)),o.n?d1(o.cap/o.n)+' kW':'—'])):v10Empty('이 주에 기록된 미팅이 없습니다.'))
@@ -427,7 +439,12 @@ function cwWideLine(title,sub,weeks,series,opts={}){
     · opts.bands = [[선 번호…],[…]] 처럼 칸을 직접 묶는다. opts.bandNames · opts.bandHeights 로 칸 이름 · 높이. 칸을 나누지 않을 때 opts.height 로 그림 높이를 키울 수 있다.
     숫자 자리: 칸에 선이 하나면 점 위, 둘 · 셋이면 위 / 옆 / 아래. 넷 이상이거나 opts.spread 면 주마다 겹치지 않는 자리(위 → 아래 → 오른쪽 → 왼쪽)를 찾아 적는다
     (넷 이상일 때 0건은 적지 않고, 같은 주에 같은 숫자가 여럿이면 한 번만 적는다 — 2026-12-10). */
- const N=weeks.length,STEP=CW_WIDE_STEP,PW=Math.max(N,4)*STEP,X=k=>STEP*(k+.5),unit=opts.unit||'건';
+ /* 칸은 주차가 기본이지만 월 · 분기 · 해도 된다(2026-12-10 담당자별 흐름을 네 단위 모두 같은 그래프로): 칸마다 key(누르면 넘길 값 · 기본 week) · label(가로축 글 · 기본 'N주')
+    · title(말풍선 · 고른 칸 줄의 제목 · 기본 'N주차') · dead(누를 수 없는 칸). opts.attr = 누를 때 쓰는 속성(data-cw-week | data-cw-month | data-cw-quarter | data-cw-year),
+    opts.selected = 고른 칸 key 목록(기본 [opts.week]), opts.now / opts.nowLabel = 지금 칸과 그 글('이번 주'), opts.step = 칸 너비, opts.stripLast = 고른 칸이 하나가 아닐 때 자료가 있는 마지막 칸을 위 줄에 적는다. */
+ const N=weeks.length,STEP=opts.step||CW_WIDE_STEP,PW=Math.max(N,opts.step?1:4)*STEP,X=k=>STEP*(k+.5),unit=opts.unit||'건';
+ const keyOf=w=>w.key!==undefined?w.key:w.week,labelOf=w=>w.label!==undefined?w.label:`${w.week}주`,titleOf=w=>w.title!==undefined?w.title:`${w.week}주차`,attr=opts.attr||'data-cw-week',nowLabel=opts.nowLabel||'이번 주';
+ const picks=Array.isArray(opts.selected)?opts.selected:(opts.week!==undefined&&opts.week!==null?[opts.week]:[]),isSel=w=>picks.includes(keyOf(w)),isNow=w=>opts.now!==undefined&&opts.now!==null&&opts.now!==0&&keyOf(w)===opts.now;
  const bands=opts.bands||(opts.split&&series.length>1?series.map((_,j)=>[j]):[series.map((_,j)=>j)]),split=bands.length>1,bandOf=series.map((_,j)=>Math.max(0,bands.findIndex(list=>list.includes(j))));
  const T=split?42:34,B=62,GAP=split?48:0,heights=bands.map((_,b)=>(opts.bandHeights&&opts.bandHeights[b])||(split?112:opts.height||196)),grid=split?[0,.5,1]:[0,.25,.5,.75,1];
  const num=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1}),fine=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return [1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(x=>x>=m-1e-9)*p;};
@@ -436,7 +453,7 @@ function cwWideLine(title,sub,weeks,series,opts={}){
  const H=edge-GAP+B,base=H-B;
  const axis=`<svg class="cw-wide-axis" width="${CW_WIDE_AXIS}" height="${H}" viewBox="0 0 ${CW_WIDE_AXIS} ${H}" aria-hidden="true">${scales.map(sc=>grid.map(f=>`<text x="${CW_WIDE_AXIS-6}" y="${(sc.Y(sc.max*f)+4.5).toFixed(1)}" text-anchor="end">${esc(num(sc.max*f))}${esc(unit)}</text>`).join('')).join('')}</svg>`;
  let g=scales.map(sc=>grid.map(f=>`<line class="${f?'gl':'ax'}" x1="0" y1="${sc.Y(sc.max*f).toFixed(1)}" x2="${PW}" y2="${sc.Y(sc.max*f).toFixed(1)}"/>`).join('')).join(''),focus=N-1;
- weeks.forEach((w,k)=>{if(w.week===opts.week){focus=k;g+=`<rect class="cw-year-sel" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${base-T+16}" rx="4"/>`;}});
+ weeks.forEach((w,k)=>{if(isSel(w)){focus=k;g+=`<rect class="cw-year-sel" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${base-T+16}" rx="4"/>`;}});
  const spread=bands.map(list=>list.length>3||(!!opts.spread&&list.length>1)),pend=bands.map((_,b)=>spread[b]?weeks.map(()=>[]):null);
  series.forEach((s,j)=>{
   const b=bandOf[j],list=bands[b],at=list.indexOf(j),sc=scales[b],Y=sc.Y;
@@ -462,19 +479,20 @@ function cwWideLine(title,sub,weeks,series,opts={}){
  /* 2026-12-10 사용자 요청(일자별과 같게): ① 주차 칸에 마우스를 올리면 그 주 숫자 말풍선(CW.wideTips) ② 고른 주의 숫자를 그래프 바로 위 한 줄로 적는다
     ③ 주차 칸을 눌러 고르면 화면이 맨 위로 튀지 않는다(아래 data-cw-week 누르기 처리). opts.detail(k) = [이름, 글] 한 줄을 덧붙인다(예: 미팅 용량). */
  const wideId=CW.wideSeq=(CW.wideSeq||0)+1,cellText=(sv,k)=>cwKnown(sv.values[k])?`${num(sv.values[k])}${unit}`:'—',more=k=>opts.detail?opts.detail(k):null;
- (CW.wideTips=CW.wideTips||{})[wideId]=weeks.map((w,k)=>{const x=more(k);return `<b>${w.week}주차${w.period?` · ${esc(w.period)}`:''}${w.week===opts.now?' · 이번 주':''}</b>`
+ (CW.wideTips=CW.wideTips||{})[wideId]=weeks.map((w,k)=>{const x=more(k);return `<b>${esc(titleOf(w))}${w.period?` · ${esc(w.period)}`:''}${isNow(w)?` · ${esc(nowLabel)}`:''}</b>`
   +series.map(sv=>`<div class="row"><span class="nm"><i style="background:${sv.color}"></i>${esc(sv.name)}</span><span class="nv">${esc(cellText(sv,k))}</span></div>`).join('')
   +(x?`<div class="row note"><span class="nm">${esc(x[0])}</span><span class="nv">${esc(x[1])}</span></div>`:'');});
- const pickK=weeks.findIndex(w=>w.week===opts.week),pickMore=pickK>=0?more(pickK):null;
- const strip=pickK>=0?`<div class="cw-day-pick cw-wide-pick" role="status"><b>${weeks[pickK].week}주차${weeks[pickK].period?` · ${esc(weeks[pickK].period)}`:''}${weeks[pickK].week===opts.now?' · 이번 주':''}</b>`
+ const chosen=weeks.map((w,k)=>isSel(w)?k:-1).filter(k=>k>=0),lastKnown=weeks.map((_,k)=>k).filter(k=>series.some(sv=>cwKnown(sv.values[k]))).pop();
+ const pickK=chosen.length===1?chosen[0]:(opts.stripLast&&lastKnown!==undefined?lastKnown:-1),pickMore=pickK>=0?more(pickK):null;
+ const strip=pickK>=0?`<div class="cw-day-pick cw-wide-pick" role="status"><b>${esc(titleOf(weeks[pickK]))}${weeks[pickK].period?` · ${esc(weeks[pickK].period)}`:''}${isNow(weeks[pickK])?` · ${esc(nowLabel)}`:''}</b>`
   +series.map(sv=>`<span><i class="easy-key" style="background:${sv.color}"></i>${esc(sv.name)} <strong>${cwKnown(sv.values[pickK])?esc(num(sv.values[pickK])):'—'}</strong>${cwKnown(sv.values[pickK])?esc(unit):''}</span>`).join('')
   +(pickMore?`<span class="chg">${esc(pickMore[0])} ${esc(pickMore[1])}</span>`:'')+`</div>`:'';
- weeks.forEach((w,k)=>{g+=`<text class="cw-wide-x${w.week===opts.week?' on':''}" x="${X(k).toFixed(1)}" y="${base+38}" text-anchor="middle">${w.week}주</text>`+(w.week===opts.now?`<text class="cw-wide-x${w.week===opts.week?' on':''}" x="${X(k).toFixed(1)}" y="${base+55}" text-anchor="middle">이번 주</text>`:'')
-  +`<rect class="cw-wide-hit" data-cw-week="${w.week}" data-cw-wide-id="${wideId}" data-k="${k}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"/>`;});
+ weeks.forEach((w,k)=>{g+=`<text class="cw-wide-x${isSel(w)?' on':''}" x="${X(k).toFixed(1)}" y="${base+38}" text-anchor="middle">${esc(labelOf(w))}</text>`+(isNow(w)?`<text class="cw-wide-x${isSel(w)?' on':''}" x="${X(k).toFixed(1)}" y="${base+55}" text-anchor="middle">${esc(nowLabel)}</text>`:'')
+  +`<rect class="cw-wide-hit${w.dead?' dead':''}" ${w.dead?'data-cw-dead':attr}="${esc(keyOf(w))}" data-cw-wide-id="${wideId}" data-k="${k}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"/>`;});
  /* 칸 이름(나눈 그래프): 옆으로 넘겨도 왼쪽에 붙어 있는 글자 */
  const names=split?`<div class="cw-wide-names" style="left:${CW_WIDE_AXIS}px">${bands.map((list,b)=>{const one=list.length===1?series[list[0]]:null,name=(opts.bandNames&&opts.bandNames[b])||(one?one.name:'');return name?`<b style="top:${scales[b].top-36}px;color:${one?one.color:'var(--ink)'}">${esc(name)} <small>(${esc(unit)})</small></b>`:'';}).join('')}</div>`:'';
  const legend=series.map(s=>`<span><i class="ln" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
- return v10Panel(title,sub,(opts.head||'')+strip+`<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 주차 보기" title="앞 주차">◀</button><div class="cw-wide-scroll" data-cw-wide-focus="${focus}">${axis}${names}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="${esc(title)} · ${N}주 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 주차 보기" title="최근 주차">▶</button><div class="tip cw-day-tip cw-wide-tip" role="status"></div></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 주차를 넘겨 봅니다 · 주차에 마우스를 올리면 그 주 숫자가 보이고, 누르면 그 주로 바뀝니다</span></div>`).replace('<section class="v10-panel">','<section class="v10-panel cw-wide-panel">');
+ return v10Panel(title,sub,(opts.head||'')+strip+`<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 주차 보기" title="앞 주차">◀</button><div class="cw-wide-scroll" data-cw-wide-focus="${focus}"${opts.step?` data-cw-wide-step-px="${STEP}"`:''}>${axis}${names}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="${esc(title)} · ${N}칸 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 주차 보기" title="최근 주차">▶</button><div class="tip cw-day-tip cw-wide-tip" role="status"></div></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">${esc(opts.hint||'◀ ▶ 로 앞뒤 주차를 넘겨 봅니다 · 주차에 마우스를 올리면 그 주 숫자가 보이고, 누르면 그 주로 바뀝니다')}</span></div>`).replace('<section class="v10-panel">','<section class="v10-panel cw-wide-panel">');
 }
 function cwWideSync(scroll){
  const box=scroll.closest('.cw-wide');if(!box)return;
@@ -520,11 +538,12 @@ function cwWideTip(hit,show){
  tip.style.left=Math.max(4,Math.min(left,br.width-width-4))+'px';tip.style.top=Math.max(4,Math.min(hr.top-br.top+6,br.height-height-4))+'px';
 }
 /* 화면을 다시 그리되 보던 자리(세로 스크롤 · 가로 그래프 스크롤)를 그대로 둔다 — 그래프 안에서 고르는 조작(담당자 칩 등)에 쓴다. */
-function cwRenderKeep(){
- const y=window.scrollY,old=document.querySelector('.cw-wide-scroll'),left=old?old.scrollLeft:null;render();
+function cwKeepScroll(run){
+ const y=window.scrollY,old=document.querySelector('.cw-wide-scroll'),left=old?old.scrollLeft:null;run();
  if(left!==null)document.querySelectorAll('.cw-wide-scroll').forEach(sc=>{sc.style.scrollBehavior='auto';sc._cwEcho=left;sc.scrollLeft=left;sc.style.scrollBehavior='';try{cwWideSync(sc);}catch(error){}});
  try{window.scrollTo({top:y,behavior:'instant'});}catch(error){window.scrollTo(0,y);}
 }
+function cwRenderKeep(){cwKeepScroll(render);}
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-own]');if(!b)return;const name=b.getAttribute('data-cw-own'),list=(CW.ownPick||[]).slice();
  CW.ownPick=name==='*'?[]:list.includes(name)?list.filter(n=>n!==name):[...list,name];cwRenderKeep();});
 document.addEventListener('mouseover',e=>{const hit=e.target.closest?.('.cw-wide-hit[data-cw-wide-id]');if(hit)cwWideTip(hit,true);});
@@ -756,7 +775,9 @@ for(const key of ['inquiry','meetCoh']){const orig=VIEWS[key];VIEWS[key]=()=>{co
 for(const key of ['source','corp','region','capacity']){const orig=VIEWS[key];VIEWS[key]=()=>{const k=key==='source'?'region':key;return cwScopeActive()?cwWeeklyMarket(k):orig();};}
 /* 주차별 화면 연결: 월별일 때는 원래 화면, 주차별일 때는 같은 화면의 주 단위 판. (예전 「주간 조회」 버튼은 주간 현황으로 넘어가 버려서 없앴다) */
 for(const [key,view] of [['goal',cwGoalView],['meetExe',cwMeetingView],['owner',cwPeopleView],['contract',cwContractView]]){const orig=VIEWS[key];VIEWS[key]=()=>(key==='contract'?'':v10LedgerGapNote())+(cwScopeActive()?view():orig());}
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-month]');if(!b)return;state.mode='month';state.quarters=[];state.months=[Number(b.dataset.cwMonth)];if(typeof refreshFilters==='function')refreshFilters();render();});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-month]');if(!b)return;const go=()=>{state.mode='month';state.quarters=[];state.months=[Number(b.dataset.cwMonth)];if(typeof refreshFilters==='function')refreshFilters();render();};
+ /* 가로로 긴 그래프 안의 칸을 누른 것이면 보던 자리를 그대로 둔다(2026-12-10). */
+ if(b.classList?.contains('cw-wide-hit'))cwKeepScroll(go);else go();});
 document.addEventListener('change',e=>{if(e.target.id==='consultingWeek'){CW.weeks[DB.year]=Number(e.target.value);render();}});
 /* 가로로 긴 그래프의 주차 칸(cw-wide-hit)을 눌러 고르면 화면이 맨 위로 튀지 않게 세로 · 가로 스크롤 자리를 되돌린다(2026-12-10). 조회 바 · 표의 주차 버튼은 전처럼 맨 위로 간다. */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cw-week],[data-cw-step],[data-cw-today]');if(!b)return;const year=Number(DB.year);
