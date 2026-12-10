@@ -73,7 +73,7 @@ function collectFunnelV10(ss) {
       if (!/^20\d{2}$/.test(name) || Number(name) < 2018) return;
       var last = sh.getLastRow();
       if (last < 2) return;
-      out[name] = funnelYearV10(sh.getRange(1, 1, last, Math.min(sh.getMaxColumns(), 12)).getDisplayValues());
+      out[name] = funnelYearV10(sh.getRange(1, 1, last, Math.min(sh.getMaxColumns(), 12)).getDisplayValues(), Number(name));
     });
   } catch (err) {
     out.error = String(err && err.message || err);
@@ -81,22 +81,29 @@ function collectFunnelV10(ss) {
   return out;
 }
 
-function funnelYearV10(rows) {
+/* 2026-12-10 추가(년도별 미팅 비교): 같은 줄에서 「미팅을 한 해」 기준 집계도 만든다 — 숫자와 담당자 이름만(고객 정보 없음).
+   meets  = [[미팅 연도, 미팅 월, 법인 0~3, 건수, 용량 합]]  · 미팅날짜가 있으면 그 날짜의 연 · 월, 없는 해(옛 양식 · 미팅자만 적음)는 그 탭의 연도 · 문의 월.
+   owners = [[미팅 연도, 현장 담당자, 건수, 용량 합, 마케팅, 소개]] · 담당자 칸 = '필드영업 담당자'(없으면 '미팅자').
+   용량 칸 = '용량' 또는 '배치 용량'. has.cap / has.own 으로 그 탭에 칸이 있는지 알린다. */
+function funnelYearV10(rows, tabYear) {
   var norm = function(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); };
-  var col = {status: -1, type: -1, date: -1, meet: []};
+  var col = {status: -1, type: -1, date: -1, meet: [], cap: -1, own: -1, meetName: -1};
   for (var r = 0; r < Math.min(3, rows.length); r++) {
     for (var k = 0; k < rows[r].length; k++) {
       var h = norm(rows[r][k]);
       if ((h === '진행' || h === '진행최종') && col.status < 0) col.status = k;
       else if ((h === '유입유형' || h === '유형') && col.type < 0) col.type = k;
       else if (h === '미팅날짜' && col.date < 0) col.date = k;
-      else if ((h === '미팅자' || h === '미팅') && col.meet.indexOf(k) < 0) col.meet.push(k);
+      else if ((h === '미팅자' || h === '미팅') && col.meet.indexOf(k) < 0) { col.meet.push(k); if (h === '미팅자' && col.meetName < 0) col.meetName = k; }
+      else if ((h === '용량' || h === '배치용량') && col.cap < 0) col.cap = k;
+      else if (h === '필드영업담당자' && col.own < 0) col.own = k;
     }
   }
   var idRx = /^(sp|ugs|u)?[- ]?(\d{1,2})-(\d{2})\d+/i;
   var dateRx = /(20\d{2})[.\/-](\d{1,2})[.\/-](\d{1,2})/;
   var notContract = /미계약|계약\s*(취소|예정|검토)|계약\s*전/;
   var types = [], tix = {}, map = {}, n = {rows: 0, typed: 0, sp: 0, ug: 0, ref: 0};
+  var ownCol = col.own >= 0 ? col.own : col.meetName, meetMap = {}, ownMap = {};
   rows.forEach(function(v) {
     var m = String(v[0] || '').trim().match(idRx);
     if (!m) return;
@@ -120,6 +127,21 @@ function funnelYearV10(rows) {
     var key = month + '|' + tix[label] + '|' + g;
     var cell = map[key] || (map[key] = [month, tix[label], g, 0, 0, 0]);
     cell[3]++; cell[4] += meet; cell[5] += ctr;
+    if (meet) {
+      var dm = col.date >= 0 ? String(v[col.date] || '').match(dateRx) : null;
+      var my = dm ? Number(dm[1]) : (Number(tabYear) || 0), mm = dm ? Number(dm[2]) : month;
+      if (my) {
+        var cap = col.cap >= 0 ? (parseFloat(String(v[col.cap] || '').replace(/[^0-9.\-]/g, '')) || 0) : 0;
+        var mkey = my + '|' + mm + '|' + g, mc = meetMap[mkey] || (meetMap[mkey] = [my, mm, g, 0, 0]);
+        mc[3]++; mc[4] += cap;
+        if (ownCol >= 0) {
+          var who = String(v[ownCol] || '').replace(/\s+/g, ' ').trim();
+          if (who.length < 2) who = '미지정'; else if (who.length > 12) who = '기타';
+          var okey = my + '|' + who, oc = ownMap[okey] || (ownMap[okey] = [my, who, 0, 0, 0, 0]);
+          oc[2]++; oc[3] += cap; if (g === 3) oc[5]++; else oc[4]++;
+        }
+      }
+    }
     n.rows++;
     if (g === 1) n.sp++;
     if (g === 2) n.ug++;
@@ -127,7 +149,10 @@ function funnelYearV10(rows) {
   });
   var cells = [];
   for (var key in map) cells.push(map[key]);
-  return {types: types, cells: cells, rows: n.rows,
+  var round3 = function(x) { return Math.round(x * 1000) / 1000; }, meets = [], owners = [];
+  for (var mk in meetMap) { meetMap[mk][4] = round3(meetMap[mk][4]); meets.push(meetMap[mk]); }
+  for (var ok in ownMap) { ownMap[ok][3] = round3(ownMap[ok][3]); owners.push(ownMap[ok]); }
+  return {types: types, cells: cells, rows: n.rows, meets: meets, owners: owners,
     has: {status: col.status >= 0, type: col.type >= 0 && n.typed > 0, meet: col.date >= 0 ? 'date' : col.meet.length ? 'flag' : '',
-      sp: n.sp > 0, ug: n.ug > 0, ref: n.ref > 0}};
+      sp: n.sp > 0, ug: n.ug > 0, ref: n.ref > 0, cap: col.cap >= 0, own: ownCol >= 0}};
 }

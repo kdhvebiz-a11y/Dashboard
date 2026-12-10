@@ -175,13 +175,61 @@ function easyInquiry(){
  /* 2026-12-09 사용자 요청: 컨설팅 담당자 실적 표는 여기서 빼고 「담당자별 실적」 화면에서만 본다. */
  +v10PeriodTable()+`<details class="easy-details"><summary>연결된 미팅 ${i(a.rows.length)}건 · 미팅 원장 (펼치려면 클릭)</summary>${v10Ledger('cohort')}</details>`;
 }
+/* 년도별 미팅 비교(2026-12-10 사용자: "년도는 과거년도가 포함이 안 되나? 그러면 년도는 의미가 없잖아") — 미팅실적 화면의 「년도별」은 지난 해와 견준다.
+   서버 funnel 의 meets/owners(상담일지 연도 탭 · 미팅을 한 해 기준 · 숫자와 담당자 이름만)를 해마다 더한다.
+   · 미팅날짜 칸이 있는 해(2024년~)는 미팅날짜의 연도, 없는 해(옛 양식)는 그 해 문의 중 미팅자가 적힌 건.
+   · 용량 · 담당자 칸이 없는 해는 그 칸을 비운다. 자료가 아직 없으면(배포 전 캐시) null — 화면은 예전처럼 월별만 그리고 새로고침을 안내한다. */
+function easyMeetYears(){
+ const f=V10.payload?.funnel||{},keys=Object.keys(f).filter(k=>/^20\d\d$/.test(k)&&Array.isArray(f[k]?.meets));
+ if(!keys.length)return null;
+ const nowY=Number(v10Today().slice(0,4)),map=new Map(),get=y=>{if(!map.has(y))map.set(y,{year:y,n:0,cap:0,mk:0,ref:0,capKnown:false,dated:false,owners:new Map()});return map.get(y);};
+ keys.forEach(k=>{const yd=f[k];
+  yd.meets.forEach(([y,m,g,n,cap])=>{const o=get(y);o.n+=n;o.cap+=cap||0;if(g===3)o.ref+=n;else o.mk+=n;if(yd.has?.cap)o.capKnown=true;if(yd.has?.meet==='date')o.dated=true;});
+  (yd.owners||[]).forEach(([y,name,n,cap,mk,ref])=>{const o=get(y),p=o.owners.get(name)||{name,n:0,cap:0,mk:0,ref:0};p.n+=n;p.cap+=cap||0;p.mk+=mk;p.ref+=ref;o.owners.set(name,p);});});
+ const years=[...map.values()].filter(x=>x.year>=2018&&x.year<=nowY&&x.n>0).sort((a,b)=>a.year-b.year);
+ if(years.length<2)return null;
+ const loose=years.filter(x=>!x.dated).map(x=>x.year);
+ return {years,axis:years.map(x=>({label:`${x.year}년`,year:x.year,months:[]})),partial:years.findIndex(x=>x.year===nowY),
+  basis:`미팅을 한 해 기준 · 상담일지 연도 탭${loose.length?` · ${loose[0]}${loose.length>1?`~${loose[loose.length-1]}`:''}년은 미팅날짜 칸이 없어 그 해 문의 중 미팅자가 적힌 건수`:''} · 올해는 진행 중(예정 포함)`};
+}
+const easyUnitOf=sect=>typeof cwUnit==='function'&&typeof cwHasUnit==='function'&&cwHasUnit(sect)?cwUnit(sect):'month';
+const EASY_YEAR_WAIT='<div class="v10-callout" role="status"><b>지난 해와 견주는 년도별 자료를 아직 받지 못했습니다.</b> 왼쪽 아래 「새로고침」을 누르면 년도별 그래프가 나옵니다. 지금은 고른 해의 월별만 보여 줍니다.</div>';
+/* 미팅 현황 · 년도별: 그래프 가로축이 해(전체 · 마케팅 · 소개), 아래 표에 용량 · 건당 평균 · 전년 대비. */
+function easyMeetingYearChart(my){
+ const c=V10.colors,ys=my.years;
+ return v10Line('연도별 미팅 추세',my.basis,my.axis,[{name:'전체',color:c[3],values:ys.map(x=>x.n)},{name:'마케팅',color:EASY_SRC.마케팅,values:ys.map(x=>x.mk)},{name:'소개',color:EASY_SRC.소개,values:ys.map(x=>x.ref)}]);
+}
+function easyMeetingYearTable(my){
+ const c=V10.colors,ys=my.years,dim='<span class="easy-dim">—</span>';
+ const counts=[{name:'전체 미팅',color:c[3],values:ys.map(x=>x.n)},{name:'마케팅',color:EASY_SRC.마케팅,values:ys.map(x=>x.mk)},{name:'소개',color:EASY_SRC.소개,values:ys.map(x=>x.ref)}];
+ const caps=[{name:'미팅 용량',color:c[3],cells:ys.map(x=>x.capKnown&&x.cap?`<b>${capS(x.cap)}</b>`:dim)},{name:'건당 평균',color:c[4],cells:ys.map(x=>x.capKnown&&x.cap&&x.n?`<b>${d1(x.cap/x.n)} kW</b>`:dim)},
+  {name:'전년 대비 (건수)',color:c[5],cells:ys.map((x,k)=>k&&ys[k-1].n?(k===my.partial?'<small>진행 중</small>':`<b>${x.n>=ys[k-1].n?'▲':'▼'} ${d1(Math.abs(x.n-ys[k-1].n)/ys[k-1].n*100)}%</b>`):dim)}];
+ return v10Panel('연도별 미팅 요약',`${my.basis} · 건수 줄은 가장 많은 해 1위, 가장 적은 해 최저 표시 · 용량 칸이 없는 해는 —`,easyChartTable(my.axis,counts,'건','년도',my.partial).replace('class="easy-chart-table"','class="easy-chart-table easy-wide"')+easyPlainTable(my.axis,caps).replace('class="easy-chart-table','class="easy-chart-table easy-wide easy-tight'));
+}
+/* 담당자별 실적 · 년도별: 담당자마다 해마다 한 미팅(그래프는 건수 많은 8명까지, 표는 전원). 담당자 칸이 없는 해는 비운다. */
+function easyPeopleYears(my){
+ const ys=my.years,totals=new Map();ys.forEach(x=>x.owners.forEach(p=>totals.set(p.name,(totals.get(p.name)||0)+p.n)));
+ const names=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]);
+ if(!names.length)return v10Panel('담당자별 연도별 미팅 흐름',my.basis,v10Empty('연도 탭에 현장 담당자가 적힌 미팅이 없습니다.'));
+ const colors=[...V10.colors,'#5c6b7a','#9aa5b1'],of=(x,name)=>x.owners.get(name)||{n:0,mk:0,ref:0,cap:0},dim='<span class="easy-dim">—</span>';
+ const cell=p=>p.n?`<b>${i(p.n)}건</b><small><i class="easy-src-dot" style="background:${EASY_SRC.마케팅}"></i>${i(p.mk)} <i class="easy-src-dot" style="background:${EASY_SRC.소개}"></i>${i(p.ref)}</small>`:dim;
+ const series=names.slice(0,8).map((name,j)=>({name,color:colors[j%colors.length],values:ys.map(x=>x.owners.size?of(x,name).n:null)}));
+ const rows=names.map((name,j)=>{const list=ys.map(x=>of(x,name)),sum=key=>list.reduce((t,p)=>t+(p[key]||0),0);
+  return [`<span class="easy-person-key"><i style="background:${colors[j%colors.length]}"></i>${esc(name)}</span>`,...ys.map((x,k)=>x.owners.size?cell(list[k]):dim),cell({n:sum('n'),mk:sum('mk'),ref:sum('ref')})];});
+ return v10Line('담당자별 연도별 미팅 흐름',`${my.basis} · 현장 미팅 담당자${names.length>8?` · 그래프는 건수 많은 8명(표에는 ${i(names.length)}명 모두)`:''} · 점마다 건수(0건 제외)`,my.axis,series,'건',{valueSeries:series.length})
+  +v10Panel('담당자별 연도별 미팅 수치','위 차트와 같은 기준 · 칸마다 전체 건수와 그 아래 마케팅(파랑) / 소개(분홍) 건수 · 담당자 칸이 없는 해는 —',v10Table(['담당자',...my.axis.map(a=>a.label),'합계'],rows)).replace('<section class="v10-panel">','<section class="v10-panel easy-people-months">');
+}
 function easyActivity(){
  const ms=selMonths(),a=v10Aggregate(ms),axis=easyTrendAxis(),vals=axis.map(g=>v10Aggregate(g.months));
+ const byYear=easyUnitOf('meetExe')==='year',my=byYear?easyMeetYears():null;
  return easyLead(`${periodLabel()} 미팅 현황`,`${periodLabel()}에 배정된 보고 주차 전체의 미팅 실적입니다. 앞뒤 달의 날짜도 해당 주차에 속하면 이 달 실적으로 집계합니다.`,v10ReportPeriodLabel(ms))
  +`<div class="v10-kpis">${v10Card('보고 미팅',i(a.actual)+' 건',a.actualSource,V10.colors[3],'meetExe')}${v10Card('총 미팅 용량',capS(a.actualCap),'선택 보고 주차 사업주 미팅',V10.colors[0],'capacity')}${v10Card('건당 평균 용량',d1(a.avg)+' kW','총 용량 ÷ 보고 미팅 건수',V10.colors[5],'capacity')}${v10Card('보고 주차 내 예정',i(a.scheduled)+' 건','오늘 이후 날짜 · 해당 보고 주차 합계에 포함',V10.colors[1],'meetExe')}</div>`
  +v10SourceAudit()
  +easyMeetingTypes(a.exeRows)
- +`<div class="v10-grid">${v10Line('월별 미팅 추세','마케팅과 소개 문의로 실제 진행한 미팅',axis,[{name:'마케팅',color:V10.colors[0],values:vals.map(x=>x.actualMk)},{name:'소개',color:V10.colors[5],values:vals.map(x=>x.actualRef)}])}${v10PeoplePanel('own','exec')}</div>`
+ /* 년도별: 맨 위에 지난 해와 견주는 그래프 · 표를 두고, 그 아래에 고른 해의 월별을 둔다. */
+ +(byYear?(my?`<div class="v10-grid">${easyMeetingYearChart(my)}${v10PeoplePanel('own','exec')}</div>`+easyMeetingYearTable(my):EASY_YEAR_WAIT):'')
+ +(byYear&&my?v10Line('월별 미팅 추세',`${DB.year}년 · 마케팅과 소개 문의로 실제 진행한 미팅`,axis,[{name:'마케팅',color:V10.colors[0],values:vals.map(x=>x.actualMk)},{name:'소개',color:V10.colors[5],values:vals.map(x=>x.actualRef)}])
+  :`<div class="v10-grid">${v10Line('월별 미팅 추세','마케팅과 소개 문의로 실제 진행한 미팅',axis,[{name:'마케팅',color:V10.colors[0],values:vals.map(x=>x.actualMk)},{name:'소개',color:V10.colors[5],values:vals.map(x=>x.actualRef)}])}${v10PeoplePanel('own','exec')}</div>`)
  +easyMeetingMonthlyTable(axis,vals)
  +(a.gap?`<div class="v10-callout">동일 보고 주차의 월별 집계 ${i(a.actual)}건과 원장 ${i(a.exeRows.length)}건이 일치하지 않습니다. 원본 집계 내용을 확인해 주세요.</div>`:'')
  +`<details class="easy-details"><summary>실제 미팅 원장 ${i(a.exeRows.length)}건 (펼치려면 클릭)</summary>${v10Ledger('exec')}</details>`;
@@ -258,10 +306,13 @@ function easyPeople(role){
   return [`<span class="easy-person-key"><i style="background:${s.color}"></i>${esc(s.name)}</span>`,...months.map(p=>cell(p.n||0,p.mk||0,p.ref||0)),cell(total,mk,ref),d1(axis.length?total/axis.length:0)+'건'];
  });
  const total=current.reduce((s,p)=>s+p.n,0),capacity=current.reduce((s,p)=>s+p.cap,0),top=current[0],scored=role==='cons';
+ const byYear=easyUnitOf('owner')==='year',my=byYear?easyMeetYears():null;
  return easyLead('현장 미팅 담당자별로 무엇이 달라졌나요?','현장에 다녀온 미팅 담당자 기준입니다. 컨설팅 담당자 실적은 문의 · 미팅 전환 화면에 있습니다.')
  +`<div class="easy-rolemenu"><label>보고 싶은 실적 <select id="easyTeamBasis"><option value="cohort" ${state.basis==='cohort'?'selected':''}>이번 문의에서 이어진 미팅</option><option value="exec" ${state.basis==='exec'?'selected':''}>이번 기간 실제로 한 미팅</option></select></label></div>`
  +`<div class="v10-kpis">${v10Card('담당자 수',i(current.length)+' 명',periodLabel()+' 참여 인원',V10.colors[0],state.sect)}${v10Card('미팅 건수',i(total)+' 건',state.basis==='exec'?'실제 미팅월 기준':'문의 접수월 기준',V10.colors[3],state.sect)}${v10Card('미팅 용량',capS(capacity),'담당자 합계',V10.colors[4],state.sect)}${v10Card(scored?'최고 점수 담당자':'최다 담당자',top?top.name:'—',top?(scored?v10Score(top.score||0)+'점 · 컨설팅 '+i(top.asCons||0)+'건 · 제안서 '+i(top.asProp||0)+'건':i(top.n)+'건 · '+capS(top.cap)):'선택 기간 실적 없음',V10.colors[5],state.sect)}</div>`
  +v10PeoplePanel(role,state.basis)
+ /* 년도별: 지난 해와 견주는 담당자별 그래프 · 표를 먼저, 그 아래에 고른 해의 월별. */
+ +(byYear?(my?easyPeopleYears(my):EASY_YEAR_WAIT):'')
  +v10Line('담당자별 월간 미팅 흐름','위 담당자 표와 같은 집계 기준으로 매월 실적을 비교합니다. 점마다 건수를 적습니다(0건 제외 · 겹치는 숫자는 비켜 적음).',axis,series,'건',{valueSeries:series.length}) /* 2026-12-10 사용자 요청: 월별 · 분기별 · 년도별 모두 숫자 표시 */
  +v10Panel('담당자별 월간 미팅 수치','위 차트와 같은 기준 · 칸마다 전체 건수와 그 아래 마케팅(파랑) / 소개(분홍) 건수',v10Table(['담당자',...axis.map(g=>g.label),'합계','월평균'],trendRows)).replace('<section class="v10-panel">','<section class="v10-panel easy-people-months">')
  +`<div id="easyPeopleSrcTrend" class="easy-people-src">${easyPeopleSourceTrend()}</div>`

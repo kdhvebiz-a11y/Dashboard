@@ -514,10 +514,19 @@ assert.equal(run("easyMenuGroup('corpFunnel')"),'inquiries');
   ['11-0101','계약 취소','발전사업 (토지)','x','','','','','','','']]);
  assert.deepEqual(modern.types,['발전사업 (토지)','무응답','(사업형태 미기재)']);
  assert.deepEqual(modern.cells,[[10,0,3,1,1,1],[10,0,1,1,0,0],[10,1,2,1,1,1],[10,2,0,1,1,0],[11,0,0,1,0,0]],'소개 · SP · 유지에스(U 번호) · 미계약/계약 취소 · 번호만 있는 줄');
- assert.deepEqual(modern.has,{status:true,type:true,meet:'date',sp:true,ug:true,ref:true});
+ assert.deepEqual(modern.has,{status:true,type:true,meet:'date',sp:true,ug:true,ref:true,cap:true,own:true});
+ // 2026-12-10: 년도별 미팅 비교용 — 미팅을 한 해 · 월 · 법인별 건수와 용량(meets), 현장 담당자별(owners). 숫자와 담당자 이름만.
+ const met=year([['','','해당 작성형식'],['그랜드썬','진행 최종','유입\n유형','이름','주소','제안서\n작성자','컨설팅\n담당자','필드영업\n담당자','제안서\n작성날짜','미팅날짜','용량'],
+  ['12-2001','진행','발전사업 (토지)','a','b','','','김가','','2027/01/05(화)','100.5 kW'],['12-2002','소개 (진행)','발전사업 (토지)','a','b','','','김가','','2026/12/28','50'],
+  ['sp12-2003','진행','무응답','a','b','','','','','2026-12-29','30'],['12-2004','진행','무응답','a','b','','','이나','','','999']]);
+ assert.deepEqual(met.meets.slice().sort((a,b)=>String(a).localeCompare(String(b))),[[2026,12,1,1,30],[2026,12,3,1,50],[2027,1,0,1,100.5]],'미팅날짜의 연 · 월로 묶는다(다음 해에 한 미팅은 다음 해) · 미팅날짜 없는 줄은 뺀다');
+ assert.deepEqual(met.owners.slice().sort((a,b)=>String(a).localeCompare(String(b))),[[2026,'김가',1,50,0,1],[2026,'미지정',1,30,1,0],[2027,'김가',1,100.5,1,0]],'현장 담당자별 건수 · 용량 · 마케팅/소개(빈 칸 · 한 글자는 미지정)');
  const old=year([['','진행\n최종','유입\n유형','문자','이름','주소','컨설팅','미팅자','모듈'],['01-0201','계약','소개','','n','','c','m',''],['01-0202','종료','발전사업 건물 미팅가능한 건','','n','','','',''],['U01-0203','보류','태양광 단순 문의','','n','','','m','']]);
  assert.deepEqual(old.cells,[[1,0,3,1,1,1],[1,1,0,1,0,0],[1,2,2,1,1,0]],'2022~2023 양식: 유입 유형 소개 = 소개, 미팅자 기재 = 미팅');
  assert.equal(old.has.meet,'flag');
+ sctx.rows=[['','진행\n최종','유입\n유형','문자','이름','주소','컨설팅','미팅자','모듈','배치 용량'],['01-0201','계약','소개','','n','','c','홍길동','','99.9'],['03-0202','종료','발전사업','','n','','','','','10']];
+ const oldMeet=JSON.parse(vm.runInContext('JSON.stringify(funnelYearV10_(rows,2023))',sctx));
+ assert.deepEqual([oldMeet.meets,oldMeet.owners,oldMeet.has.cap,oldMeet.has.own],[[[2023,1,3,1,99.9]],[[2023,'홍길동',1,99.9,0,1]],true,true],'옛 양식: 미팅날짜가 없으면 그 탭의 연도 · 문의 월, 담당자 = 미팅자, 용량 = 배치 용량');
  const y2018=year([['그랜드썬\n기술단','','','이름','e-mail','지역'],['03-0101','','','x','','강원']]);
  assert.deepEqual([y2018.has.status,y2018.has.type,y2018.has.meet,y2018.rows],[false,false,'',1]);
  assert.equal(run(`(()=>{const keep=V10.payload;V10.payload={at:9,funnel:{2025:${JSON.stringify(modern)},2018:${JSON.stringify(y2018)}}};cfState.year=2025;cfState.month=0;
@@ -668,6 +677,23 @@ assert.equal(run(`(()=>{const keepL=DB.ledger,keepS=JSON.stringify(state),keepU=
   people.includes('전체 (담당자 합산)')&&people.includes('가 <strong>2</strong>건')&&people.includes('나 <strong>1</strong>건')&&people.includes('<span class="chg">마케팅 / 소개 2건 / 1건'),
   !/NaN|undefined|\\[object/.test(view+people+bar)].join('|');})()`),
  '11-27~12-03|11-30~12-04|3/180/1/0|true|true|true|true|true|true|true|true','미팅 주차 = 금~목 · 주차별 미팅 추세(가로 그래프 · 고른 주 줄 · 말풍선) · 원장 접기');
+// 2026-12-10: 미팅실적의 「년도별」은 지난 해와 견준다(서버 funnel meets/owners). 자료가 없으면(예전 캐시) 새로고침 안내 + 월별만.
+assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keepU=CW.unit,nowY=Number(v10Today().slice(0,4));
+ const tab=(meets,owners,has)=>({types:[],cells:[],rows:0,meets,owners,has:{status:true,type:true,meet:'date',cap:true,own:true,...has}});
+ V10.payload={...V10.payload,funnel:{[nowY]:tab([[nowY,3,0,4,400],[nowY,5,3,2,100]],[[nowY,'김가',4,300,3,1],[nowY,'이나',2,200,1,1]]),
+  [nowY-1]:tab([[nowY-1,6,0,6,900],[nowY-1,7,3,4,100],[nowY,1,0,1,50]],[[nowY-1,'김가',10,1000,6,4],[nowY,'김가',1,50,1,0]]),
+  [nowY-2]:tab([[nowY-2,2,0,3,0]],[],{meet:'flag',cap:false,own:false})}};
+ const my=easyMeetYears(),sum=my.years.map(x=>[x.year-nowY,x.n,x.mk,x.ref,x.cap,x.capKnown,x.owners.size].join(':')).join(' ');
+ state.mode='all';state.months=[];state.quarters=[];CW.unit='year';state.basis='exec';
+ state.sect='meetExe';const exe=VIEWS.meetExe();state.sect='owner';const own=VIEWS.owner();
+ state.mode='month';state.months=[3];CW.unit='month';state.sect='meetExe';const month=VIEWS.meetExe();
+ V10.payload={...V10.payload,funnel:{}};state.mode='all';state.months=[];CW.unit='year';const wait=VIEWS.meetExe();
+ V10.payload=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ return [sum,my.partial,my.basis.includes((nowY-2)+'년은 미팅날짜 칸이 없어'),
+  exe.includes('연도별 미팅 추세')&&exe.includes('연도별 미팅 요약')&&exe.includes('<th>'+(nowY-1)+'년</th>')&&exe.includes('월별 미팅 요약'),exe.includes('<b>1.0 MW</b>')||exe.includes('1,000'),
+  own.includes('담당자별 연도별 미팅 흐름')&&own.includes('담당자별 연도별 미팅 수치')&&own.includes('김가')&&own.includes('<b>10건</b>'),
+  !month.includes('연도별 미팅 추세'),wait.includes('년도별 자료를 아직 받지 못했습니다')&&!wait.includes('연도별 미팅 추세'),!/NaN|undefined|\\[object/.test(exe+own)].join('|');})()`),
+ '-2:3:3:0:0:false:0 -1:10:6:4:1000:true:1 0:7:5:2:550:true:2|2|true|true|true|true|true|true|true','미팅실적 년도별 = 지난 해와 비교');
 // 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');
