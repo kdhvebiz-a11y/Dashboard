@@ -9,7 +9,9 @@ function cwWeekCount(year){return Math.round((Date.parse(cwWeekOne(year+1))-Date
    2026-12-10 사용자: "49주차가 11/30~12/04로 되어 있는데 실제로는 11/27~12/3 — 금요일부터 목요일까지 확인하기 때문".
    '주간 업무 진행사항' 시트와 월별 화면의 보고 주차가 같은 금~목이라, 주차별 미팅을 더하면 월별 보고 미팅 숫자가 된다(12월 = 8 + 12 + 3 = 23건 확인).
    (2026-12-08 에는 미팅도 문의와 같은 월~금으로 셌다 — 그래서 월별과 주차별 숫자가 달랐다.)
-   weekEnd = 그 주 일요일(계약일 주차에 쓴다). sheetStart/sheetEnd = meetStart/meetEnd 와 같은 값(시트의 같은 주차 줄을 찾을 때). */
+   계약도 금~목이다(2026-12-10 사용자: "계약실적의 주차는 금요일부터 목요일까지 · 주차가 모두 월~금이 아니다 · 건마다 다르다") — cwContractWeek 참고.
+   정리: 문의 = 월~금(start~end) · 미팅 = 금~목(meetStart~meetEnd) · 계약 = 금~목(계약 원장의 보고 주차).
+   weekEnd = 그 주 일요일(그 주가 끝났는지 볼 때만 쓴다). sheetStart/sheetEnd = meetStart/meetEnd 와 같은 값(시트의 같은 주차 줄을 찾을 때). */
 function cwRange(year,week){const start=cwShift(cwWeekOne(year),(week-1)*7),meetStart=cwShift(start,-3),meetEnd=cwShift(start,3);return {year,week,start,end:cwShift(start,4),weekEnd:cwShift(start,6),meetStart,meetEnd,sheetStart:meetStart,sheetEnd:meetEnd};}
 /* 보고 월(2026-12-10 사용자: "각 월이 시작하는 주차 위에 11월 · 12월 시작 표시" · "월별은 1~30일이 아니라 주차별로 들어간 걸로"):
    미팅 주차(금~목)가 어느 달의 몇 주차인지. 말 시트 미팅 주차 표(월별 화면의 보고 주차 — v10ReportRanges)에 적힌 주는 그대로 따르고,
@@ -28,6 +30,8 @@ function cwReportMonths(year){
 }
 /* 미팅실적 화면들(미팅 현황 · 담당자별 실적): 조회 바의 주차 기간을 미팅 기준(금~목)으로 적는다. */
 const cwMeetSect=sect=>['meetExe','owner'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
+/* 계약 화면: 조회 바의 주차 기간을 계약 기준(금~목)으로 적는다. */
+const cwContractSect=sect=>(sect||(typeof state!=='undefined'&&state?state.sect:''))==='contract';
 function cwThisWeek(year){return Math.max(1,Math.min(cwWeekCount(year),1+Math.floor((Date.parse(v10Today())-Date.parse(cwWeekOne(year)))/604800000)));}
 function cwSelected(year){const saved=Number(CW.weeks[year]);if(saved>=1&&saved<=cwWeekCount(year))return saved;return Math.max(1,Math.min(cwWeekCount(year),1+Math.floor((Date.parse(v10Today())-Date.parse(cwWeekOne(year)))/604800000)));}
 function cwPeriod(raw,year,month){
@@ -226,9 +230,9 @@ const cwOriginalPeriod=renderPeriod;
 // weekly view read as one control: 연간 주차 [select] → 이전 주 · 이번 주 · 다음 주.
 function cwToolbarHTML(year){
  const week=cwSelected(year),count=cwWeekCount(year),today=cwThisWeek(year),range=cwRange(year,week);
- const meet=cwMeetSect();
+ const ctr=cwContractSect(),meet=cwMeetSect()||ctr;
  const options=Array.from({length:count},(_,n)=>{const w=cwRange(year,n+1);return `<option value="${n+1}" ${week===n+1?'selected':''}>${n+1}주차 · ${meet?cwLabel(w.meetStart,w.meetEnd):cwLabel(w.start,w.end)}${n+1===today?' · 이번 주':''}</option>`;}).join('');
- return `<label class="cw-pick">연간 주차<select id="consultingWeek" aria-label="연간 주차">${options}</select></label><div class="cw-nav" role="group" aria-label="주차 이동"><button class="btn cw-step" type="button" data-cw-step="-1" ${week===1?'disabled':''}>◀ 이전 주</button><button class="btn cw-now${week===today?' on':''}" type="button" data-cw-today ${week===today?'aria-current="true"':''}>이번 주</button><button class="btn cw-step" type="button" data-cw-step="1" ${week===count?'disabled':''}>다음 주 ▶</button></div><strong class="cw-current">${year}년 ${week}주차 <small>${meet?`미팅 ${cwLabel(range.meetStart,range.meetEnd)} (금~목)`:`문의 ${cwLabel(range.start,range.end)} (월~금) · 미팅 ${cwLabel(range.meetStart,range.meetEnd)} (금~목)`}</small></strong>`;
+ return `<label class="cw-pick">연간 주차<select id="consultingWeek" aria-label="연간 주차">${options}</select></label><div class="cw-nav" role="group" aria-label="주차 이동"><button class="btn cw-step" type="button" data-cw-step="-1" ${week===1?'disabled':''}>◀ 이전 주</button><button class="btn cw-now${week===today?' on':''}" type="button" data-cw-today ${week===today?'aria-current="true"':''}>이번 주</button><button class="btn cw-step" type="button" data-cw-step="1" ${week===count?'disabled':''}>다음 주 ▶</button></div><strong class="cw-current">${year}년 ${week}주차 <small>${ctr?`계약 ${cwLabel(range.meetStart,range.meetEnd)} (금~목)${cwContractSlotLabel(range)}`:meet?`미팅 ${cwLabel(range.meetStart,range.meetEnd)} (금~목)`:`문의 ${cwLabel(range.start,range.end)} (월~금) · 미팅 ${cwLabel(range.meetStart,range.meetEnd)} (금~목)`}</small></strong>`;
 }
 /* 조회 단위 [년도별 | 분기별 | 월별 | 주차별] (2026-12-08 월별·주차별, 2026-12-09 년도별·분기별 추가 — 사용자 요청).
    화면마다 같은 자리에 버튼을 둔다. 누르면 다른 화면으로 넘어가지 않고 지금 화면이 그 단위로 바뀐다.
@@ -285,7 +289,7 @@ renderPeriod=function(){cwOriginalPeriod();cwTitle();document.body.classList.tog
  if((weekly||picker||daily)&&toolbar){if(!slot){slot=document.createElement('div');slot.id='cwToolbarWeek';slot.className='cw-toolbar';period?period.after(slot):toolbar.prepend(slot);}slot.innerHTML=weekly?cwToolbarHTML(Number(DB.year)):daily?cwDayToolbarHTML(Number(DB.year)):cwUnitToolbarHTML(unit);}
  else slot?.remove?.();
  if(daily){const days=cwDailyData(Number(DB.year)),sel=days.length?days[cwDayIndex(Number(DB.year),days)].date:'';$('#easyPeriodNote').textContent=`${DB.year}년 일자별${sel?` · ${cwDayLabel(sel)}`:''} · 날마다 들어온 문의 · 부서 전체`;}
- if(weekly){const w=cwSelected(Number(DB.year)),r=cwRange(Number(DB.year),w);$('#easyPeriodNote').textContent=cwMeetSect()?`${DB.year}년 ${w}주차 · 미팅 ${cwLabel(r.meetStart,r.meetEnd)} (금~목 · 보고 주차) · 부서 전체`:`${DB.year}년 ${w}주차 · 문의 ${cwLabel(r.start,r.end)} (월~금) · 미팅 ${cwLabel(r.meetStart,r.meetEnd)} (금~목) · 부서 전체`;} };
+ if(weekly){const w=cwSelected(Number(DB.year)),r=cwRange(Number(DB.year),w);$('#easyPeriodNote').textContent=cwContractSect()?`${DB.year}년 ${w}주차 · 계약 ${cwLabel(r.meetStart,r.meetEnd)} (금~목 · 보고 주차)${cwContractSlotLabel(r)} · 부서 전체`:cwMeetSect()?`${DB.year}년 ${w}주차 · 미팅 ${cwLabel(r.meetStart,r.meetEnd)} (금~목 · 보고 주차) · 부서 전체`:`${DB.year}년 ${w}주차 · 문의 ${cwLabel(r.start,r.end)} (월~금) · 미팅 ${cwLabel(r.meetStart,r.meetEnd)} (금~목) · 부서 전체`;} };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cw-scope]');if(!b||b.disabled)return;cwSetUnit(b.dataset.cwScope);});
 document.addEventListener('change',e=>{if(e.target.id==='cwQuarter')cwGoQuarter(Number(e.target.value),Number(DB.year));});
 document.addEventListener('click',e=>{
@@ -346,20 +350,52 @@ function cwYearCompare(year){
  return v10Panel('년도별 비교',`최근 ${years.length}개 연도 · 연도를 누르면 그 해로 바뀝니다. 작은 글씨는 전년 대비 증감입니다.`,v10Table(['연도','전체 문의','발전사업 문의','이어진 미팅','전환율','계약'],rows))
  +`<p class="v10-note">년도별 비교는 상담일지 연도 탭 기준입니다(「법인별 문의미팅계약」 화면과 같은 숫자 · 문의 접수 연도 기준). 위 칸의 숫자(말 · 통계 탭 기준)와 조금 다를 수 있고, 올해는 진행 중인 숫자입니다.</p>`;
 }
-/* 계약 · 주차별: 계약일이 그 주(월~일)에 든 계약(취소 제외). 월별 화면은 보고 월 기준이라 숫자가 다를 수 있다. */
+/* 계약 · 주차별(2026-12-10 사용자: "계약실적의 주차별 연간주차는 금요일부터 목요일까지 · 주차가 모두 월~금이 아니다 · 건마다 다르다").
+   계약 주차 = 금~목(= cwRange 의 meetStart~meetEnd). 계약 원장의 보고 월 · 주 칸(G · H열)이 기준이다 — 정리base 주차 표가 그 칸으로 더한 것이라
+   화면 숫자가 정리base 와 같다(2026-12-10 파일로 53주 모두 일치 확인). 계약일로 다시 세지 않는다: 계약일이 앞뒤 주인데 다른 주차로 적은 건이 있다.
+   주차 달력(source.weekControl = [{month,nth,start(금요일),end,capacity,count}])은 정리base 주차 표에서 읽는다. 같은 주가 두 달에 다 적힌 곳
+   (3월 5주차 = 4월 1주차)은 start 가 같아 한 주로 합쳐진다.
+   주차 표가 없는 자료(옛 자료 · 표가 없는 해)는 계약일이 그 금~목에 든 계약으로 센다. 취소는 뺀다. */
+function cwContractSlots(){
+ const data=typeof CONTRACT_DATA==='undefined'||!CONTRACT_DATA?null:CONTRACT_DATA;
+ if(CW.ctSlots&&CW.ctSlots.data===data)return CW.ctSlots;
+ const byStart=new Map(),years=new Set();
+ (data?data.sources||[]:[]).forEach(src=>(src.weekControl||[]).forEach(w=>{if(!w||!w.start)return;years.add(Number(src.reportYear));if(!byStart.has(w.start))byStart.set(w.start,[]);byStart.get(w.start).push({year:Number(src.reportYear),month:Number(w.month),nth:Number(w.nth),capacity:Number(w.capacity)||0,count:w.count});}));
+ return CW.ctSlots={data,byStart,years};
+}
+/* 그 주가 계약 원장에서 몇 월 몇 주차인지(자료가 든 칸 먼저). 없으면 ''. */
+function cwContractSlotName(range){
+ const list=cwContractSlots().byStart.get(range.meetStart)||[];
+ if(!list.length)return '';
+ const pick=list.filter(x=>x.count>0||x.capacity>0).pop()||list[list.length-1];
+ return `${pick.month}월 ${pick.nth}주차`;
+}
+const cwContractSlotLabel=range=>{const name=cwContractSlotName(range);return name?` · ${name}`:'';};
+/* 그 주가 속한 계약 보고 월: 계약 원장 주차 표의 달 → 표에 없으면 그 주(금~목)의 수요일이 든 달(정리base 가 달을 나누는 방식과 같다: 11/27~12/3 = 12월, 9/25~10/1 = 9월). */
+function cwContractMonth(range,year){
+ const list=(cwContractSlots().byStart.get(range.meetStart)||[]).filter(x=>x.year===Number(year));
+ if(list.length)return (list.filter(x=>x.count>0||x.capacity>0).pop()||list[list.length-1]).month;
+ const wed=cwShift(range.meetEnd,-1);
+ return Number(wed.slice(0,4))===Number(year)?Number(wed.slice(5,7)):null;
+}
 function cwContractWeek(range){
- const rows=(typeof CONTRACT_DATA==='undefined'||!CONTRACT_DATA?[]:CONTRACT_DATA.records).filter(r=>!r.cancelled&&r.date&&r.date>=range.start&&r.date<=range.weekEnd);
+ const all=typeof CONTRACT_DATA==='undefined'||!CONTRACT_DATA?[]:CONTRACT_DATA.records,cal=cwContractSlots(),slots=cal.byStart.get(range.meetStart)||[];
+ const rows=all.filter(r=>{
+  if(r.cancelled)return false;
+  if(r.reportWeek&&cal.years.has(Number(r.reportYear)))return slots.some(x=>x.year===Number(r.reportYear)&&x.month===r.reportMonth&&x.nth===r.reportWeek);
+  return !!r.date&&r.date>=range.meetStart&&r.date<=range.meetEnd;
+ });
  const sum=key=>rows.reduce((t,r)=>t+(Number(r[key])||0),0);
- return {rows,count:rows.length,capacity:sum('capacity'),amount:sum('amount')};
+ return {rows,count:rows.length,capacity:sum('capacity'),amount:sum('amount'),byReport:slots.length>0};
 }
 function cwContractView(){
  const year=Number(DB.year),week=cwSelected(year),r=cwRange(year,week),c=cwContractWeek(r),axis=cwWeekAxis(year,week),sets=axis.map(a=>cwContractWeek(cwRange(year,a.week)));
- const rows=c.rows.slice().sort((a,b)=>a.date.localeCompare(b.date)),cats=['직영','외주','입찰'].map(cat=>{const list=c.rows.filter(x=>x.category===cat);return [cat,i(list.length)+'건',esc(capS(list.reduce((t,x)=>t+(Number(x.capacity)||0),0)))];});
- return easyLead(`${week}주차 계약 실적`,`${cwLabel(r.start,r.end)} 월~금(토·일 포함)에 계약일이 든 계약입니다. 월별 화면은 보고 월 기준이라 숫자가 다를 수 있습니다.`,'계약일 기준')
+ const rows=c.rows.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))),slot=cwContractSlotName(r),basis=c.byReport?'계약 원장의 보고 주차':'계약일',cats=['직영','외주','입찰'].map(cat=>{const list=c.rows.filter(x=>x.category===cat);return [cat,i(list.length)+'건',esc(capS(list.reduce((t,x)=>t+(Number(x.capacity)||0),0)))];});
+ return easyLead(`${week}주차 계약 실적`,c.byReport?`${cwLabel(r.meetStart,r.meetEnd)} 금~목${slot?` · ${slot}`:''} · 계약 원장에 이 주차로 적힌 계약입니다. 정리base 주차 표와 같은 숫자이고, 주차를 더하면 월별 화면의 보고 월 숫자가 됩니다.`:`${cwLabel(r.meetStart,r.meetEnd)} 금~목에 계약일이 든 계약입니다(이 주는 계약 원장 주차 표에 없어 계약일로 셉니다).`,c.byReport?'금~목 · 보고 주차':'금~목 · 계약일')
  +`<div class="v10-kpis">${v10Card('계약 건수',i(c.count)+' 건','발전소별 원장 행 · 취소 제외',V10.colors[4],'contract')}${v10Card('계약 용량',capS(c.capacity),'원본 계약용량',V10.colors[3],'contract')}${v10Card('공사금액',typeof contractMoney==='function'?contractMoney(c.amount):i(c.amount),'VAT 제외 · 금액 기재분',V10.colors[0],'contract')}${v10Card('건당 평균 용량',c.count?d1(c.capacity/c.count)+' kW':'—','계약 용량 ÷ 건수',V10.colors[5],'contract')}</div>`
- +`<div class="v10-grid">${v10Line('주차별 계약 건수',`최근 ${axis.length}주 · 계약일 기준`,axis,[{name:'계약',color:V10.colors[4],values:sets.map(x=>x.count)}])}${v10Line('주차별 계약 용량',`최근 ${axis.length}주 · 단위 kWp`,axis,[{name:'계약 용량',color:V10.colors[3],values:sets.map(x=>x.capacity)}],'kWp')}</div>`
- +v10Panel('구분별 계약',`${week}주차 · 직영 · 외주 · 입찰`,v10Table(['구분','건수','용량'],cats))
- +v10Panel(`${week}주차 계약 상세`,`${i(rows.length)}행 · 계약일 순`,rows.length&&typeof contractTable==='function'?contractTable(rows):v10Empty('이 주에 계약일이 든 계약이 없습니다.'));
+ +`<div class="v10-grid">${v10Line('주차별 계약 건수',`최근 ${axis.length}주 · 금~목 · ${basis} 기준`,axis,[{name:'계약',color:V10.colors[4],values:sets.map(x=>x.count)}])}${v10Line('주차별 계약 용량',`최근 ${axis.length}주 · 금~목 · 단위 kWp`,axis,[{name:'계약 용량',color:V10.colors[3],values:sets.map(x=>x.capacity)}],'kWp')}</div>`
+ +v10Panel('구분별 계약',`${week}주차 (${cwLabel(r.meetStart,r.meetEnd)} 금~목) · 직영 · 외주 · 입찰`,v10Table(['구분','건수','용량'],cats))
+ +v10Panel(`${week}주차 계약 상세`,`${i(rows.length)}행 · 계약일 순`,rows.length&&typeof contractTable==='function'?contractTable(rows):v10Empty('이 주차(금~목)에 든 계약이 없습니다.'));
 }
 /* 목표관리 · 주차별: 주 목표(전체 문의 · 사업주 미팅)와 주차별 실적. 계약 목표는 월 단위뿐이라 주에는 실적만 보여 준다. */
 function cwGoalView(){
@@ -370,19 +406,19 @@ function cwGoalView(){
  const line=(title,act,goal,unit,isLive,note)=>{const pc=rate(act,goal);return `<div class="gb-line"><div class="gb-line-head"><span>${title}</span>${goalBadge(pc,isLive)}</div><div class="gb-line-nums"><b class="${goalCls(pc,isLive)}">${pc===null?'—':d1(pc)+'%'}</b><span><strong>${goalFmt(act,unit)}</strong><small>목표 ${goalFmt(goal,unit)}</small></span></div><div class="v10-track gb-track"><span class="${goalCls(pc,isLive)}" style="width:${pc===null?0:Math.min(pc,100)}%"></span></div>${note?`<small class="gb-note">${note}</small>`:''}</div>`;};
  const card=(team,sub,color,body)=>`<article class="gb-card" style="--team:${color}"><header class="gb-head"><h4><i></i>${team}</h4><div class="gb-chips">${String(sub).split(' · ').map((c,ix)=>`<span class="${ix===0?'gb-chip-what':'gb-chip'}">${esc(c)}</span>`).join('')}</div></header>${body}</article>`;
  const total=key=>{const list=done.filter(x=>cwKnown(x[key]));return {n:list.length,act:list.reduce((t,x)=>t+x[key],0),hit:list.filter(x=>!x.live&&x[key]>=goals[key]).length,due:list.filter(x=>!x.live).length};};
- const ti=total('inq'),tm=total('mt'),period=`${cwLabel(cur.range.start,cur.range.end)} 월~금`,m=Number(cur.range.start.slice(0,4))===year?Number(cur.range.start.slice(5,7)):null,fa=D.rows.find(x=>x.k==='field-전체');
+ const ti=total('inq'),tm=total('mt'),period=`${cwLabel(cur.range.start,cur.range.end)} 월~금`,m=cwContractMonth(cur.range,year),fa=D.rows.find(x=>x.k==='field-전체');
  const cards=`<div class="gb-cards">`
   +card('마케팅',`전체 문의 · 주 목표 ${i(goals.inq)}건`,V10.colors[0],line(`${week}주차`,cur.inq,goals.inq,'건',cur.live,`${period} · 말 시트 주차 표`)+line(`${year}년 누적 (${ti.n}주)`,ti.n?ti.act:null,goals.inq*ti.n,'건',false,`끝난 ${ti.due}주 중 ${ti.hit}주 달성`))
   +card('컨설팅',`사업주 미팅 · 주 목표 ${i(goals.mt)}건`,V10.colors[3],line(`${week}주차`,cur.mt,goals.mt,'건',cur.live,`${cwLabel(cur.range.meetStart,cur.range.meetEnd)} 금~목 · 실제 한 미팅(미팅 원장 미팅날짜)`)+line(`${year}년 누적 (${tm.n}주)`,tm.n?tm.act:null,goals.mt*tm.n,'건',false,`끝난 ${tm.due}주 중 ${tm.hit}주 달성`))
-  +card('계약','계약 용량 · 목표는 월 단위',V10.colors[4],`<div class="gb-line"><div class="gb-line-head"><span>${week}주차 계약 (계약일 기준)</span></div><div class="gb-line-nums"><b>${cur.ct?i(cur.ct.count)+'건':'—'}</b><span><strong>${cur.ct?goalFmt(cur.ct.capacity,'kW'):'—'}</strong><small>주 목표 없음</small></span></div><small class="gb-note">${period} · 계약일이 이 주에 든 계약</small></div>`+(m&&fa&&cwKnown(fa.acts[m-1])?line(`${m}월 계약 전체 (보고 월 기준)`,fa.acts[m-1],fa.goals[m-1],'kW',D.thisYear&&m===D.nowM,'이 주가 속한 달의 월 목표'):''))
+  +card('계약','계약 용량 · 목표는 월 단위',V10.colors[4],`<div class="gb-line"><div class="gb-line-head"><span>${week}주차 계약 (금~목)</span></div><div class="gb-line-nums"><b>${cur.ct?i(cur.ct.count)+'건':'—'}</b><span><strong>${cur.ct?goalFmt(cur.ct.capacity,'kW'):'—'}</strong><small>주 목표 없음</small></span></div><small class="gb-note">${cwLabel(cur.range.meetStart,cur.range.meetEnd)} 금~목${cwContractSlotLabel(cur.range)} · 계약 원장 보고 주차</small></div>`+(m&&fa&&cwKnown(fa.acts[m-1])?line(`${m}월 계약 전체 (보고 월 기준)`,fa.acts[m-1],fa.goals[m-1],'kW',D.thisYear&&m===D.nowM,'이 주가 속한 달의 월 목표'):''))
   +`</div>`;
  const cell=(act,goal,x)=>{if(x.future||!cwKnown(act))return `<td class="ct-cell future"><b>—</b><em></em></td>`;const pc=rate(act,goal);return `<td class="ct-cell ${goalCls(pc,x.live)}"><b>${i(act)}건</b><em>${pc===null?'':d1(pc)+'%'}${x.live?' · 진행':''}</em></td>`;};
- const body=weeks.map(x=>`<tr class="${x.w===week?'gb-week-on':''}"><td><button class="easy-link ${x.w===week?'cw-selected':''}" data-cw-week="${x.w}">${x.w}주차</button></td><td>${cwLabel(x.range.start,x.range.end)}</td>${cell(x.inq,goals.inq,x)}${cell(x.mt,goals.mt,x)}<td>${x.ct?`${i(x.ct.count)}건 · ${goalFmt(x.ct.capacity,'kW')}`:'—'}</td></tr>`).join('');
+ const body=weeks.map(x=>`<tr class="${x.w===week?'gb-week-on':''}"><td><button class="easy-link ${x.w===week?'cw-selected':''}" data-cw-week="${x.w}">${x.w}주차</button></td><td class="gb-week-span"><span><small>문의</small>${cwLabel(x.range.start,x.range.end)}</span><span><small>미팅·계약</small>${cwLabel(x.range.meetStart,x.range.meetEnd)}</span></td>${cell(x.inq,goals.inq,x)}${cell(x.mt,goals.mt,x)}<td>${x.ct?`${i(x.ct.count)}건 · ${goalFmt(x.ct.capacity,'kW')}`:'—'}</td></tr>`).join('');
  const axis=cwWeekAxis(year,week),pts=axis.map(a=>weeks[a.week-1]);
  return cards
  +`<div class="v10-grid">${v10Line('주차별 전체 문의',`최근 ${axis.length}주 · 가로 선 = 주 목표 ${i(goals.inq)}건`,axis,[{name:'전체 문의',color:V10.colors[0],values:pts.map(x=>x.inq)}],'건',{rule:{value:goals.inq,label:' '}})}${v10Line('주차별 사업주 미팅',`최근 ${axis.length}주 · 가로 선 = 주 목표 ${i(goals.mt)}건`,axis,[{name:'사업주 미팅',color:V10.colors[3],values:pts.map(x=>x.mt)}],'건',{rule:{value:goals.mt,label:' '}})}</div>`
- +v10Panel('주차별 목표 달성',`${year}년 · 칸마다 실적 / 달성률 · 100% 이상 초록(달성), 70% 이상 노랑, 그 아래 빨강 · 이번 주는 진행 중(파랑) · 주차를 누르면 그 주로 바뀝니다`,`<div class="easy-chart-table ct-goal gb-weeks"><div class="tblwrap"><table><thead><tr><th>주차</th><th>기간 (월~금)</th><th>전체 문의 · 목표 ${i(goals.inq)}건</th><th>사업주 미팅 (금~목) · 목표 ${i(goals.mt)}건</th><th>계약 (계약일 기준)</th></tr></thead><tbody>${body}</tbody></table></div></div>`)
- +`<p class="v10-note gb-basis">전체 문의 = 말 시트 주차 표(월~금), 사업주 미팅 = 보고 주차(직전 금요일 ~ 그 주 목요일)에 실제로 한 미팅(미팅 원장 미팅날짜), 계약 = 계약일이 그 주에 든 계약. 주 목표는 실적발표 화면의 연간 목표 설정에서 바꿉니다. 월 목표와 팀별 계약 목표는 「월별」을 누르면 나옵니다.</p>`;
+ +v10Panel('주차별 목표 달성',`${year}년 · 칸마다 실적 / 달성률 · 100% 이상 초록(달성), 70% 이상 노랑, 그 아래 빨강 · 이번 주는 진행 중(파랑) · 주차를 누르면 그 주로 바뀝니다 · 주차 기간은 항목마다 다릅니다(문의 월~금 · 미팅과 계약 금~목)`,`<div class="easy-chart-table ct-goal gb-weeks"><div class="tblwrap"><table><thead><tr><th>주차</th><th>기간</th><th>전체 문의 (월~금) · 목표 ${i(goals.inq)}건</th><th>사업주 미팅 (금~목) · 목표 ${i(goals.mt)}건</th><th>계약 (금~목)</th></tr></thead><tbody>${body}</tbody></table></div></div>`)
+ +`<p class="v10-note gb-basis">전체 문의 = 말 시트 주차 표(월~금), 사업주 미팅 = 보고 주차(직전 금요일 ~ 그 주 목요일)에 실제로 한 미팅(미팅 원장 미팅날짜), 계약 = 계약 원장에 그 주차(금~목 · 정리base 주차 표와 같은 보고 주차)로 적힌 계약. 주 목표는 실적발표 화면의 연간 목표 설정에서 바꿉니다. 월 목표와 팀별 계약 목표는 「월별」을 누르면 나옵니다.</p>`;
 }
 /* 미팅 현황 · 주차별: 그 주차의 보고 주차(금~목)에 실제로 한 사업주 미팅. 월별 화면의 보고 주차와 같은 기간이라 주차를 더하면 월 숫자가 된다. */
 function cwMeetingView(){

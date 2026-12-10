@@ -10,7 +10,7 @@ assert.equal(run('cwWeekCount(2025)'),52);
 assert.equal(run('cwWeekCount(2026)'),53,'2026 year-end must not be clamped into week 52');
 assert.equal(run('cwRange(2026,42).start'),'2026-10-12');
 assert.equal(run('cwRange(2026,42).end'),'2026-10-16');
-assert.equal(run('cwRange(2026,42).weekEnd'),'2026-10-18','the calendar week ends on Sunday (contract weeks)');
+assert.equal(run('cwRange(2026,42).weekEnd'),'2026-10-18','the calendar week ends on Sunday (only used to tell whether a week is over)');
 // 2026-12-10: 미팅 주차 = 보고 주차 금~목(그 주 월요일 직전 금요일 ~ 그 주 목요일). 사용자: "49주차는 11/27~12/3 — 금요일부터 목요일까지 확인".
 assert.equal(run('cwRange(2026,42).meetStart'),'2026-10-09','the meeting week starts on the Friday before');
 assert.equal(run('cwRange(2026,42).meetEnd'),'2026-10-15','and ends on Thursday');

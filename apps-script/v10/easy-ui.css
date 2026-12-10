@@ -732,3 +732,47 @@ html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2
 .cf-count-table tr.cf-total td.cf-c small{color:#a9efd0!important}
 .cf-count-table tr.cf-total .easy-dim{color:#8fa8cc}
 @media print{.main .cf-count-table table{min-width:0!important}.cf-count-table{border-radius:0}}
+/* 월별 미팅 요약: 월 머리글을 누르면 그 달의 주차별 표(2026-12-10). 고른 달 칸은 위아래 표 모두 같은 색 띠로 잇는다. */
+.easy-pick-btn{appearance:none;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-weight:700;padding:3px 10px;border-radius:999px;cursor:pointer;line-height:1.3;white-space:nowrap}
+.easy-pick-btn:hover{background:color-mix(in srgb,var(--s1) 12%,var(--surface));border-color:color-mix(in srgb,var(--s1) 35%,var(--surface))}
+.easy-pick-btn:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.easy-pick-btn.on{background:var(--s1);color:#fff;border-color:var(--s1)}
+.main .easy-meet-month .tblwrap :is(th,td).easy-picked{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1)}
+.main .easy-meet-month .tblwrap thead th.easy-picked{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1),inset 0 2px 0 var(--s1)}
+.main .easy-meet-month .easy-tight .tblwrap tbody tr:last-child td.easy-picked{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1),inset 0 -2px 0 var(--s1)}
+.main .easy-meet-month .tblwrap td.easy-picked:not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 7%,var(--surface))}
+.easy-mw{margin-top:16px;border:1px solid color-mix(in srgb,var(--s1) 38%,var(--surface));border-radius:12px;background:var(--surface);overflow:hidden}
+.easy-mw-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:11px 16px;background:color-mix(in srgb,var(--s1) 9%,var(--surface));border-bottom:1px solid color-mix(in srgb,var(--s1) 22%,var(--surface))}
+.easy-mw-head h4{margin:0;font-size:17px;font-weight:800;color:var(--ink)}
+.easy-mw-head p{margin:0;font-size:12.5px;color:var(--muted)}
+.easy-mw .tblwrap{border:0;border-radius:0;margin:0}
+.main .easy-mw .tblwrap table{width:100%;min-width:860px!important;table-layout:fixed;border-collapse:collapse;font-size:14.5px}
+.easy-mw col.c-wk{width:13%}.easy-mw col.c-date{width:15%}.easy-mw col.c-n{width:7%}.easy-mw col.c-bar{width:13%}.easy-mw col.c-cap{width:11%}.easy-mw col.c-avg{width:12%}
+.main .easy-mw .tblwrap :is(th,td){padding:9px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid color-mix(in srgb,var(--ink2) 13%,var(--surface));font-size:14.5px;line-height:1.3}
+.main .easy-mw .tblwrap thead th{text-align:center;font-size:13px;font-weight:700;color:var(--ink2);background:color-mix(in srgb,var(--ink2) 5%,var(--surface));padding:7px 6px}
+.main .easy-mw .tblwrap thead tr:first-child th{font-size:14px;color:var(--ink)}
+.main .easy-mw .tblwrap thead th.g-tot{background:#e6f4ec;color:#0e6c4c}.main .easy-mw .tblwrap thead th.g-mk{background:#e5eefc;color:#1849a9}.main .easy-mw .tblwrap thead th.g-ref{background:#fce8ef;color:#a3294f}
+.main .easy-mw .tblwrap tbody th{text-align:left;font-weight:800;color:var(--ink);font-size:15px;padding-left:16px}
+.easy-mw tbody th small{display:block;font-size:11.5px;font-weight:500;color:var(--muted);margin-top:1px}
+.main .easy-mw .tblwrap td.easy-mw-date{text-align:center;color:var(--ink2);font-variant-numeric:tabular-nums}
+.easy-mw-date em{display:inline-block;margin-left:6px;font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e8f0fe;color:#1849a9;vertical-align:1px}
+.easy-mw-date em.soon{background:color-mix(in srgb,var(--ink2) 10%,var(--surface));color:var(--muted)}
+.easy-mw td.easy-mw-n b{font-size:17px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.easy-mw td.easy-mw-n small{margin-left:2px;font-size:12px;color:var(--muted)}
+.easy-mw td.easy-mw-n.tot b{font-size:19px}
+.easy-mw td.easy-mw-c{color:var(--ink2);font-variant-numeric:tabular-nums}
+.main .easy-mw .tblwrap td.tot.easy-mw-n{border-left:2px solid color-mix(in srgb,#0e6c4c 30%,var(--surface))}.main .easy-mw .tblwrap td.mk.easy-mw-n{border-left:2px solid color-mix(in srgb,#1849a9 26%,var(--surface))}.main .easy-mw .tblwrap td.ref.easy-mw-n{border-left:2px solid color-mix(in srgb,#a3294f 26%,var(--surface))}.main .easy-mw .tblwrap td.easy-mw-avg{border-left:2px solid color-mix(in srgb,var(--ink2) 18%,var(--surface))}
+.main .easy-mw .tblwrap td.easy-mw-bar{padding-left:4px;padding-right:10px}
+.easy-mw-track{display:flex;height:12px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--ink2) 9%,var(--surface))}
+.easy-mw-track span{display:block;height:100%}.easy-mw-track .mk{background:#2a78d6}.easy-mw-track .ref{background:#e87ba4}
+.easy-mw-share{font-size:11.5px;font-weight:600;white-space:nowrap}
+.easy-mw td.easy-mw-avg{font-weight:700;color:var(--ink)}.easy-mw td.easy-mw-avg small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+.easy-mw tbody tr:nth-child(even):not(.easy-mw-total):not(.easy-mw-live) :is(th,td){background:color-mix(in srgb,var(--ink2) 3.5%,var(--surface))}
+.easy-mw tbody tr:not(.easy-mw-total):hover :is(th,td){background:color-mix(in srgb,var(--s1) 10%,var(--surface))}
+.easy-mw tbody tr.easy-mw-live :is(th,td){background:#f1f6ff}
+.easy-mw tbody tr.easy-mw-future :is(th,td){color:var(--muted)}.easy-mw tbody tr.easy-mw-future th{color:var(--ink2)}
+.main .easy-mw .tblwrap tr.easy-mw-total :is(th,td){background:#1f3f6e!important;color:#fff!important;border:0;font-weight:800;border-left-color:#5b7bab!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.easy-mw tr.easy-mw-total td b,.easy-mw tr.easy-mw-total th{color:#fff!important}.easy-mw tr.easy-mw-total td small,.easy-mw tr.easy-mw-total .easy-mw-share,.easy-mw tr.easy-mw-total .easy-dim{color:#cfe0f8!important}
+.main .easy-mw .tblwrap tr.easy-mw-total th{font-size:15.5px;letter-spacing:.04em}
+html[data-theme="dark"] .main .easy-mw .tblwrap thead th.g-tot{background:#12543d;color:#d6f0e2}html[data-theme="dark"] .main .easy-mw .tblwrap thead th.g-mk{background:#1d3f7a;color:#dbe7ff}html[data-theme="dark"] .main .easy-mw .tblwrap thead th.g-ref{background:#6b2440;color:#ffe0ea}
+html[data-theme="dark"] .easy-mw tbody tr.easy-mw-live :is(th,td){background:#1c2c47}html[data-theme="dark"] .easy-mw-date em{background:#1d3f7a;color:#dbe7ff}
+@media print{.main .easy-mw .tblwrap table{min-width:0!important}.easy-pick-btn.on{background:transparent;color:inherit;border-color:currentColor}}

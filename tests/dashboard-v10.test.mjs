@@ -270,8 +270,26 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
  assert.ok(goalWeek.includes('주 목표 '+run('i(goalBoardGoals().marketing.week)')+'건'),'weekly inquiry goal is shown');
  assert.equal((goalWeek.match(/data-cw-week="/g)||[]).length,run('cwWeekCount(Number(DB.year))'),'one row per week');
  for(const [key,text] of [['meetExe','주차 미팅 현황'],['owner','주차 현장 미팅 담당자별 실적'],['contract','주차 계약 실적']]){run(`state.sect=${JSON.stringify(key)}`);const out=run(`VIEWS.${key}()`);assert.ok(out.includes(text),key+' has a weekly page');assert.ok(!/NaN|undefined|\[object/.test(out),key+' weekly page has no broken values');}
- // 계약 주차별 = 계약일이 그 주에 든 계약(취소 제외)
- assert.equal(run("(()=>{const y=Number(DB.year);let n=0;for(let w=1;w<=cwWeekCount(y);w++)n+=cwContractWeek(cwRange(y,w)).count;return n;})()"),run("(()=>{const y=Number(DB.year),a=cwRange(y,1).start,b=cwRange(y,cwWeekCount(y)).weekEnd;return CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.date&&r.date>=a&&r.date<=b).length;})()"),'every dated contract lands in exactly one week');
+ // 2026-12-10 계약 주차 = 금~목 · 계약 원장의 보고 월 · 주 칸(정리base 주차 표와 같은 숫자). 사용자: "계약실적의 주차는 금요일부터 목요일까지 · 주차가 모두 월~금이 아니다 · 건마다 다르다".
+ assert.equal(run("(()=>{const y=Number(DB.year);let n=0;for(let w=1;w<=cwWeekCount(y);w++)n+=cwContractWeek(cwRange(y,w)).count;return n;})()"),run("(()=>{const y=Number(DB.year);return CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.reportYear===y).length;})()"),'every contract of the year lands in exactly one Fri~Thu report week');
+ assert.equal(run(`(()=>{const y=Number(DB.year),src=CONTRACT_DATA.sources.find(s=>Number(s.reportYear)===y),ctl=new Map();if(!src||!(src.weekControl||[]).length)return 'no week table';
+  src.weekControl.forEach(w=>ctl.set(w.start,(ctl.get(w.start)||0)+w.capacity));let seen=0,bad=[];
+  for(let w=1;w<=cwWeekCount(y);w++){const r=cwRange(y,w);if(!ctl.has(r.meetStart))continue;seen++;const c=cwContractWeek(r);if(!c.byReport||Math.abs(c.capacity-ctl.get(r.meetStart))>0.01)bad.push(w);}
+  return seen>=50&&!bad.length?'ok':'seen '+seen+' bad '+bad.join(',');})()`),'ok','each Fri~Thu week equals the 정리base week table (same week listed under two months is merged)');
+ assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepSlots=CW.ctSlots;
+  CONTRACT_DATA={sources:[{reportYear:2026,weekControl:[{month:3,nth:5,start:'2026-03-27',end:'2026-04-02',capacity:0,count:0},{month:4,nth:1,start:'2026-03-27',end:'2026-04-02',capacity:300,count:2},{month:12,nth:1,start:'2026-11-27',end:'2026-12-03',capacity:100,count:1}]},{reportYear:2025}],issues:[],
+   records:[{reportYear:2026,reportMonth:4,reportWeek:1,date:'2026-04-06',capacity:100,amount:1},{reportYear:2026,reportMonth:4,reportWeek:1,date:'2026-03-30',capacity:200,amount:1},{reportYear:2026,reportMonth:3,reportWeek:5,date:'2026-03-28',capacity:50,amount:1,cancelled:true},
+    {reportYear:2026,reportMonth:12,reportWeek:1,date:'2026-12-08',capacity:100,amount:1},{reportYear:2026,reportMonth:12,reportWeek:2,date:'2026-12-01',capacity:70,amount:1},{reportYear:2025,reportMonth:12,reportWeek:1,date:'2025-12-02',capacity:40,amount:1},{reportYear:2025,reportMonth:1,reportWeek:1,date:'2026-12-02',capacity:9,amount:1}]};
+  const wk=w=>{const r=cwRange(2026,w),c=cwContractWeek(r);return [r.meetStart.slice(5)+'~'+r.meetEnd.slice(5),cwContractSlotName(r),c.count,c.capacity,c.byReport,cwContractMonth(r,2026)].join('/');};
+  const out=[wk(14),wk(49),wk(50),wk(15)].join(' | ');CONTRACT_DATA=keep;CW.ctSlots=keepSlots;return out;})()`),
+  '03-27~04-02/4월 1주차/2/300/true/4 | 11-27~12-03/12월 1주차/2/109/true/12 | 12-04~12-10//0/0/false/12 | 04-03~04-09//0/0/false/4',
+  '보고 주차 칸이 기준(계약일이 다른 주여도 적힌 주차로) · 두 달에 적힌 같은 주는 합침 · 취소 제외 · 주차 표가 없는 해(2025)는 계약일이 든 금~목 주');
+ {const w=run('cwSelected(Number(DB.year))'),r=JSON.parse(run(`JSON.stringify(cwRange(Number(DB.year),${w}))`)),period=run(`cwLabel(${JSON.stringify(r.meetStart)},${JSON.stringify(r.meetEnd)})`);
+  run("state.sect='contract'");const ctWeek=run('VIEWS.contract()'),bar=run('cwToolbarHTML(Number(DB.year))');
+  assert.ok(ctWeek.includes(period+' 금~목')&&!ctWeek.includes('월~금')&&!ctWeek.includes('계약일 기준'),'the weekly contract page names its Fri~Thu period');
+  assert.ok(bar.includes('<small>계약 '+period+' (금~목)')&&bar.includes(w+'주차 · '+period),'the toolbar shows the contract week as Fri~Thu');
+  run("state.sect='goal'");const goalWk=run('VIEWS.goal()');
+  assert.ok(goalWk.includes('<th>계약 (금~목)</th>')&&goalWk.includes('<small>미팅·계약</small>'+period)&&goalWk.includes('<small>문의</small>'+run(`cwLabel(${JSON.stringify(r.start)},${JSON.stringify(r.end)})`))&&goalWk.includes('주차 기간은 항목마다 다릅니다'),'목표관리 weekly table shows both periods (문의 월~금 · 미팅과 계약 금~목)');}
  run("state.sect='weekly'");
  const weekHome=run('VIEWS.weekly()');
  assert.ok(weekHome.includes('컨설팅 주간 실적')&&weekHome.includes('실제 한 미팅')&&weekHome.includes('문의에서 이어진 미팅'),'the weekly page shows both ways of counting meetings');
@@ -680,6 +698,26 @@ assert.equal(run(`(()=>{const keepL=DB.ledger,keepS=JSON.stringify(state),keepU=
   only.includes('<button type="button" class="on" data-cw-own="가"')&&only.includes('<button type="button" class="" data-cw-own="*"')&&only.includes('가 <strong>2</strong>건')&&!only.includes('나 <strong>')&&!only.includes('전체 <strong>')&&only.includes('<span class="chg">가 마케팅 / 소개 2건 / 0건'),
   !/NaN|undefined|\\[object/.test(view+people+bar)].join('|');})()`),
  '11-27~12-03|11-30~12-04|3/180/1/0|true|true|true|true|true|true|true|true|true|true','미팅 주차 = 금~목 · 주차별 미팅 추세(가로 그래프 · 고른 주 줄 · 말풍선) · 원장 접기');
+// 2026-12-10: 미팅 현황의 월별 미팅 요약에서 월을 누르면 그 달의 주차별 표가 아래에 나온다(사용자: "12월 열을 클릭하면 해당 월의 주차별 내용이 아래 표로 · 시안성 좋게").
+assert.equal(run(`(()=>{const keepL=DB.ledger,keepM=DB.months,keepS=JSON.stringify(state),keepU=CW.unit,keepP=EASY_MEET_PICK.key,y=Number(DB.year);
+ const row=(date,src,cap,own)=>({no:'w'+date+src+cap,date,year:y,meetingYear:y,cmo:Number(date.slice(5,7)),em:Number(date.slice(5,7)),src,cap,own:own||'가',cons:'',type:'발전사업 (공장, 창고)',corp:'그랜드썬',reg:'경남',ct:'진행'});
+ DB.ledger=[row(y+'-03-03','마케팅',100),row(y+'-03-04','소개',50,'나'),row(y+'-03-10','마케팅',200),row(y+'-02-27','마케팅',30)];
+ const wk=(label,n,cap,mkN,mkCap,refN,refCap)=>({label,wk:'',n,cap,mkN,mkCap,refN,refCap}),tot=list=>({n:list.reduce((a,x)=>a+x.n,0),cap:list.reduce((a,x)=>a+x.cap,0),mkN:list.reduce((a,x)=>a+x.mkN,0),mkCap:list.reduce((a,x)=>a+x.mkCap,0),refN:list.reduce((a,x)=>a+x.refN,0),refCap:list.reduce((a,x)=>a+x.refCap,0)});
+ const feb=[wk('2/20~2/26',0,0,0,0,0,0)],mar=[wk('2/27~3/5',3,180,2,130,1,50),wk('3/6~3/12',1,200,1,200,0,0)];
+ DB.months=[{m:2,wmeet:feb,mtTot:tot(feb),corpMt:{}},{m:3,wmeet:mar,mtTot:tot(mar),corpMt:{}}];
+ Object.assign(state,{mode:'month',months:[3],quarters:[],owner:'전체',cons:'전체',type:'전체',src:'전체',corp:'전체',region:'전체',query:'',basis:'exec',sect:'meetExe'});CW.unit='month';
+ const axis=[{label:'2월',months:[2]},{label:'3월',months:[3]}],vals=axis.map(g=>v10Aggregate(g.months));
+ EASY_MEET_PICK.key='3';const mar3=easyMeetingMonthlyTable(axis,vals),rows=easyMeetingWeekRows([3]);
+ EASY_MEET_PICK.key='2';const feb2=easyMeetingMonthlyTable(axis,vals);
+ state.owner='나';const own=easyMeetingWeekRows([3]);state.owner='전체';
+ DB.ledger=keepL;DB.months=keepM;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;EASY_MEET_PICK.key=keepP;
+ return [rows.map(r=>[r.nth,r.start.slice(5)+'~'+r.end.slice(5),r.week,r.n,r.cap,r.mkN,r.refN].join(':')).join(' '),own.map(r=>r.n+':'+r.cap).join(' '),
+  mar3.includes('<h4>3월 주차별 미팅</h4>')&&mar3.includes('data-easy-meet-pick="3" aria-pressed="true"')&&mar3.includes('data-easy-meet-pick="2" aria-pressed="false"')&&mar3.includes('<th class="easy-picked">'),
+  mar3.includes('<th>1주차<small>연간 10주차</small></th><td class="easy-mw-date">2/27 ~ 3/5')&&mar3.includes('<tr class="easy-mw-total"><th>합계</th><td class="easy-mw-date">2/27 ~ 3/12</td><td class="easy-mw-n tot"><b>4</b>'),
+  feb2.includes('<h4>2월 주차별 미팅</h4>')&&feb2.includes('data-easy-meet-pick="2" aria-pressed="true"')&&!feb2.includes('<h4>3월 주차별 미팅</h4>'),
+  !/NaN|undefined|\\[object/.test(mar3+feb2)].join('|');})()`),
+ '1:02-27~03-05:10:3:180:2:1 2:03-06~03-12:11:1:200:1:0|1:50 0:0|true|true|true|true','월을 누르면 그 달 주차별 표: 말 시트 주차(금~목) 그대로 · 합계 = 월 숫자 · 조건이 걸리면 원장으로 셈');
+
 // 2026-12-10: 미팅실적의 「년도별」은 지난 해와 견준다(서버 funnel meets/owners). 자료가 없으면(예전 캐시) 새로고침 안내 + 월별만.
 assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keepU=CW.unit,nowY=Number(v10Today().slice(0,4));
  const tab=(meets,owners,has)=>({types:[],cells:[],rows:0,meets,owners,has:{status:true,type:true,meet:'date',cap:true,own:true,...has}});

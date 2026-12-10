@@ -79,8 +79,9 @@ def parse_date(v):
 
 
 def read_rows(ws, year, fname, records, issues):
-    """한 상세 시트의 계약 행을 읽는다. 열: B NO, C 유입유형, D 설치유형, F 계약일, G 월, I 용량, J 금액(VAT 제외),
-    M 컨설팅, N 담당자, O 발전소명, Q 지역, R 설치장소, S 시공사, T 상담번호, U 유입, Y 상태."""
+    """한 상세 시트의 계약 행을 읽는다. 열: B NO, C 유입유형, D 설치유형, F 계약일, G 월, H 주, I 용량, J 금액(VAT 제외),
+    M 컨설팅, N 담당자, O 발전소명, Q 지역, R 설치장소, S 시공사, T 상담번호, U 유입, Y 상태.
+    G 월 · H 주 = 보고 월 · 그 달 몇 주차(금~목 주차, 정리base 주차 표와 같은 칸). 계약일로 다시 계산하지 않는다 — 원장에 적힌 값이 기준이다."""
     sheet = ws.title
     business = DETAIL_RX.sub('', sheet).strip()
     for row_no, row in enumerate(ws.iter_rows(min_row=3, max_col=25, values_only=True), start=3):
@@ -98,11 +99,13 @@ def read_rows(ws, year, fname, records, issues):
         if iso is None and text(raw_date):
             issues.append({'id': rid, 'message': '계약일 형식 확인', 'value': text(raw_date)})
         month = num(col('G'))
+        week = num(col('H'))
         status = text(col('Y')) or '미기재'
         category = re.sub(r'\s*\(.*?\)\s*', '', text(col('C'))).strip() or '미분류'
         records.append({
             'id': rid, 'file': fname, 'sheet': sheet, 'row': row_no, 'reportYear': year,
             'reportMonth': int(month) if month else None,
+            'reportWeek': int(week) if week and 1 <= week <= 6 else None,
             'date': iso, 'dateRaw': text(raw_date) if raw_date is not None else '',
             'business': business, 'installation': text(col('D')), 'category': category,
             'capacity': num(col('I')), 'amount': num(col('J')),
@@ -119,6 +122,58 @@ def find_row(ws, label, col_index=3, max_row=120):
         if col_index < len(row) and text(row[col_index]).startswith(label):
             return row
     return None
+
+
+def read_week_calendar(ws, year):
+    """정리base 주차 표(머리글: B 날짜 · D 계약일 · E 전체 계약용량 … J 전체 계약건수) → 금~목 주차 달력.
+    줄마다 A 월 · C 그 달 몇 주차 · D 기간 글자("11/27~3" · "4~10"). 기간이 적힌 줄만 실제 주차다(5주차가 빈 달이 많다).
+    기간 글자는 손으로 적은 것이라 ① 달이 틀린 곳이 있고("2/30~5" = 1/30, "3/27~5" = 2/27) ② 같은 주가 두 달에 다 적힌 곳도 있다
+    (3월 5주차와 4월 1주차가 둘 다 "27~4/2"). 그래서 시작 '일'만 믿고, 그 일자인 금요일 가운데 앞 줄 다음 주에 가장 가까운 날을 고른다.
+    같은 주가 두 번 적힌 줄은 같은 start 를 갖는다(화면에서 한 주로 합친다).
+    반환: ([{month, nth, start, end, label, capacity, count}], [확인할 점]) · 못 찾으면 ([], [])."""
+    rows = list(ws.iter_rows(min_row=1, max_row=140, max_col=14, values_only=True))
+    head = next((i for i, r in enumerate(rows) if len(r) > 4 and text(r[1]) == '날짜' and text(r[3]) == '계약일'), None)
+    if head is None:
+        return [], []
+    count_col = next((i for i, v in enumerate(rows[head]) if '계약건수' in re.sub(r'\s+', '', text(v))), None)
+    slots = []
+    for r in rows[head + 1:]:
+        if text(r[1]).startswith('전체합계'):
+            break
+        month, nth, label = num(r[0]), num(r[2]), text(r[3])
+        if not month or not nth or not label:
+            continue
+        slots.append({'month': int(month), 'nth': int(nth), 'label': label, 'capacity': num(r[4]) or 0,
+                      'count': int(num(r[count_col]) or 0) if count_col is not None and count_col < len(r) else None})
+    if not slots:
+        return [], []
+    # 첫 주차가 있을 자리: 그 해 첫 수요일이 든 금~목 주(시트의 달 나눔 — 9/25~10/1 은 9월, 11/27~12/3 은 12월 — 과 같은 규칙).
+    first_wed = next(date(year, 1, d) for d in range(1, 8) if date(year, 1, d).weekday() == 2)
+    expected, prev, warnings = first_wed.toordinal() - 5, None, []
+    for slot in slots:
+        m = re.match(r'^(?:\d{1,2}\s*/\s*)?(\d{1,2})\s*[~\-]', slot['label'])
+        picks = []
+        if m:
+            day = int(m.group(1))
+            for y, mo in ((year, slot['month']), (year, slot['month'] - 1) if slot['month'] > 1 else (year - 1, 12), (year, slot['month'] + 1) if slot['month'] < 12 else (year + 1, 1)):
+                try:
+                    d = date(y, mo, day)
+                except ValueError:
+                    continue
+                if d.weekday() == 4 and (prev is None or d.toordinal() >= prev):
+                    picks.append(d.toordinal())
+        if picks:
+            start = min(picks, key=lambda o: abs(o - expected))
+        else:
+            start = expected
+            warnings.append(f"{slot['month']}월 {slot['nth']}주차 기간 표기 '{slot['label']}'를 읽지 못해 앞 주 다음 주({date.fromordinal(start).isoformat()})로 봤습니다")
+        if prev is not None and start == prev:
+            warnings.append(f"{slot['month']}월 {slot['nth']}주차 '{slot['label']}'는 앞 줄과 같은 주입니다 — 한 주로 합쳐 봅니다")
+        elif prev is not None and start != prev + 7:
+            warnings.append(f"{slot['month']}월 {slot['nth']}주차 '{slot['label']}'가 앞 줄 다음 주가 아닙니다({date.fromordinal(start).isoformat()})")
+        slot['start'], slot['end'] = date.fromordinal(start).isoformat(), date.fromordinal(start + 6).isoformat()
+        prev, expected = start, start + 7
+    return slots, warnings
 
 
 def read_summary(wb, year):
@@ -158,6 +213,7 @@ def import_files(files):
             if DETAIL_RX.search(name):
                 read_rows(wb[name], year, path.name, records, issues)
         goals, monthly, control = read_summary(wb, year)
+        weeks, week_warnings = read_week_calendar(wb['정리base'], year) if '정리base' in wb.sheetnames else ([], [])
         mine = records[before:]
         sources.append({
             'name': path.name, 'reportYear': year, 'filenameDate': NAME_RX.match(path.name).group(2),
@@ -166,7 +222,7 @@ def import_files(files):
             'rows': len(mine), 'control': control,
             'detailCapacity': sum(r['capacity'] or 0 for r in mine if not r['cancelled']),
             'detailAmount': sum(r['amount'] or 0 for r in mine if not r['cancelled']),
-            'goals': goals, 'monthlyControl': monthly,
+            'goals': goals, 'monthlyControl': monthly, 'weekControl': weeks, 'weekWarnings': week_warnings,
         })
         wb.close()
     return {'schema': 1, 'importedAt': datetime.now(timezone.utc).isoformat(), 'sources': sources, 'records': records, 'issues': issues}
@@ -186,6 +242,16 @@ def main(argv):
         c = s['control']
         print(f"{s['name']}: 상세 {s['rows']}행 · 용량 {s['detailCapacity']:,.3f} kW (요약 {c['capacity'] or 0:,.3f}) · "
               f"금액 {s['detailAmount']:,.0f} (요약 {c['amount'] or 0:,.0f}) · 요약 건수 {c['count']}")
+    for s in data['sources']:
+        weeks = s.get('weekControl') or []
+        if not weeks:
+            print(f"{s['name']}: 정리base 주차 표를 찾지 못했습니다 — 주차별 계약은 계약일(금~목)로 셉니다")
+            continue
+        mine = [r for r in data['records'] if r['reportYear'] == s['reportYear'] and not r['cancelled']]
+        diff = [w for w in weeks if abs(sum(r['capacity'] or 0 for r in mine if r['reportMonth'] == w['month'] and r['reportWeek'] == w['nth']) - w['capacity']) > 0.01]
+        lost = [r for r in mine if not any(r['reportMonth'] == w['month'] and r['reportWeek'] == w['nth'] for w in weeks)]
+        print(f"{s['name']}: 주차 {len(weeks)}개({weeks[0]['start']} ~ {weeks[-1]['end']}) · 정리base 주차 합계와 다른 주 {len(diff)}개 · 주차 표에 없는 행 {len(lost)}개"
+              + ''.join('\n  · ' + w for w in s.get('weekWarnings') or []))
     print(f"날짜 오류 {len(data['issues'])}건 · JSON {OUT_JSON.stat().st_size:,} bytes · 비밀값 {len(b64):,} chars "
           f"({'OK' if len(b64) < 48000 else '48KB 초과 — GitHub 비밀값 한도'})")
     # 2026-10-29부터는 비밀값 대신 암호문 파일(contracts-data.enc, 저장소에 포함)을 쓴다. 열쇠가 있으면 바로 만든다.
