@@ -101,4 +101,18 @@ html[data-theme="dark"] .cw-pick select{background:#192638;border-color:#3b5f8f;
 .cw-day-table tr.main td{font-weight:800;color:var(--ink);font-size:14.5px}.cw-day-table tr.sub td,.cw-day-table tr.sub th{color:var(--ink2);font-weight:500}.cw-day-table tr.sub th{padding-left:27px}
 .cw-day-table .easy-key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
 .cw-day-table td.m,.cw-day-table th.m{border-left:1px dashed var(--axis)}.cw-day-table td.on,.cw-day-table th.on{background:#e8f0ff}
+/* 일자별 문의: 월요일 열 구분 (2026-12-10) — 그래프의 연한 초록 세로 띠가 아래 표의 같은 열까지 이어진다. 고른 날 칸(파랑)이 먼저다. */
+.cw-day-monday{fill:#139b78;opacity:.1}
+.cw-wide-plot .cw-wide-x.monday{fill:#0d7a5d;font-weight:700}.cw-wide-plot .cw-day-dow.monday{font-weight:800}
+.cw-day-table td.monday:not(.on){background:rgba(19,155,120,.1)}
+.cw-day-table thead th.monday:not(.on){background:linear-gradient(rgba(19,155,120,.2),rgba(19,155,120,.2)),var(--plane);color:#0d7a5d}
+.cw-day-table thead th.monday small{color:#0d7a5d;font-weight:800}
+.cw-legend i.cw-day-monday-key{width:14px;height:14px;border-radius:4px;background:rgba(19,155,120,.2);border:1px solid rgba(19,155,120,.55);vertical-align:-2px}
+/* 일자별 문의: 날짜 고르기 (2026-12-10) — 파란 칸 = 고른 날. 날짜 칸(그래프 · 표 머리)을 누르면 그 날로 바뀐다. 「오늘」 글자는 고르지 않았을 때도 굵게. */
+.cw-wide-plot .cw-day-dow.now{font-weight:800;fill:var(--ink)}
+.cw-day-table thead th[data-cw-day]{cursor:pointer}.cw-day-table thead th[data-cw-day]:hover{box-shadow:inset 0 -3px 0 var(--s1)}
+.cw-day-table thead th.on{color:var(--s1);box-shadow:inset 0 -3px 0 var(--s1)}.cw-day-table thead th.on small{color:var(--s1);font-weight:800}
+html[data-theme="dark"] .cw-day-table td.on,html[data-theme="dark"] .cw-day-table th.on{background:#1f3a60}html[data-theme="dark"] .cw-day-table thead th.on,html[data-theme="dark"] .cw-day-table thead th.on small{color:#9cc2ff}
+html[data-theme="dark"] .cw-day-monday{opacity:.2}
+html[data-theme="dark"] .cw-wide-plot .cw-wide-x.monday,html[data-theme="dark"] .cw-day-table thead th.monday:not(.on),html[data-theme="dark"] .cw-day-table thead th.monday:not(.on) small{fill:#6fd3a6;color:#6fd3a6}
 .cw-year-svg .cw-year-some{font-size:12.5px;stroke-width:3.4px}

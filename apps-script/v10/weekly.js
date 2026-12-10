@@ -261,9 +261,9 @@ renderPeriod=function(){cwOriginalPeriod();cwTitle();document.body.classList.tog
  let slot=document.getElementById('cwToolbarWeek'),toggle=document.getElementById('cwScopeToggle');
  if(scoped&&toolbar){if(!toggle){toggle=document.createElement('div');toggle.id='cwScopeToggle';toggle.className='cw-toolbar';period?period.before(toggle):toolbar.prepend(toggle);}toggle.innerHTML=cwScopeToggle();}
  else toggle?.remove?.();
- if((weekly||picker||daily)&&toolbar){if(!slot){slot=document.createElement('div');slot.id='cwToolbarWeek';slot.className='cw-toolbar';period?period.after(slot):toolbar.prepend(slot);}slot.innerHTML=weekly?cwToolbarHTML(Number(DB.year)):daily?`<strong class="cw-current">${DB.year}년 일자별 <small>날마다 들어온 문의</small></strong>`:cwUnitToolbarHTML(unit);}
+ if((weekly||picker||daily)&&toolbar){if(!slot){slot=document.createElement('div');slot.id='cwToolbarWeek';slot.className='cw-toolbar';period?period.after(slot):toolbar.prepend(slot);}slot.innerHTML=weekly?cwToolbarHTML(Number(DB.year)):daily?cwDayToolbarHTML(Number(DB.year)):cwUnitToolbarHTML(unit);}
  else slot?.remove?.();
- if(daily)$('#easyPeriodNote').textContent=`${DB.year}년 일자별 · 날마다 들어온 문의 · 부서 전체`;
+ if(daily){const days=cwDailyData(Number(DB.year)),sel=days.length?days[cwDayIndex(Number(DB.year),days)].date:'';$('#easyPeriodNote').textContent=`${DB.year}년 일자별${sel?` · ${cwDayLabel(sel)}`:''} · 날마다 들어온 문의 · 부서 전체`;}
  if(weekly){const w=cwSelected(Number(DB.year)),r=cwRange(Number(DB.year),w);$('#easyPeriodNote').textContent=`${DB.year}년 ${w}주차 · ${cwLabel(r.start,r.end)} (월~금) · 문의와 미팅 같은 주 · 부서 전체`;} };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cw-scope]');if(!b||b.disabled)return;cwSetUnit(b.dataset.cwScope);});
 document.addEventListener('change',e=>{if(e.target.id==='cwQuarter')cwGoQuarter(Number(e.target.value),Number(DB.year));});
@@ -493,15 +493,45 @@ function cwDailyData(year,payload=V10.payload,today=v10Today()){
  return dates.map(d=>{const t=total.get(d),p=power.get(d);return {date:d,total:t?t.total:null,gs:t?t.gs:null,sp:t?t.sp:null,ugs:t?t.ugs:null,power:ledger?(p?p.n:0):null,mk:ledger?(p?p.mk:0):null,ref:ledger?(p?p.ref:0):null};});
 }
 const CW_WEEKDAY=['일','월','화','수','목','금','토'];
-function cwDayBoard(days){
- const N=days.length,STEP=CW_DAY_STEP,AX=CW_DAY_AXIS,PW=N*STEP,T=34,PH=176,B=50,H=T+PH+B,base=T+PH,X=k=>STEP*(k+.5),c=V10.colors,today=v10Today();
+const cwDayLabel=iso=>`${Number(iso.slice(5,7))}/${Number(iso.slice(8))} (${CW_WEEKDAY[new Date(iso+'T00:00:00Z').getUTCDay()]})`;
+/* 날짜 고르기(2026-12-10 사용자 요청: 주차별의 「이전 주 · 이번 주 · 다음 주」처럼 일자별에도 「전날 · 오늘 · 다음날」을 두고, 위 숫자 칸을 고른 날 기준으로).
+   · 고를 수 있는 날 = 그래프 · 표에 나오는 날(문의가 적힌 날). 전날 · 다음날은 그 목록에서 한 칸씩 움직인다(문의가 없는 주말은 건너뛴다).
+   · 고른 날은 화면이 열려 있는 동안만 기억한다(주차와 같음). 고르지 않았으면 오늘, 오늘이 목록에 없으면 가장 최근 날. */
+CW.days={};
+function cwDayIndex(year,days){
+ const at=d=>days.findIndex(x=>x.date===d);
+ let k=CW.days[year]?at(CW.days[year]):-1;if(k<0)k=at(v10Today());
+ return k<0?days.length-1:k;
+}
+function cwDayToolbarHTML(year){
+ const days=cwDailyData(year),today=v10Today();
+ if(!days.length)return `<strong class="cw-current">${year}년 일자별 <small>날마다 들어온 문의</small></strong>`;
+ const k=cwDayIndex(year,days),sel=days[k].date,months=[...new Set(days.map(d=>d.date.slice(5,7)))];
+ const options=months.map(m=>`<optgroup label="${Number(m)}월">${days.filter(d=>d.date.slice(5,7)===m).map(d=>`<option value="${d.date}" ${d.date===sel?'selected':''}>${cwDayLabel(d.date)}${d.date===today?' · 오늘':''}</option>`).join('')}</optgroup>`).join('');
+ return `<label class="cw-pick">날짜<select id="consultingDay" aria-label="날짜">${options}</select></label><div class="cw-nav" role="group" aria-label="날짜 이동"><button class="btn cw-step" type="button" data-cw-day-step="-1" ${k===0?'disabled':''}>◀ 전날</button><button class="btn cw-now${sel===today?' on':''}" type="button" data-cw-day-now ${sel===today?'aria-current="true"':''}>오늘</button><button class="btn cw-step" type="button" data-cw-day-step="1" ${k===days.length-1?'disabled':''}>다음날 ▶</button></div><strong class="cw-current">${year}년 ${Number(sel.slice(5,7))}월 ${Number(sel.slice(8))}일 (${CW_WEEKDAY[new Date(sel+'T00:00:00Z').getUTCDay()]}) <small>${sel===today?'오늘 · ':''}이 날 들어온 문의</small></strong>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='consultingDay'){CW.days[Number(DB.year)]=e.target.value;render();}});
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-cw-day],[data-cw-day-step],[data-cw-day-now]');if(!b||b.disabled)return;
+ const nowYear=Number(v10Today().slice(0,4));let year=Number(DB.year);
+ if(b.hasAttribute('data-cw-day-now')){if(year!==nowYear&&v10Years().includes(nowYear)){cwGoYear(nowYear);year=nowYear;}delete CW.days[year];render();return;}
+ if(b.hasAttribute('data-cw-day')){CW.days[year]=b.getAttribute('data-cw-day');render();return;}
+ const days=cwDailyData(year);if(!days.length)return;
+ CW.days[year]=days[Math.max(0,Math.min(days.length-1,cwDayIndex(year,days)+Number(b.getAttribute('data-cw-day-step'))))].date;render();
+});
+/* pick = 고른 날의 자리(파란 칸). 주지 않으면 가장 최근 날. */
+function cwDayBoard(days,pick=days.length-1){
+ const N=days.length,STEP=CW_DAY_STEP,AX=CW_DAY_AXIS,PW=N*STEP,T=34,PH=176,B=50,H=T+PH+B,base=T+PH,X=k=>STEP*(k+.5),c=V10.colors,today=v10Today(),picked=days[pick]?.date;
  const series=[{name:'전체 문의',color:c[0],key:'total'},{name:'발전사업 문의',color:c[1],key:'power'}];
  const max=cwNice(Math.max(1,...days.flatMap(d=>[d.total,d.power]).filter(cwKnown))*1.15),Y=v=>T+PH*(1-v/max),num=v=>Number(v).toLocaleString('ko-KR'),grid=[0,.25,.5,.75,1];
  const dow=d=>new Date(d+'T00:00:00Z').getUTCDay(),first=k=>k===0||days[k].date.slice(5,7)!==days[k-1].date.slice(5,7);
+ /* 월요일 열 구분(2026-12-10 사용자 요청): 그래프에는 연한 초록 세로 띠, 표에는 같은 열 바탕색 — 한 주의 시작이 한눈에 보이게. 고른 날 칸(파랑)이 먼저다. */
+ const monday=d=>dow(d.date)===1,tag=(d,k)=>[first(k)?'m':'',monday(d)?'monday':'',d.date===picked?'on':''].filter(Boolean).join(' ');
  const axis=`<svg class="cw-wide-axis" width="${AX}" height="${H}" viewBox="0 0 ${AX} ${H}" aria-hidden="true">${grid.map(f=>`<text x="${AX-8}" y="${(Y(max*f)+4.5).toFixed(1)}" text-anchor="end">${num(max*f)}건</text>`).join('')}</svg>`;
- let g=grid.map(f=>`<line class="${f?'gl':'ax'}" x1="0" y1="${Y(max*f).toFixed(1)}" x2="${PW}" y2="${Y(max*f).toFixed(1)}"/>`).join('');
+ let g=days.map((d,k)=>monday(d)&&d.date!==picked?`<rect class="cw-day-monday" x="${STEP*k}" y="${T-18}" width="${STEP}" height="${H-T+26}" rx="4"/>`:'').join('')
+  +grid.map(f=>`<line class="${f?'gl':'ax'}" x1="0" y1="${Y(max*f).toFixed(1)}" x2="${PW}" y2="${Y(max*f).toFixed(1)}"/>`).join('');
  days.forEach((d,k)=>{
-  if(d.date===today)g+=`<rect class="cw-year-sel" x="${STEP*k}" y="${T-18}" width="${STEP}" height="${PH+18}" rx="4"/>`;
+  if(d.date===picked)g+=`<rect class="cw-year-sel" x="${STEP*k}" y="${T-18}" width="${STEP}" height="${PH+18}" rx="4"/>`;
   if(first(k))g+=`<line class="cw-day-month" x1="${STEP*k}" y1="${T-22}" x2="${STEP*k}" y2="${H}"/><text class="cw-day-mlabel" x="${STEP*k+6}" y="${T-12}">${Number(d.date.slice(5,7))}월</text>`;
  });
  series.forEach((s,j)=>{
@@ -511,15 +541,17 @@ function cwDayBoard(days){
   days.forEach((d,k)=>{const v=d[s.key];if(!cwKnown(v))return;const x=X(k),y=Y(v),other=d[series[1-j].key],above=!cwKnown(other)||v>other||(v===other&&j===0);
    g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/><text class="cw-wide-val" x="${x.toFixed(1)}" y="${(above?y-8:y+17).toFixed(1)}" text-anchor="middle" style="fill:${s.color}">${num(v)}</text>`;});
  });
- days.forEach((d,k)=>{const w=dow(d.date),off=w===0||w===6,on=d.date===today;
-  g+=`<text class="cw-wide-x${on?' on':''}" x="${X(k).toFixed(1)}" y="${base+19}" text-anchor="middle">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}</text><text class="cw-wide-x cw-day-dow${off?' off':''}${on?' on':''}" x="${X(k).toFixed(1)}" y="${base+36}" text-anchor="middle">${on?'오늘':CW_WEEKDAY[w]}</text>`;});
- const cell=(d,k,key)=>`<td class="${first(k)?'m ':''}${d.date===today?'on':''}">${cwKnown(d[key])?num(d[key]):'<span class="easy-dim">—</span>'}</td>`;
+ days.forEach((d,k)=>{const w=dow(d.date),off=w===0||w===6,on=d.date===picked,now=d.date===today,mon=w===1&&!on;
+  g+=`<text class="cw-wide-x${on?' on':''}${mon?' monday':''}" x="${X(k).toFixed(1)}" y="${base+19}" text-anchor="middle">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}</text><text class="cw-wide-x cw-day-dow${off?' off':''}${on?' on':''}${mon?' monday':''}${now&&!on?' now':''}" x="${X(k).toFixed(1)}" y="${base+36}" text-anchor="middle">${now?'오늘':CW_WEEKDAY[w]}</text>`;});
+ /* 날짜 칸을 누르면 그 날로 바뀐다(주차 그래프의 cw-wide-hit 과 같음). 맨 위에 그려야 눌린다. */
+ days.forEach((d,k)=>{g+=`<rect class="cw-wide-hit" data-cw-day="${d.date}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"><title>${cwDayLabel(d.date)}${d.date===today?' · 오늘':''}</title></rect>`;});
+ const cell=(d,k,key)=>`<td class="${tag(d,k)}">${cwKnown(d[key])?num(d[key]):'<span class="easy-dim">—</span>'}</td>`;
  const rows=[['전체 문의','total',c[0]],['그랜드썬','gs',''],['SP','sp',''],['유지에스','ugs',''],['발전사업 문의','power',c[1]],['마케팅','mk',''],['소개','ref','']]
   .map(([name,key,color])=>`<tr class="${color?'main':'sub'}"><th scope="row">${color?`<i class="easy-key" style="background:${color}"></i>`:''}${esc(name)}</th>${days.map((d,k)=>cell(d,k,key)).join('')}</tr>`).join('');
- const head=`<tr><th scope="col">날짜</th>${days.map((d,k)=>`<th scope="col" class="${first(k)?'m ':''}${d.date===today?'on':''}">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}<small>${CW_WEEKDAY[dow(d.date)]}</small></th>`).join('')}</tr>`;
+ const head=`<tr><th scope="col">날짜</th>${days.map((d,k)=>`<th scope="col" class="${tag(d,k)}" data-cw-day="${d.date}" title="${cwDayLabel(d.date)} 보기">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))}<small>${CW_WEEKDAY[dow(d.date)]}</small></th>`).join('')}</tr>`;
  const table=`<table class="cw-day-table" style="width:${AX+PW}px"><colgroup><col style="width:${AX}px"><col span="${N}" style="width:${STEP}px"></colgroup><thead>${head}</thead><tbody>${rows}</tbody></table>`;
- const legend=series.map(s=>`<span><i class="ln" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
- return `<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 날짜 보기" title="앞 날짜">◀</button><div class="cw-wide-scroll cw-day-scroll" data-cw-wide-focus="${N-1}" data-cw-wide-axis="${AX}" data-cw-wide-step-px="${STEP}"><div class="cw-day-chart">${axis}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="일자별 문의 · ${N}일 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div>${table}</div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 날짜 보기" title="최근 날짜">▶</button></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 날짜를 넘겨 봅니다 · 그래프와 표가 같이 움직입니다</span></div>`;
+ const legend=series.map(s=>`<span><i class="ln" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')+(days.some(monday)?'<span><i class="cw-day-monday-key"></i>월요일</span>':'');
+ return `<div class="cw-wide"><button type="button" class="cw-wide-arrow prev" data-cw-wide-step="-1" aria-label="앞 날짜 보기" title="앞 날짜">◀</button><div class="cw-wide-scroll cw-day-scroll" data-cw-wide-focus="${Math.max(0,Math.min(N-1,pick))}" data-cw-wide-axis="${AX}" data-cw-wide-step-px="${STEP}"><div class="cw-day-chart">${axis}<svg class="cw-wide-plot" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" role="img" aria-label="일자별 문의 · ${N}일 · 좌우 화살표로 넘겨 봅니다">${g}</svg></div>${table}</div><button type="button" class="cw-wide-arrow next" data-cw-wide-step="1" aria-label="최근 날짜 보기" title="최근 날짜">▶</button></div><div class="cw-legend cw-wide-legend">${legend}<span class="cw-wide-hint">◀ ▶ 로 앞뒤 날짜를 넘겨 봅니다 · 날짜를 누르면 그 날로 바뀝니다</span></div>`;
 }
 function cwDailyInquiry(){
  cwDailyLoad();
@@ -528,18 +560,20 @@ function cwDailyInquiry(){
  const state1=CW.dailyLoading?'<div class="v10-callout" role="status">「상담문의」 시트에서 일자별 전체 문의를 읽는 중입니다. 잠시 뒤 전체 문의 선이 채워집니다.</div>'
   :(CW.dailyError||src?.errors?.length)?`<div class="v10-callout" role="alert"><b>일자별 전체 문의를 읽지 못했습니다.</b> 「상담문의」 시트 연결 확인 필요: ${esc(CW.dailyError||src.errors.slice(0,2).join(' · '))} — 발전사업 문의만 보여 줍니다.</div>`:'';
  if(!days.length)return lead+state1+v10Panel('일자별 문의','',v10Empty(`${year}년 일자별 문의 자료가 없습니다.`));
- const sum=(list,key)=>{const v=list.map(d=>d[key]).filter(cwKnown);return v.length?v.reduce((a,b)=>a+b,0):null;},last=days[days.length-1],prev=days.length>1?days[days.length-2]:null;
- const range=cwRange(year,cwThisWeek(year)),week=days.filter(d=>d.date>=range.start&&d.date<=range.weekEnd),month=days.filter(d=>d.date.slice(0,7)===last.date.slice(0,7)),worked=month.filter(d=>cwKnown(d.total)).length;
- const label=d=>`${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))} (${CW_WEEKDAY[new Date(d.date+'T00:00:00Z').getUTCDay()]})`,diff=(a,b)=>cwKnown(a)&&cwKnown(b)?(a===b?'전날과 같음':`전날보다 ${a>b?'▲':'▼'} ${i(Math.abs(a-b))}건`):'';
- const thisYear=year===Number(today.slice(0,4));
+ /* 숫자 칸 4개는 위에서 고른 날 기준(2026-12-10): 그 날 전체 문의 · 그 날 발전사업 문의 · 그 날이 든 주(월~일) 합계 · 그 날이 든 달 합계. */
+ const sum=(list,key)=>{const v=list.map(d=>d[key]).filter(cwKnown);return v.length?v.reduce((a,b)=>a+b,0):null;},last=days[days.length-1],pick=cwDayIndex(year,days),sel=days[pick],prev=pick>0?days[pick-1]:null;
+ const weekStart=cwShift(sel.date,-((new Date(sel.date+'T00:00:00Z').getUTCDay()+6)%7)),weekEnd=cwShift(weekStart,6),thisWeek=today>=weekStart&&today<=weekEnd;
+ const week=days.filter(d=>d.date>=weekStart&&d.date<=weekEnd),month=days.filter(d=>d.date.slice(0,7)===sel.date.slice(0,7)),worked=month.filter(d=>cwKnown(d.total)).length,monthLast=month[month.length-1],mm=Number(sel.date.slice(5,7));
+ const label=d=>cwDayLabel(d.date),diff=(a,b)=>cwKnown(a)&&cwKnown(b)?(a===b?'전날과 같음':`전날보다 ${a>b?'▲':'▼'} ${i(Math.abs(a-b))}건`):'';
+ const word=sel.date===today?'오늘':sel.date===cwShift(today,-1)?'어제':'고른 날';
  const tiles=`<div class="cw-tiles">`
-  +cwTile(c[0],last.date===today?'오늘 전체 문의':'가장 최근 전체 문의',label(last),cwShow(last.total,''),cwKnown(last.total)?'건':'',cwKnown(last.total)?`그랜드썬 ${i(last.gs)} · SP ${i(last.sp)} · 유지에스 ${i(last.ugs)}${prev?` · ${diff(last.total,prev.total)}`:''}`:'상담문의 시트에 아직 없는 날',`「상담문의」 시트 일별 표`)
-  +cwTile(c[1],last.date===today?'오늘 발전사업 문의':'가장 최근 발전사업 문의',label(last),cwShow(last.power,''),cwKnown(last.power)?'건':'',cwKnown(last.power)?`마케팅 ${i(last.mk)} · 소개 ${i(last.ref)}${prev?` · ${diff(last.power,prev.power)}`:''}`:'',`문의 원장 접수일`)
-  +cwTile(c[4],thisYear?'이번 주 합계':'마지막 주 합계',thisYear?`${cwLabel(range.start,range.end)} · 월~금`:'',cwShow(sum(week,'total'),''),cwKnown(sum(week,'total'))?'건':'',`발전사업 문의 ${cwShow(sum(week,'power'))}`,'오늘까지 들어온 문의')
-  +cwTile(c[3],`${Number(last.date.slice(5,7))}월 합계`,`${Number(last.date.slice(5,7))}월 1일 ~ ${label(last)}`,cwShow(sum(month,'total'),''),cwKnown(sum(month,'total'))?'건':'',`발전사업 문의 ${cwShow(sum(month,'power'))}${worked?` · 하루 평균 ${d1(sum(month,'total')/worked)}건`:''}`,`전체 문의가 적힌 ${i(worked)}일 기준 평균`)
+  +cwTile(c[0],`${word} 전체 문의`,label(sel),cwShow(sel.total,''),cwKnown(sel.total)?'건':'',cwKnown(sel.total)?`그랜드썬 ${i(sel.gs)} · SP ${i(sel.sp)} · 유지에스 ${i(sel.ugs)}${prev?` · ${diff(sel.total,prev.total)}`:''}`:'상담문의 시트에 아직 없는 날',`「상담문의」 시트 일별 표`)
+  +cwTile(c[1],`${word} 발전사업 문의`,label(sel),cwShow(sel.power,''),cwKnown(sel.power)?'건':'',cwKnown(sel.power)?`마케팅 ${i(sel.mk)} · 소개 ${i(sel.ref)}${prev?` · ${diff(sel.power,prev.power)}`:''}`:'',`문의 원장 접수일`)
+  +cwTile(c[4],thisWeek?'이번 주 합계':'그 주 합계',`${cwLabel(weekStart,cwShift(weekStart,4))} · 월~금`,cwShow(sum(week,'total'),''),cwKnown(sum(week,'total'))?'건':'',`발전사업 문의 ${cwShow(sum(week,'power'))}`,thisWeek?'오늘까지 들어온 문의':'그 주(월~일)에 들어온 문의')
+  +cwTile(c[3],`${mm}월 합계`,`${mm}월 1일 ~ ${label(monthLast)}`,cwShow(sum(month,'total'),''),cwKnown(sum(month,'total'))?'건':'',`발전사업 문의 ${cwShow(sum(month,'power'))}${worked?` · 하루 평균 ${d1(sum(month,'total')/worked)}건`:''}`,`전체 문의가 적힌 ${i(worked)}일 기준 평균`)
   +`</div>`;
  const from=days[0],note=`${Number(from.date.slice(5,7))}/${Number(from.date.slice(8))} ~ ${Number(last.date.slice(5,7))}/${Number(last.date.slice(8))} · ${i(days.length)}일 · 문의가 적힌 날만 · 위 = 그래프, 아래 = 같은 날짜의 표${src?.at?` · 상담문의 시트 ${new Date(src.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 기준`:''}`;
- return lead+state1+tiles+v10Panel(`${year}년 일자별 문의`,note,cwDayBoard(days)).replace('<section class="v10-panel">','<section class="v10-panel cw-wide-panel">');
+ return lead+state1+tiles+v10Panel(`${year}년 일자별 문의`,note,cwDayBoard(days,pick)).replace('<section class="v10-panel">','<section class="v10-panel cw-wide-panel">');
 }
 /* ---- 주간 모드의 문의·상담 화면 ---- */
 function cwInquiryNoDate(no,year){const m=txt(no).match(/^(?:(?:sp|ugs)[- ]?)?(\d{1,2})-(\d{2})/i);return m?`${year}-${String(m[1]).padStart(2,'0')}-${m[2]}`:'';}

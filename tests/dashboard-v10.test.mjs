@@ -618,6 +618,27 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.se
   return [days.map(d=>[d.date.slice(5),d.total,d.gs,d.power,d.mk,d.ref].join(':')).join(' '),unit,toggle.includes('data-cw-scope="day"'),view.includes('일자별 문의')&&view.includes('cw-day-table')&&view.includes('cw-day-scroll')&&view.includes('data-cw-wide-step="-1"'),other,!/NaN|undefined|\\[object/.test(view)].join('|');})()`),
   '12-01:24:23:2:1:1 12-02:17:17:1:1:0 12-06:::1:1:0|day|true|true|week/false|true','일자별: 전체 문의(상담문의 시트) + 발전사업 문의(문의 원장) · 버튼은 문의 화면에만');
 }
+// 2026-12-10 일자별: ① 월요일 열은 색으로 구분(그래프 띠 + 표의 같은 열, 고른 날이 먼저) ② 날짜 고르기(전날 · 오늘 · 다음날) — 숫자 칸 4개는 고른 날 기준.
+assert.equal(run(`(()=>{const keepP=V10.payload,keepS=JSON.stringify(state),keepU=CW.unit,keepD=CW.days,y=Number(DB.year);
+ const rec=(no,day)=>({no,year:y,cmo:12,inquiryDate:y+'-12-'+day,date:'',ct:'진행',src:'마케팅',type:'발전사업 (토지)',corp:'그랜드썬'});
+ V10.payload={...V10.payload,yearData:{[y]:{records:[rec('12-0401','04'),rec('12-0701','07'),rec('12-0702','07'),rec('12-0801','08')]}},dailyInquiry:{at:'2026-12-09T00:00:00Z',errors:[],sheets:[{sheet:'x',year:y,month:12,days:[[4,10,9,1,0],[7,30,28,1,1],[8,20,20,0,0]]}]}};
+ const days=cwDailyData(y,V10.payload,y+'-12-31'),count=(html,re)=>(html.match(re)||[]).length;
+ const fri=cwDayBoard(days,0),mon=cwDayBoard(days,1);
+ const board=[count(fri,/class="cw-day-monday"/g),count(mon,/class="cw-day-monday"/g),count(fri,/<td class="monday">/g),count(mon,/<td class="monday on">/g),
+  fri.includes('<th scope="col" class="monday" data-cw-day="'+y+'-12-07"'),fri.includes('cw-day-monday-key'),count(fri,/class="cw-wide-hit" data-cw-day=/g),
+  fri.includes('data-cw-wide-focus="0"')&&mon.includes('data-cw-wide-focus="1"'),count(mon,/class="cw-year-sel"/g)].join(',');
+ state.sect='inquiry';CW.unit='day';
+ CW.days={[y]:y+'-12-07'};const bar=cwDayToolbarHTML(y),view=VIEWS.inquiry();
+ CW.days={[y]:y+'-12-04'};const first=cwDayToolbarHTML(y);
+ CW.days={[y]:y+'-01-01'};const lost=cwDayIndex(y,days);CW.days={};const none=cwDayIndex(y,days);
+ V10.payload=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CW.days=keepD;
+ const picker=[bar.includes('id="consultingDay"'),bar.includes('<option value="'+y+'-12-07" selected>12/7 (월)'),bar.includes('<optgroup label="12월">'),/data-cw-day-step="-1" >◀ 전날/.test(bar),/data-cw-day-step="1" >다음날 ▶/.test(bar),bar.includes('data-cw-day-now'),/data-cw-day-step="-1" disabled>/.test(first),lost,none].join(',');
+ const tiles=[view.includes('<b>고른 날 전체 문의</b><span>12/7 (월)</span>'),view.includes('<div class="cw-tile-value">30<em>건</em>'),view.includes('그랜드썬 28 · SP 1 · 유지에스 1 · 전날보다 ▲ 20건'),
+  view.includes('<b>고른 날 발전사업 문의</b><span>12/7 (월)</span>'),view.includes('마케팅 2 · 소개 0 · 전날보다 ▲ 1건'),
+  (view.includes('<b>그 주 합계</b><span>12/07 ~ 12/11 · 월~금</span>')||view.includes('<b>이번 주 합계</b><span>12/07 ~ 12/11 · 월~금</span>'))&&view.includes('<div class="cw-tile-value">50<em>건</em>'),view.includes('발전사업 문의 3건'),
+  view.includes('<b>12월 합계</b><span>12월 1일 ~ 12/8 (화)</span>')&&view.includes('<div class="cw-tile-value">60<em>건</em>'),view.includes('발전사업 문의 4건 · 하루 평균 20건'),!/NaN|undefined|\\[object/.test(view+bar)].join(',');
+ return board+'|'+picker+'|'+tiles;})()`),
+ '1,0,7,7,true,true,3,true,1|true,true,true,true,true,true,true,2,2|true,true,true,true,true,true,true,true,true,true','일자별: 월요일 열 구분 · 날짜 고르기 · 고른 날 기준 숫자 칸');
 // 2026-12-09: 사업형태별 문의 · 미팅 · 계약 표는 합계 줄이 맨 위.
 assert.equal(run(`(()=>{const yd={types:['발전사업 (토지)','무응답'],cells:[[3,0,0,50,5,1],[3,1,3,10,4,2]],rows:60,has:{status:true,type:true,meet:'date',sp:true,ug:false,ref:true}},html=cfTypeTable(yd,cfSum(yd,null),'시험');
  const body=html.slice(html.indexOf('<tbody>')),first=body.indexOf('<tr class="cf-total cf-total-top">'),land=body.indexOf('발전사업 (토지)');
