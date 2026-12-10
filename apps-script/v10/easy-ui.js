@@ -97,11 +97,11 @@ function easyChartTable(axis,series,unit,noun,partial,opts={}){
  const rows=series.map(s=>{
   const known=s.values.map((v,k)=>({v,k})).filter(x=>x.v!==null&&x.v!==undefined&&x.k!==partial);
   const max=known.length>1?Math.max(...known.map(x=>x.v)):null,min=known.length>1?Math.min(...known.map(x=>x.v)):null;
-  const on=k=>k===opts.pick?' easy-picked':'';
-  const cells=s.values.map((v,k)=>{const text=fmt(v);if(k===partial||v===null||v===undefined||max===min)return `<td${on(k)?' class="easy-picked"':''}>${text}</td>`;if(v===max)return `<td class="easy-max${on(k)}" title="최고">${text}</td>`;if(v===min)return `<td class="easy-min${on(k)}" title="최저">${text}</td>`;return `<td${on(k)?' class="easy-picked"':''}>${text}</td>`;});
+  const on=k=>k===opts.pick?' easy-picked':'',at=k=>opts.cell?opts.cell(axis[k],k):'';
+  const cells=s.values.map((v,k)=>{const text=fmt(v);if(k===partial||v===null||v===undefined||max===min)return `<td${on(k)?' class="easy-picked"':''}${at(k)}>${text}</td>`;if(v===max)return `<td class="easy-max${on(k)}" title="최고"${at(k)}>${text}</td>`;if(v===min)return `<td class="easy-min${on(k)}" title="최저"${at(k)}>${text}</td>`;return `<td${on(k)?' class="easy-picked"':''}${at(k)}>${text}</td>`;});
   return `<tr><td><i class="easy-key" style="background:${s.color}"></i>${esc(s.name)}</td>${cells.join('')}</tr>`;
  });
- return `<div class="easy-chart-table"><div class="easy-chart-table-head"><span>${esc(noun)}별 수치</span><span class="easy-chart-table-legend"><b class="easy-max"><em>1위</em>최고</b><b class="easy-min"><em>최저</em>가장 낮음</b>${partial>=0?'<small>진행 중인 '+esc(axis[partial].label)+'은 제외</small>':''}</span></div><div class="tblwrap"><table><thead><tr><th>구분</th>${axis.map((a,k)=>`<th${k===opts.pick?' class="easy-picked"':''}>${opts.head?opts.head(a,k):esc(a.label)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
+ return `<div class="easy-chart-table"><div class="easy-chart-table-head"><span>${esc(noun)}별 수치</span><span class="easy-chart-table-legend"><b class="easy-max"><em>1위</em>최고</b><b class="easy-min"><em>최저</em>가장 낮음</b>${partial>=0?'<small>진행 중인 '+esc(axis[partial].label)+'은 제외</small>':''}</span></div><div class="tblwrap"><table><thead><tr><th>구분</th>${axis.map((a,k)=>`<th${k===opts.pick?' class="easy-picked"':''}${opts.cell?opts.cell(a,k):''}>${opts.head?opts.head(a,k):esc(a.label)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
 }
 function easyConversionBody(axis,points,opts){
  const c=V10.colors,noun=opts.noun,src=name=>({name,color:EASY_SRC[name]}),partial=Number.isInteger(opts.partial)?opts.partial:-1;
@@ -324,10 +324,12 @@ function easyMeetingMonthlyTable(axis,vals){
  const cls=k=>k===pick?' class="easy-picked"':'';
  const caps=[{name:'미팅 용량',color:c[3],cells:vals.map(x=>x.actual?`<b>${capS(x.actualCap)}</b>`:'<span class="easy-dim">—</span>')},{name:'건당 평균',color:c[4],cells:vals.map(x=>x.actual?`<b>${d1(x.actualCap/x.actual)} kW</b>`:'<span class="easy-dim">—</span>')}];
  const head=(a,k)=>`<button type="button" class="easy-pick-btn${k===pick?' on':''}" data-easy-meet-pick="${esc(easyMeetPickKey(a))}" aria-pressed="${k===pick}" title="${esc(a.label)} 주차별 보기">${esc(a.label)}</button>`;
- /* 용량 표(머리글 없는 아래 표)의 고른 칸에도 같은 색을 입힌다: 줄마다 pick 번째 칸(첫 칸 = 이름). */
- const capTable=easyPlainTable(axis,caps).replace('class="easy-chart-table','class="easy-chart-table easy-wide easy-tight').replace(/<tr>([\s\S]*?)<\/tr>/g,(row,inner)=>{let n=-1;return '<tr>'+inner.replace(/<td>/g,m=>{n++;return n===pick+1?'<td class="easy-picked">':m;})+'</tr>';});
- return v10Panel('월별 미팅 요약','보고 주차 기준 · 건수(전체·마케팅·소개)와 용량·건당 평균을 한 표에 · 건수 줄은 가장 많은 달 1위, 가장 적은 달 최저 표시 · 월을 누르면 그 달의 주차별 표가 아래에 나옵니다',
-  `<div class="easy-meet-month">`+easyChartTable(axis,counts,'건','월',partial,{head,pick}).replace('class="easy-chart-table"','class="easy-chart-table easy-wide"')+capTable+`</div>`+(axis[pick]?easyMeetingWeekTable(axis[pick]):''));
+ /* 그 달 칸은 머리글뿐 아니라 숫자 칸 어디를 눌러도 바뀐다(2026-12-10 사용자: "11월 클릭하면 11월 걸로 변경되게" — 머리글 글자만 눌러야 해서 숫자 칸을 누르면 안 바뀌었다). */
+ const cell=(a,k)=>` data-easy-meet-pick="${esc(easyMeetPickKey(a))}"`;
+ /* 용량 표(머리글 없는 아래 표)도 같은 칸을 누를 수 있고, 고른 칸에 같은 색을 입힌다: 줄마다 k 번째 칸(첫 칸 = 이름). */
+ const capTable=easyPlainTable(axis,caps).replace('class="easy-chart-table','class="easy-chart-table easy-wide easy-tight').replace(/<tr>([\s\S]*?)<\/tr>/g,(row,inner)=>{let n=-1;return '<tr>'+inner.replace(/<td>/g,m=>{n++;return n<1||!axis[n-1]?m:`<td${n===pick+1?' class="easy-picked"':''}${cell(axis[n-1],n-1)}>`;})+'</tr>';});
+ return v10Panel('월별 미팅 요약','보고 주차 기준 · 건수(전체·마케팅·소개)와 용량·건당 평균을 한 표에 · 건수 줄은 가장 많은 달 1위, 가장 적은 달 최저 표시 · 월 칸(머리글이나 숫자)을 누르면 그 달의 주차별 표가 아래에 나옵니다',
+  `<div class="easy-meet-month">`+easyChartTable(axis,counts,'건','월',partial,{head,pick,cell}).replace('class="easy-chart-table"','class="easy-chart-table easy-wide"')+capTable+`</div>`+(axis[pick]?easyMeetingWeekTable(axis[pick]):''));
 }
 /* 월 머리글을 누르면 그 달로 바꾼다. 화면이 위로 튀지 않게 그 자리 그대로 다시 그린다. */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-easy-meet-pick]');if(!b)return;EASY_MEET_PICK.key=b.dataset.easyMeetPick;if(typeof cwRenderKeep==='function')cwRenderKeep();else render();});

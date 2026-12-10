@@ -741,6 +741,32 @@ html[data-theme="dark"] .perf-annual-table tr.perf-annual-all td{background:#1d2
 .main .easy-meet-month .tblwrap thead th.easy-picked{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1),inset 0 2px 0 var(--s1)}
 .main .easy-meet-month .easy-tight .tblwrap tbody tr:last-child td.easy-picked{box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1),inset 0 -2px 0 var(--s1)}
 .main .easy-meet-month .tblwrap td.easy-picked:not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 7%,var(--surface))}
+/* 월 칸은 머리글 · 숫자 어디를 눌러도 그 달로 바뀐다: 손가락 커서 + 마우스를 올린 달의 칸 전체(위아래 표 모두)에 옅은 띠. */
+.easy-meet-month :is(th,td)[data-easy-meet-pick]{cursor:pointer}
+.main .easy-meet-month:has(:is(th,td):nth-child(2):hover) .tblwrap :is(th,td):nth-child(2):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(2):hover) .tblwrap :is(th,td):nth-child(2):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(3):hover) .tblwrap :is(th,td):nth-child(3):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(3):hover) .tblwrap :is(th,td):nth-child(3):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(4):hover) .tblwrap :is(th,td):nth-child(4):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(4):hover) .tblwrap :is(th,td):nth-child(4):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(5):hover) .tblwrap :is(th,td):nth-child(5):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(5):hover) .tblwrap :is(th,td):nth-child(5):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(6):hover) .tblwrap :is(th,td):nth-child(6):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(6):hover) .tblwrap :is(th,td):nth-child(6):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(7):hover) .tblwrap :is(th,td):nth-child(7):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(7):hover) .tblwrap :is(th,td):nth-child(7):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(8):hover) .tblwrap :is(th,td):nth-child(8):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(8):hover) .tblwrap :is(th,td):nth-child(8):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(9):hover) .tblwrap :is(th,td):nth-child(9):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(9):hover) .tblwrap :is(th,td):nth-child(9):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(10):hover) .tblwrap :is(th,td):nth-child(10):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(10):hover) .tblwrap :is(th,td):nth-child(10):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(11):hover) .tblwrap :is(th,td):nth-child(11):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(11):hover) .tblwrap :is(th,td):nth-child(11):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(12):hover) .tblwrap :is(th,td):nth-child(12):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(12):hover) .tblwrap :is(th,td):nth-child(12):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(13):hover) .tblwrap :is(th,td):nth-child(13):not(.easy-picked){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+.main .easy-meet-month:has(:is(th,td):nth-child(13):hover) .tblwrap :is(th,td):nth-child(13):not(.easy-picked):not(.easy-max):not(.easy-min){background:color-mix(in srgb,var(--s1) 6%,var(--surface))}
 .easy-mw{margin-top:16px;border:1px solid color-mix(in srgb,var(--s1) 38%,var(--surface));border-radius:12px;background:var(--surface);overflow:hidden}
 .easy-mw-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:11px 16px;background:color-mix(in srgb,var(--s1) 9%,var(--surface));border-bottom:1px solid color-mix(in srgb,var(--s1) 22%,var(--surface))}
 .easy-mw-head h4{margin:0;font-size:17px;font-weight:800;color:var(--ink)}

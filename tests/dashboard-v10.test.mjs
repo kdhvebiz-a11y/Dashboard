@@ -712,7 +712,9 @@ assert.equal(run(`(()=>{const keepL=DB.ledger,keepM=DB.months,keepS=JSON.stringi
  state.owner='나';const own=easyMeetingWeekRows([3]);state.owner='전체';
  DB.ledger=keepL;DB.months=keepM;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;EASY_MEET_PICK.key=keepP;
  return [rows.map(r=>[r.nth,r.start.slice(5)+'~'+r.end.slice(5),r.week,r.n,r.cap,r.mkN,r.refN].join(':')).join(' '),own.map(r=>r.n+':'+r.cap).join(' '),
-  mar3.includes('<h4>3월 주차별 미팅</h4>')&&mar3.includes('data-easy-meet-pick="3" aria-pressed="true"')&&mar3.includes('data-easy-meet-pick="2" aria-pressed="false"')&&mar3.includes('<th class="easy-picked">'),
+  mar3.includes('<h4>3월 주차별 미팅</h4>')&&mar3.includes('data-easy-meet-pick="3" aria-pressed="true"')&&mar3.includes('data-easy-meet-pick="2" aria-pressed="false"')&&mar3.includes('<th class="easy-picked" data-easy-meet-pick="3">')
+   /* 머리글뿐 아니라 그 달의 숫자 칸(건수 표 3줄 + 용량 표 2줄) 어디를 눌러도 바뀐다 */
+   &&(mar3.match(/<td[^>]*data-easy-meet-pick="2"/g)||[]).length===5&&(mar3.match(/<td class="[^"]*easy-picked" [^>]*data-easy-meet-pick="3"|<td class="easy-picked" data-easy-meet-pick="3"/g)||[]).length>=4&&(mar3.match(/<td[^>]*data-easy-meet-pick="3"/g)||[]).length===5,
   mar3.includes('<th>1주차<small>연간 10주차</small></th><td class="easy-mw-date">2/27 ~ 3/5')&&mar3.includes('<tr class="easy-mw-total"><th>합계</th><td class="easy-mw-date">2/27 ~ 3/12</td><td class="easy-mw-n tot"><b>4</b>'),
   feb2.includes('<h4>2월 주차별 미팅</h4>')&&feb2.includes('data-easy-meet-pick="2" aria-pressed="true"')&&!feb2.includes('<h4>3월 주차별 미팅</h4>'),
   !/NaN|undefined|\\[object/.test(mar3+feb2)].join('|');})()`),
