@@ -75,7 +75,9 @@ function contractMonthlyGoalTable(){
 }
 // 사업 분류(상세 시트)별 계약: 발전사업(A)·자가소비(B)… 시트 이름 그대로, 건수 많은 순. 선택 기간 기준.
 function contractSheetTable(rows){
- const map=new Map();rows.forEach(r=>{const k=r.sheet||r.business;if(!map.has(k))map.set(k,[]);map.get(k).push(r);});
+ /* 기타(Z) 시트는 사실상 건물지원사업이다(2026-12-11 사용자) → 이 표에서는 시트 이름 앞에 그 이름을 붙여 적는다. */
+ const sheetLabel=name=>/^기타/.test(name)?`건물지원사업 · ${name} 시트`:name;
+ const map=new Map();rows.forEach(r=>{const k=sheetLabel(r.sheet||r.business);if(!map.has(k))map.set(k,[]);map.get(k).push(r);});
  const groups=[...map].map(([name,rs])=>({name,n:rs.length,cap:v10Sum(rs,'capacity'),amount:rs.some(r=>r.amount!==null)?v10Sum(rs,'amount'):null,missing:rs.filter(r=>r.amount===null).length})).sort((a,b)=>b.n-a.n||b.cap-a.cap);
  if(!groups.length)return '';
  const total=rows.length,totalCap=v10Sum(rows,'capacity'),max=groups[0].n;
@@ -113,9 +115,14 @@ function contractTable(rows){return v10Table(['발전소 · 위치','계약일 /
  `<strong>${esc(r.plant)}</strong><br>${esc(r.address||'주소 미기재')}${contractMap(r)?`<br><a href="${esc(contractMap(r))}" target="_blank" rel="noopener noreferrer">카카오맵에서 위치 보기 ↗</a>`:''}`,
  `${esc(r.date||r.dateRaw+' (날짜 확인)')}<br><small>${r.reportYear}년 ${r.reportMonth||'미지정'}월</small>`,esc(r.business),r.capacity===null?'—':d1(r.capacity),r.amount===null?'미기재':r.amount.toLocaleString('ko-KR')+'원',`${esc(r.consultant)} / ${esc(r.owner)}`,`${esc(r.source)}<br>${esc(r.corporation)}`,`${esc(r.inquiryNo||'미기재')}<br>${esc(r.status)}`,`${esc(r.sheet)} ${r.row}행`
  ]));}
-function contractGroup(rows,key){
- const names=[...new Set(rows.map(r=>r[key]||'미지정'))];
- return names.map(name=>{const a=rows.filter(r=>(r[key]||'미지정')===name),missing=a.filter(r=>r.amount===null).length;return [key==='consultant'||key==='owner'?`<button data-fu-person="${esc(name)}" data-fu-role="${key==='owner'?'own':'cons'}">${esc(name)} · 상담 보기</button>`:esc(name),i(a.length),contractCap(a.some(r=>r.capacity!==null)?v10Sum(a,'capacity'):null),contractMoney(missing===a.length?null:v10Sum(a,'amount'))+(missing?`<br><small>금액 미기재 ${missing}건</small>`:'')];}).sort((a,b)=>Number(b[1].replaceAll(',',''))-Number(a[1].replaceAll(',','')));
+/* opts.by='capacity' → 용량 칸을 앞에 두고 용량 큰 순(2026-12-11 사용자: 미팅 담당자별 계약 "용량 열을 앞으로 해서 내림차순으로"). 기본 = 건수 · 용량 · 금액, 건수 많은 순. */
+function contractGroup(rows,key,opts={}){
+ const names=[...new Set(rows.map(r=>r[key]||'미지정'))],byCap=opts.by==='capacity';
+ return names.map(name=>{const a=rows.filter(r=>(r[key]||'미지정')===name),missing=a.filter(r=>r.amount===null).length,cap=v10Sum(a,'capacity');
+  const label=key==='consultant'||key==='owner'?`<button data-fu-person="${esc(name)}" data-fu-role="${key==='owner'?'own':'cons'}">${esc(name)} · 상담 보기</button>`:esc(name);
+  const count=i(a.length),capCell=contractCap(a.some(r=>r.capacity!==null)?cap:null),money=contractMoney(missing===a.length?null:v10Sum(a,'amount'))+(missing?`<br><small>금액 미기재 ${missing}건</small>`:'');
+  return {cells:byCap?[label,capCell,count,money]:[label,count,capCell,money],n:a.length,cap};})
+  .sort((a,b)=>byCap?b.cap-a.cap||b.n-a.n:b.n-a.n).map(x=>x.cells);
 }
 // 월별 마케팅·소개 계약 비율. 원본 U열(유입)은 '소개' / '그 외'로만 적혀 있고 소개는 직영 계약에만 있다.
 // 그래서 직영 계약을 마케팅(U열 '그 외')·소개로 나눠 비율을 내고, 외주·입찰은 따로 세어 월 전체 건수와 맞춰 보여 준다. 유입 조건 칩은 무시(나누는 기준이므로), 나머지 조건은 적용.

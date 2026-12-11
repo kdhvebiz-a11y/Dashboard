@@ -420,16 +420,30 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JS
  set('year');state.sect='contractBiz';const bizYear=VIEWS.contractBiz();out.push(ctYears().length<2||(bizYear.includes('<th class="ct-sum">전년 대비</th>')&&bizYear.includes('사업별 년도 흐름')&&bizYear.includes('사업별 추세 한눈에')));
  set('month');CT.pick.team=['외주'];CT.metric='count';state.sect='contractTeam';const one=VIEWS.contractTeam();
  out.push(one.includes('data-ct-pick="team|외주" style="--chip:'+V10.colors[1]+'"')&&one.includes('class="on" data-ct-pick="team|외주"')&&one.includes('data-ct-metric="count" class="on"')&&!one.includes('class="on" data-ct-pick="team|*"'));
- out.push(!bad(st+scoped+stYear+team+biz+bizYear+one));
+ /* 2026-12-11: 팀마다 한 장인 사업별 흐름 — 칩은 모든 사업을 다 보여 주고(그 팀에 계약이 없는 사업은 흐린 칩 · 누를 수 없음) 팀마다 따로 고른다 */
+ CT.pick.team=[];CT.metric='capacity';set('year');state.sect='contractTeam';const teamYear=VIEWS.contractTeam(),everyBiz=ctGroups('biz');
+ const chipsOk=everyBiz.length>0&&CT_TEAM.every(([t])=>everyBiz.every(([b,color])=>{const has=ctAllRows().some(r=>ctTeamName(r)===t&&ctBizName(r)===b);
+  return teamYear.includes(has?'data-ct-pick="biz@'+t+'|'+b+'" style="--chip:'+color+'"':'class="ct-chip-none" disabled title="'+t+' 파트 계약 없음" style="--chip:'+color+'">'+b+'</button>');}));
+ const mine=ctGroups('biz',{filter:r=>ctTeamName(r)==='직영'})[0],b0=mine?mine[0]:'';if(b0)CT.pick['biz@직영']=[b0];const pickedTeam=VIEWS.contractTeam();
+ out.push(chipsOk&&(!b0||(pickedTeam.includes('class="on" data-ct-pick="biz@직영|'+b0+'"')&&!pickedTeam.includes('class="on" data-ct-pick="biz@직영|*"')&&pickedTeam.includes('class="on" data-ct-pick="biz@외주|*"')&&pickedTeam.includes('class="on" data-ct-pick="team|*"'))));
+ out.push(!bad(st+scoped+stYear+team+biz+bizYear+one+teamYear+pickedTeam));
  Object.assign(state,JSON.parse(keepS));CW.unit=keepU;Object.assign(contractFilter,JSON.parse(keepF));CT.pick=JSON.parse(keepPick);CT.metric=keepMetric;
- return out.join('|');})()`),Array(12).fill('true').join('|'),'계약 현황 · 팀별 실적 · 사업형태별 실적: 자리 옮김 · 네 단위 · 칩과 단추');
+ return out.join('|');})()`),Array(13).fill('true').join('|'),'계약 현황 · 팀별 실적 · 사업형태별 실적: 자리 옮김 · 네 단위 · 칩과 단추');
+// 2026-12-11: 미팅 담당자별 계약 = 용량 칸을 앞에 두고 용량 큰 순(사용자 요청). 다른 표(사업형태별 계약)는 그대로 건수 많은 순.
+assert.equal(run(`(()=>{const rows=[{owner:'가',capacity:100,amount:1},{owner:'가',capacity:50,amount:null},{owner:'나',capacity:900,amount:5},{owner:'다',capacity:null,amount:null}],strip=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();
+ return contractGroup(rows,'owner',{by:'capacity'}).map(r=>strip(r[0]).split(' ')[0]+':'+strip(r[2])).join()+'|'+contractGroup(rows,'owner').map(r=>strip(r[0]).split(' ')[0]+':'+strip(r[1])).join();})()`),'나:1,가:2,다:1|가:2,나:1,다:1');
+assert.ok(run("(()=>{const keep=state.sect,u=CW.unit;CW.unit='year';state.sect='contractTeam';const h=VIEWS.contractTeam();state.sect=keep;CW.unit=u;return h;})()").includes('원본 N열 담당자(미팅) · 용량 큰 순'),'owner table says it is sorted by capacity');
 /* 숫자: 분류로 나눠도 빠지는 행이 없다(분류 합 = 전체), 사업형태 큰 묶음은 시트 이름으로 정한다, 주차 칸은 금~목 보고 주차 */
 assert.equal(run(`(()=>{const y=Number(DB.year),rows=ctYearRows(y),sum=list=>Math.round(v10Sum(list,'capacity')*1000);
  return ['team','biz'].map(kind=>{const K=CT_KINDS[kind],names=ctGroups(kind,{loose:true}).map(g=>g[0]);return sum(rows)===names.reduce((t,n)=>t+sum(rows.filter(r=>K.of(r)===n)),0)&&rows.every(r=>names.includes(K.of(r)));}).join()
-  +'|'+['발전사업','자가소비','환경부사업','PPA 사업','리스사업','임대사업','기타','협력사 EPC','입찰(구분 없음)','처음 보는 시트'].map(b=>ctBizName({business:b})).join()
+  +'|'+['발전사업','자가소비','환경부사업','PPA 사업','리스사업','임대사업','건물지원사업','협력사 EPC','입찰(구분 없음)','처음 보는 시트'].map(b=>ctBizName({business:b})).join()
   +'|'+(()=>{const keepU=CW.unit,keepS=JSON.stringify(state);CW.unit='week';const C=ctCols('week'),w=cwSelected(y),same=C.cols.every((c,k)=>!c.rows||c.rows.length===cwContractWeek(cwRange(y,k+1)).count);Object.assign(state,JSON.parse(keepS));CW.unit=keepU;return same&&C.attr==='data-cw-week'&&C.selected[0]===w;})()
   +'|'+(()=>{const C=ctCols('month'),mine=C.cols.filter(c=>c.year===y);return C.cols.length===12*ctYears().length&&mine.length===12&&mine.filter(c=>c.rows).reduce((t,c)=>t+c.rows.length,0)===rows.length&&C.cols.filter(c=>c.rows).reduce((t,c)=>t+c.rows.length,0)===ctAllRows().length;})();})()`),
- 'true,true|발전사업,자가소비,환경부사업,PPA 사업,리스사업,임대사업,기타,협력사 EPC,입찰(구분 없음),기타|true|true','분류 합 = 전체 · 사업 = 시트 이름 · 주차 = 금~목 보고 주차 · 월 칸은 모든 해를 이어 붙이고 합 = 전체');
+ 'true,true|발전사업,자가소비,환경부사업,PPA 사업,리스사업,임대사업,건물지원사업,협력사 EPC,입찰(구분 없음),기타|true|true','분류 합 = 전체 · 사업 = 시트 이름 · 주차 = 금~목 보고 주차 · 월 칸은 모든 해를 이어 붙이고 합 = 전체');
+// 2026-12-11: 기타(Z) 시트는 사실상 건물지원사업 → 「건물지원사업」으로 담고 부른다(사용자 요청). 원래 시트 이름은 sheet 칸에 남는다.
+assert.equal(run("CONTRACT_DATA.records.filter(r=>r.business==='기타').length"),0,'no record is called 기타 any more');
+assert.equal(run("CONTRACT_DATA.records.filter(r=>/^기타/.test(r.sheet||'')).every(r=>r.business==='건물지원사업')"),true,'rows of the 기타 sheet are 건물지원사업');
+assert.equal(run("CONTRACT_DATA.sources.every(s=>!Array.isArray(s.businesses)||!s.businesses.includes('기타'))&&CT_BIZ.some(x=>x[0]==='건물지원사업')"),true);
 // 2026-12-11: 5개년 연속 흐름 — 년도 · 분기 · 월 그래프는 계약 파일이 있는 모든 해를 이어서 그리고, 자료가 없는 해는 비워 둔다. 사업 = 시트 이름. 추세 딱지 · 건당 평균 용량.
 assert.equal(run(`(()=>{const years=ctYears(),y=Number(DB.year),C={year:ctCols('year'),quarter:ctCols('quarter'),month:ctCols('month')};
  return [years.length>=2&&years.every((v,k)=>!k||v>years[k-1])&&years.includes(y),

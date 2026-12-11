@@ -29,6 +29,10 @@ OUT_JSON = ROOT / 'apps-script/v10/contracts-data.json'
 OUT_B64 = ROOT / 'apps-script/v10/contracts-data.gzip.b64'
 NAME_RX = re.compile(r'^(\d{4})년_RPS프로젝트.*?(?:_(\d{4}-\d{2}-\d{2}))?\.xlsx$')
 OLD_UNTIL = 2024   # 이 해까지는 옛 양식
+# 사업 이름 바꿔 읽기. 「기타」 시트는 사실상 건물지원사업이라 그 이름으로 담는다(2026-12-11 사용자: "기타는 사실상 건물지원사업이기 때문에 건물지원사업으로 바꿔줘").
+# 원래 시트 이름(기타(Z))은 sheet 칸에 그대로 남는다.
+BUSINESS_RENAME = {'기타': '건물지원사업'}
+biz_name = lambda name: BUSINESS_RENAME.get(name, name)
 DETAIL_RX = re.compile(r'\(([A-Z])\)\s*$')
 
 
@@ -88,7 +92,7 @@ def read_rows(ws, year, fname, records, issues):
     M 컨설팅, N 담당자, O 발전소명, Q 지역, R 설치장소, S 시공사, T 상담번호, U 유입, 상태(머리글로 찾음).
     G 월 · H 주 = 보고 월 · 그 달 몇 주차(금~목 주차, 정리base 주차 표와 같은 칸). 계약일로 다시 계산하지 않는다 — 원장에 적힌 값이 기준이다."""
     sheet = ws.title
-    business = DETAIL_RX.sub('', sheet).strip()
+    business = biz_name(DETAIL_RX.sub('', sheet).strip())
     # 상태 칸은 해마다 자리가 다르다(2025 = X열, 2026 = Y열 — 2026 에 「프로모션」 칸이 하나 끼었다). 머리글(2행)에서 '상태'를 찾아 쓴다. 못 찾으면 Y열.
     head = [re.sub(r'\s+', '', text(c)) for c in next(ws.iter_rows(min_row=2, max_row=2, max_col=30, values_only=True), [])]
     status_ix = head.index('상태') if '상태' in head else ord('Y') - ord('A')
@@ -156,7 +160,7 @@ def old_sheet_kind(title, year):
         kind = ('협력사 EPC', '외주')
     else:
         return None
-    return (kind[0], kind[1] if year >= 2023 else '구분 없음')
+    return (biz_name(kind[0]), kind[1] if year >= 2023 else '구분 없음')
 
 
 def read_old_rows(ws, year, fname, records, issues, kind):
@@ -344,7 +348,7 @@ def import_files(files):
             for name in wb.sheetnames:
                 if DETAIL_RX.search(name):
                     read_rows(wb[name], year, path.name, records, issues)
-            businesses = [DETAIL_RX.sub('', name).strip() for name in wb.sheetnames if DETAIL_RX.search(name)]
+            businesses = [biz_name(DETAIL_RX.sub('', name).strip()) for name in wb.sheetnames if DETAIL_RX.search(name)]
             goals, monthly, control = read_summary(wb, year)
             weeks, week_warnings = read_week_calendar(wb['정리base'], year) if '정리base' in wb.sheetnames else ([], [])
             teams = True

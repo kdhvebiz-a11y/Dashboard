@@ -8,22 +8,24 @@
    "각 사업이 우상향인지, 잘 안 하던 것 중 새로 올라오는 것을 파악하는 것도 중요하다 — 이것도 표현"
    그래서:
    · 년도 · 분기 · 월 단위의 흐름 그래프는 고른 해만이 아니라 **계약 파일이 있는 모든 해를 한 줄로 이어서** 그린다(월별 = 2022년 1월 … 2026년 12월, 해가 바뀌는 칸에 점선과 'NNNN년').
-   · 사업 = 계약 파일의 상세 시트 이름 그대로(발전사업 · 자가소비 · PPA 사업 · 리스사업 · 임대사업 · 환경부사업 · 프로젝트 · 협력사 EPC · 기타). 옛 해(2022~2024)는 시트 이름을 여기에 맞춰 읽는다(import-contracts.py old_sheet_kind).
+   · 사업 = 계약 파일의 상세 시트 이름 그대로(발전사업 · 자가소비 · PPA 사업 · 리스사업 · 임대사업 · 환경부사업 · 프로젝트 · 협력사 EPC) — 기타(Z) 시트만 「건물지원사업」으로 부른다. 옛 해(2022~2024)는 시트 이름을 여기에 맞춰 읽는다(import-contracts.py old_sheet_kind).
    · 자료가 없는 해는 비워 둔다(0 으로 그리지 않는다): 그 해 파일에 그 사업 시트가 없으면 빈칸, 2022년은 팀 구분이 없어 팀 선이 2023년부터 시작한다(source.businesses · source.teams).
    · 「추세 한눈에」: 사업(팀)마다 해마다의 용량 막대 + 우상향 / 새로 올라옴 / 하락 같은 딱지.
    · 팀별 실적 맨 아래쪽에 팀마다 「사업별 흐름」 그래프(파트별 × 사업별).
    기준은 지금과 같다: 계약 원장의 보고 월(주차는 금~목 보고 주차) · 취소 제외. 계약 조건(조건 바)은 계약 현황 화면의 요약 · 목록에만 걸린다 — 여기 그래프들은 항상 부서 전체다.
    2025년 앞의 해는 대시보드에서 해로 고를 수 없어(상담일지 자료가 없다) 그래프의 그 칸은 눌러도 넘어가지 않는다 — 마우스를 올리면 숫자는 보인다. */
 const CT={metric:'capacity',pick:{all:[],team:[],biz:[]},grid:{all:'전체',team:'전체',biz:'전체'}};
-/* 사업(시트) 차례와 색. 「입찰(구분 없음)」 = 2023 · 2024년 입찰 시트(사업 구분이 없던 해). */
-const CT_BIZ=[['발전사업','#2364d2'],['자가소비','#139b78'],['PPA 사업','#8b5ac4'],['리스사업','#cf5185'],['임대사업','#d38a00'],['환경부사업','#2a9d3c'],['프로젝트','#5c6b7a'],['협력사 EPC','#e36535'],['협력사 하도','#9aa5b1'],['기타','#7b8794'],['입찰(구분 없음)','#b08968']];
+/* 사업(시트) 차례와 색. 「입찰(구분 없음)」 = 2023 · 2024년 입찰 시트(사업 구분이 없던 해).
+   「건물지원사업」 = 계약 파일의 기타(Z) 시트(2026-12-11 사용자: "기타는 사실상 건물지원사업이기 때문에 건물지원사업으로 바꿔줘" — 가져올 때 이름을 바꿔 담는다. import-contracts.py BUSINESS_RENAME).
+   맨 끝의 「기타」는 이 목록에 없는 시트 이름이 새로 생겼을 때만 쓰는 자리다. */
+const CT_BIZ=[['발전사업','#2364d2'],['자가소비','#139b78'],['PPA 사업','#8b5ac4'],['리스사업','#cf5185'],['임대사업','#d38a00'],['환경부사업','#2a9d3c'],['건물지원사업','#0a9bb8'],['프로젝트','#5c6b7a'],['협력사 EPC','#e36535'],['협력사 하도','#9aa5b1'],['입찰(구분 없음)','#b08968'],['기타','#7b8794']];
 const CT_TEAM=[['직영',0],['외주',1],['입찰',2]];
 const ctBizName=r=>{const b=txt(r.business);return CT_BIZ.some(x=>x[0]===b)?b:'기타';};
 const ctTeamName=r=>CT_TEAM.some(x=>x[0]===r.category)?r.category:'구분 없음';
 const CT_KINDS={
  all:{sect:'contract',noun:'전체',title:'전체 수주',of:()=>'전체',sub:null},
  team:{sect:'contractTeam',noun:'팀',title:'팀별 계약 실적',lead:'직영 · 외주 · 입찰 파트로 나눈 계약입니다(계약 원장의 유입유형 · 2023~2024년은 시트 기준). 2022년은 팀을 나눈 자료가 없어 전체만 있습니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctTeamName,sub:ctBizName},
- biz:{sect:'contractBiz',noun:'사업',title:'사업형태별 계약 실적',lead:'계약 파일의 시트로 나뉜 사업별 계약입니다(발전사업 · 자가소비 · PPA · 리스 · 임대 · 환경부 …). 그 해 파일에 시트가 없는 사업은 비워 둡니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctBizName,sub:null}
+ biz:{sect:'contractBiz',noun:'사업',title:'사업형태별 계약 실적',lead:'계약 파일의 시트로 나뉜 사업별 계약입니다(발전사업 · 자가소비 · PPA · 리스 · 임대 · 환경부 · 건물지원사업 …). 건물지원사업은 계약 파일의 기타(Z) 시트입니다. 그 해 파일에 시트가 없는 사업은 비워 둡니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctBizName,sub:null}
 };
 const CT_METRICS={
  capacity:{label:'용량',unit:'MW',of:rows=>Math.round(v10Sum(rows,'capacity')/100)/10},
@@ -79,16 +81,22 @@ function ctCols(unit){
   cols:years.flatMap(y=>{const last=lastOf(y),rows=ctYearRows(y);return Array.from({length:12},(_,j)=>j+1).map(m=>({key:`${y}-${pad(m)}`,year:y,n:m,label:`${m}월`,title:`${y}년 ${m}월`,mark:m===1?`${y}년`:'',rows:m>last?null:rows.filter(r=>Number(r.reportMonth)===m),dead:!ok.includes(y)}));})};
 }
 /* 흐름 그래프: 전체 + 분류별 선을 한 그래프에(가로로 긴 그래프). 위에 [용량 | 건수 | 공사금액] 과 분류 고르기 칩. 자료가 없는 해는 선을 끊는다.
-   opts.filter = 그 행들만(파트별 × 사업별: 한 팀의 행), opts.total = 합계 선 이름, opts.plain = 칩 · 단추 없이(여러 장을 나란히 놓을 때), opts.height. */
+   opts.filter = 그 행들만(파트별 × 사업별: 한 팀의 행), opts.total = 합계 선 이름, opts.plain = 칩 · 단추 없이(여러 장을 나란히 놓을 때), opts.height.
+   opts.pickKey = 칩 고르기를 따로 기억할 이름(팀마다 한 장씩인 사업별 흐름: 'biz@직영'), opts.every = 선이 없어도 칩으로는 다 보여 줄 분류, opts.noneTitle = 그 흐린 칩의 설명.
+   (2026-12-11 사용자: "직영 · 사업별 년도 흐름에서 모든 사업분류를 다 표시해 주고 선택할 수 있게 · 없으면 지금처럼 없게 · 외주 입찰도 마찬가지") */
 function ctFlow(kind,C,title,sub,opts={}){
- const K=CT_KINDS[kind],M=CT_METRICS[CT.metric]||CT_METRICS.capacity,pass=opts.filter||(()=>true),groups=ctGroups(kind,{filter:opts.filter}),N=C.cols.length,totalName=opts.total||'전체';
+ const K=CT_KINDS[kind],M=CT_METRICS[CT.metric]||CT_METRICS.capacity,pass=opts.filter||(()=>true),groups=ctGroups(kind,{filter:opts.filter}),N=C.cols.length,totalName=opts.total||'전체',pickKey=opts.pickKey||kind;
  /* 한 팀의 사업별 흐름에서: 그 해 그 팀의 계약이 「입찰(구분 없음)」(사업을 나누지 않던 해)으로만 적혀 있으면 다른 사업은 0 이 아니라 '모름'이다 → 비워 둔다. */
  const loose='입찰(구분 없음)',blind=new Map(),unknown=y=>{if(!opts.filter||kind!=='biz')return false;if(!blind.has(y))blind.set(y,ctYearRows(y).some(r=>pass(r)&&ctBizName(r)===loose));return blind.get(y);};
  const val=(c,name)=>{if(!c.rows)return null;if(name!==totalName&&!ctAvail(kind,name,c.year))return null;if(opts.need&&!opts.need(c.year))return null;if(name!==totalName&&name!==loose&&unknown(c.year))return null;return M.of(c.rows.filter(r=>pass(r)&&(name===totalName||K.of(r)===name)));};
  const series=[{name:totalName,color:'var(--ink2)',values:C.cols.map(c=>val(c,totalName))},...groups.map(([name,color])=>({name,color,values:C.cols.map(c=>val(c,name))}))];
- const picked=opts.plain?[]:(CT.pick[kind]||[]).filter(n=>series.some(s=>s.name===n)),shown=picked.length?series.filter(s=>picked.includes(s.name)):series;
+ const picked=opts.plain?[]:(CT.pick[pickKey]||[]).filter(n=>series.some(s=>s.name===n)),shown=picked.length?series.filter(s=>picked.includes(s.name)):series;
  const metric=`<div class="seg ct-metric" role="group" aria-label="그래프에 그릴 값">${Object.entries(CT_METRICS).map(([key,m])=>`<button type="button" data-ct-metric="${key}" class="${M===m?'on':''}">${m.label}</button>`).join('')}</div>`;
- const chips=groups.length?`<div class="biz-chips cw-own-chips" role="group" aria-label="그래프에 표시할 ${esc(K.noun)}"><button type="button" class="${picked.length?'':'on'}" data-ct-pick="${kind}|*" style="--chip:var(--s1)">모두 보기</button>${series.map(s=>`<button type="button" class="${picked.includes(s.name)?'on':''}" data-ct-pick="${kind}|${esc(s.name)}" style="--chip:${s.color}">${esc(s.name)}</button>`).join('')}</div>`:'';
+ /* 칩: 합계 + 분류. opts.every 가 있으면 이 그래프에 선이 없는 분류도 칩으로는 보여 준다(흐리게 · 누를 수 없음) — 선 · 말풍선에는 지금처럼 넣지 않는다. */
+ const chipList=[series[0],...(opts.every||groups).map(([name,color])=>series.find(s=>s.name===name)||{name,color,none:true})];
+ const chips=chipList.length>1?`<div class="biz-chips cw-own-chips" role="group" aria-label="그래프에 표시할 ${esc(K.noun)}"><button type="button" class="${picked.length?'':'on'}" data-ct-pick="${esc(pickKey)}|*" style="--chip:var(--s1)">모두 보기</button>${chipList.map(s=>s.none
+  ?`<button type="button" class="ct-chip-none" disabled title="${esc(opts.noneTitle||'계약 없음')}" style="--chip:${s.color}">${esc(s.name)}</button>`
+  :`<button type="button" class="${picked.includes(s.name)?'on':''}" data-ct-pick="${esc(pickKey)}|${esc(s.name)}" style="--chip:${s.color}">${esc(s.name)}</button>`).join('')}</div>`:'';
  const head=opts.plain?'':`<div class="ct-flow-head">${metric}${chips}</div>`;
  /* 말풍선 · 고른 칸 줄의 덧붙임: 분류를 골랐으면 고른 분류만의 건수 · 용량 · 금액, 아니면 전체. */
  const only=picked.length&&!picked.includes(totalName)?picked:null;
@@ -202,10 +210,13 @@ function ctTabView(kind){
  const top=goals||v10Panel(`${P.label} ${K.noun}별 요약`,`계약 용량 · 건수 · 전체 대비 비중${P.prev?` · ${P.prevLabel}과 견줌${P.live?'(이번 달은 진행 중이라 전년보다 적게 보일 수 있습니다)':''}`:''}`,ctCards(kind,P.cur,P.prev,P.prevLabel));
  const byBiz=v10Panel('사업형태별 계약',`${P.label} · 사업별 상세 시트 기준`,v10Table(['사업형태','건수','용량','공사금액'],contractGroup(a.rows,'business')));
  const moved=kind==='team'
-  ?(week?'':contractSourceSplit(axis))+v10Panel('미팅 담당자별 계약',`${P.label} · 원본 N열 담당자(미팅)`,v10Table(['담당자','건수','용량','공사금액'],contractGroup(a.rows,'owner')))
+  ?(week?'':contractSourceSplit(axis))+v10Panel('미팅 담당자별 계약',`${P.label} · 원본 N열 담당자(미팅) · 용량 큰 순`,v10Table(['담당자','용량','건수','공사금액'],contractGroup(a.rows,'owner',{by:'capacity'})))
   :(week?'':contractSheetTable(a.rows))+byBiz;
- /* 파트별 × 사업별: 팀마다 그 팀의 사업별 흐름을 한 장씩(같은 가로축 · 같이 넘어간다). 그 팀에 계약이 있는 사업만 선으로 그린다. */
- const perTeam=kind==='team'&&!week?CT_TEAM.map(([team,ix])=>ctFlow('biz',C,`${team} · 사업별 ${word} 흐름`,`${team} 파트가 계약한 것을 사업(시트)별로 · ${ctSpan()} 연속 · 2022년은 팀 구분이 없어 비어 있습니다`,{filter:r=>ctTeamName(r)===team,total:`${team} 전체`,plain:true,height:260,need:y=>ctAvail('team',team,y)})).join(''):'';
+ /* 파트별 × 사업별: 팀마다 그 팀의 사업별 흐름을 한 장씩(같은 가로축 · 같이 넘어간다). 그 팀에 계약이 있는 사업만 선으로 그린다.
+    칩은 모든 사업을 다 보여 주고(계약이 없는 사업은 흐리게), 팀마다 따로 고른다. */
+ const everyBiz=ctGroups('biz');
+ const perTeam=kind==='team'&&!week?CT_TEAM.map(([team,ix])=>ctFlow('biz',C,`${team} · 사업별 ${word} 흐름`,`${team} 파트가 계약한 것을 사업(시트)별로 · ${ctSpan()} 연속 · 칩으로 사업을 골라 봅니다 · 흐린 칩 = ${team} 파트 계약이 없는 사업 · 2022년은 팀 구분이 없어 비어 있습니다`,
+  {filter:r=>ctTeamName(r)===team,total:`${team} 전체`,pickKey:`biz@${team}`,every:everyBiz,noneTitle:`${team} 파트 계약 없음`,height:260,need:y=>ctAvail('team',team,y)})).join(''):'';
  return easyLead(`${P.label} ${K.title}`,K.lead,week?'금~목 · 보고 주차':contractBasisLabel())
   +top
   +(week?'':ctTrend(kind))
