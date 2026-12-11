@@ -516,6 +516,9 @@ function cwWideLine(title,sub,weeks,series,opts={}){
   const place=list.length===1||at===0?'top':at===list.length-1?'bottom':'side';
   s.values.forEach((v,k)=>{if(!cwKnown(v))return;const x=X(k),y=Y(v),text=`${esc(num(v))}${esc(unit)}`;
    g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
+   /* opts.thin = 선이 여럿이고 칸이 많을 때 숫자를 줄인다: 합계 선(opts.rankFirst)과 고른 칸 · 지금 칸에만 적고, 나머지는 말풍선으로 본다.
+      (2026-12-11: 월 단위 계약 흐름은 선 5~6개 × 60개월이라 점마다 숫자를 적으면 겹쳐서 읽기 어렵다) */
+   if(opts.thin&&series.length>2&&s.name!==opts.rankFirst&&!isSel(weeks[k])&&!isNow(weeks[k]))return;
    if(pend[b]){if(v||list.length<=3)pend[b][k].push({y,v,color:s.color,text:`${num(v)}${unit}`});return;}
    g+=(place==='top'?`<text class="cw-wide-val" x="${x.toFixed(1)}" y="${(y-9).toFixed(1)}" text-anchor="middle" style="fill:${s.color}">${text}</text>`
      :place==='bottom'?`<text class="cw-wide-val" x="${x.toFixed(1)}" y="${(y+18).toFixed(1)}" text-anchor="middle" style="fill:${s.color}">${text}</text>`
