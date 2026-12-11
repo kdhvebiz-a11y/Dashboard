@@ -121,7 +121,7 @@ function ctFlow(kind,C,title,sub,opts={}){
  /* 말풍선 · 고른 칸 줄의 덧붙임: 분류를 골랐으면 고른 분류만의 건수 · 용량 · 금액, 아니면 전체. */
  const only=picked.length&&!picked.includes(totalName)?series.filter(s=>picked.includes(s.name)):null,inPick=r=>only.some(s=>s.test?s.test(r):K.of(r)===s.name);
  const detail=k=>{const all=C.cols[k].rows;if(!all)return null;const rs=all.filter(r=>pass(r)&&(!only||inPick(r)));return [`${only?only.map(s=>s.name).join(' + ')+' ':''}건수 · 용량 · 금액`,`${i(rs.length)}건 · ${ctMw(v10Sum(rs,'capacity'))} · ${contractMoney(v10Sum(rs,'amount'))}${rs.length?` · 건당 ${i(Math.round(v10Sum(rs,'capacity')/rs.length))}kW`:''}`];};
- return cwWideLine(title,sub,C.cols,shown,{unit:M.unit,height:opts.height||340,spread:true,head,detail,attr:C.attr,selected:C.selected,now:C.now,nowLabel:C.nowLabel,stripLast:true,
+ return cwWideLine(title,sub,C.cols,shown,{unit:M.unit,height:opts.height||340,spread:true,rank:true,rankFirst:totalName,head,detail,attr:C.attr,selected:C.selected,now:C.now,nowLabel:C.nowLabel,stripLast:true,
   step:C.unit==='week'?CW_WIDE_STEP:Math.max(CW_WIDE_STEP,Math.min(N<=3?660:330,Math.round(1300/Math.max(N,1)))),
   hint:`◀ ▶ 로 넘겨 봅니다 · 칸에 마우스를 올리면 그 ${C.noun} 숫자가 보입니다${C.unit==='week'?' · 누르면 그 주로 바뀝니다':' · 2025년부터의 칸은 누르면 그 기간으로 바뀝니다'}`});
 }

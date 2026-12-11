@@ -532,13 +532,16 @@ function cwWideLine(title,sub,weeks,series,opts={}){
  /* 2026-12-10 사용자 요청(일자별과 같게): ① 주차 칸에 마우스를 올리면 그 주 숫자 말풍선(CW.wideTips) ② 고른 주의 숫자를 그래프 바로 위 한 줄로 적는다
     ③ 주차 칸을 눌러 고르면 화면이 맨 위로 튀지 않는다(아래 data-cw-week 누르기 처리). opts.detail(k) = [이름, 글] 한 줄을 덧붙인다(예: 미팅 용량). */
  const wideId=CW.wideSeq=(CW.wideSeq||0)+1,cellText=(sv,k)=>cwKnown(sv.values[k])?`${num(sv.values[k])}${unit}`:'—',more=k=>opts.detail?opts.detail(k):null;
+ /* opts.rank = 말풍선 · 고른 칸 줄에서 그 칸의 값이 큰 차례로 적는다(값이 없는 선은 맨 뒤). opts.rankFirst = 그래도 맨 앞에 둘 선 이름(합계).
+    (2026-12-11 사용자: 계약 흐름 그래프 "마우스 올릴 때 용량 많은 순서대로 보여지게") */
+ const rankOf=(sv,k)=>cwKnown(sv.values[k])?Number(sv.values[k]):-Infinity,ranked=k=>opts.rank?series.map((sv,n)=>({sv,n})).sort((a,b)=>(b.sv.name===opts.rankFirst)-(a.sv.name===opts.rankFirst)||rankOf(b.sv,k)-rankOf(a.sv,k)||a.n-b.n).map(x=>x.sv):series;
  (CW.wideTips=CW.wideTips||{})[wideId]=weeks.map((w,k)=>{const x=more(k);return `<b>${esc(titleOf(w))}${w.period?` · ${esc(w.period)}`:''}${isNow(w)?` · ${esc(nowLabel)}`:''}</b>`
-  +series.map(sv=>`<div class="row"><span class="nm"><i style="background:${sv.color}"></i>${esc(sv.name)}</span><span class="nv">${esc(cellText(sv,k))}</span></div>`).join('')
+  +ranked(k).map(sv=>`<div class="row"><span class="nm"><i style="background:${sv.color}"></i>${esc(sv.name)}</span><span class="nv">${esc(cellText(sv,k))}</span></div>`).join('')
   +(x?`<div class="row note"><span class="nm">${esc(x[0])}</span><span class="nv">${esc(x[1])}</span></div>`:'');});
  const chosen=weeks.map((w,k)=>isSel(w)?k:-1).filter(k=>k>=0),lastKnown=weeks.map((_,k)=>k).filter(k=>series.some(sv=>cwKnown(sv.values[k]))).pop();
  const pickK=chosen.length===1?chosen[0]:(opts.stripLast&&lastKnown!==undefined?lastKnown:-1),pickMore=pickK>=0?more(pickK):null;
  const strip=pickK>=0?`<div class="cw-day-pick cw-wide-pick" role="status"><b>${esc(titleOf(weeks[pickK]))}${weeks[pickK].period?` · ${esc(weeks[pickK].period)}`:''}${isNow(weeks[pickK])?` · ${esc(nowLabel)}`:''}</b>`
-  +series.map(sv=>`<span><i class="easy-key" style="background:${sv.color}"></i>${esc(sv.name)} <strong>${cwKnown(sv.values[pickK])?esc(num(sv.values[pickK])):'—'}</strong>${cwKnown(sv.values[pickK])?esc(unit):''}</span>`).join('')
+  +ranked(pickK).map(sv=>`<span><i class="easy-key" style="background:${sv.color}"></i>${esc(sv.name)} <strong>${cwKnown(sv.values[pickK])?esc(num(sv.values[pickK])):'—'}</strong>${cwKnown(sv.values[pickK])?esc(unit):''}</span>`).join('')
   +(pickMore?`<span class="chg">${esc(pickMore[0])} ${esc(pickMore[1])}</span>`:'')+`</div>`:'';
  weeks.forEach((w,k)=>{g+=`<text class="cw-wide-x${isSel(w)?' on':''}" x="${X(k).toFixed(1)}" y="${base+38}" text-anchor="middle">${esc(labelOf(w))}</text>`+(isNow(w)?`<text class="cw-wide-x${isSel(w)?' on':''}" x="${X(k).toFixed(1)}" y="${base+55}" text-anchor="middle">${esc(nowLabel)}</text>`:'')
   +`<rect class="cw-wide-hit${w.dead?' dead':''}" ${w.dead?'data-cw-dead':attr}="${esc(keyOf(w))}" data-cw-wide-id="${wideId}" data-k="${k}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"/>`;});

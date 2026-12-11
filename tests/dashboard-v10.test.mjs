@@ -485,6 +485,11 @@ assert.equal(run(`(()=>{const years=ctYears(),y=Number(DB.year),C={year:ctCols('
   ctAvail('biz','발전사업',y)&&ctAvail('team','직영',y)&&ctAvail('all','전체',years[0]),
   /* 해 합계 = 그 해 달 합(월을 알 수 없는 행은 어디에도 넣지 않는다) */
   years.every(v=>ctYearRows(v).every(r=>r.reportMonth&&!r.cancelled))].join();})()`),'true,true,true,true,true,true,true','연속 축 · 빈 해 · 해 합계');
+// 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;
+ const nums=h=>[...h.matchAll(/class="nv">([0-9.,]+)MW/g)].map(m=>Number(m[1].replace(/,/g,''))),down=v=>v.every((x,k)=>!k||v[k-1]>=x),strip=(html.split('cw-wide-pick')[1]||'').split('</div>')[0],sv=[...strip.matchAll(/<strong>([0-9.,]+)<\\/strong>MW/g)].map(m=>Number(m[1].replace(/,/g,'')));
+ return tips.every(h=>down(nums(h)))&&tips.some(h=>nums(h).length>=3)&&tips.every(h=>!nums(h).length||/class="nm"><i[^>]*><\\/i>전체</.test(h.split('class="row"')[1]||''))&&sv.length>=3&&down(sv);})()`),true,'contract flow tooltip is ranked by value');
+assert.equal(run("(()=>{const before=CW.wideSeq||0;cwWideLine('t','s',[{week:1},{week:2}],[{name:'가',color:'#000',values:[1,5]},{name:'나',color:'#111',values:[9,2]}],{unit:'건'});return CW.wideTips[before+1][0].indexOf('가')<CW.wideTips[before+1][0].indexOf('나');})()"),true,'other wide charts keep the series order');
 // 2026-12-11: 추세 표의 막대는 표 전체에서 같은 기준(가장 큰 칸 하나만 꽉 참) — 줄마다 따로 맞추면 653kW 도 76MW 만큼 커 보인다(사용자: "리스사업 653kW 인데 엄청 작아야지").
 assert.equal(run(`(()=>{const h=ctTrend('biz'),hs=[...h.matchAll(/class="ct-tr-bar"><span(?: class="has")? style="height:([0-9.]+)%/g)].map(m=>Number(m[1]));if(ctYears().length<2)return 'ok';
  const top=Math.max(...ctYears().map(y=>v10Sum(ctYearRows(y),'capacity'))),small=ctGroups('biz').flatMap(([b])=>ctYears().map(y=>v10Sum(ctYearRows(y).filter(r=>ctBizName(r)===b),'capacity'))).filter(c=>c>0&&c<top/50);
