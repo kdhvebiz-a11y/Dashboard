@@ -383,7 +383,9 @@ assert.equal(run('contractAggregate([1]).count'),contractSource.monthlyControl[0
 run("contractFilter.basis='date'");
 assert.equal(run('contractAggregate([1]).count'),contractSource.monthlyControl[0].count,'contract date cannot change the workbook report-month result');
 assert.ok(run("contractMap(CONTRACT_DATA.records.find(r=>r.reportYear===Number(DB.year)&&r.address)).startsWith('https://map.kakao.com/link/search/')"));
-assert.equal(run("CONTRACT_DATA.records.filter(r=>r.source==='마케팅').length"),0,'other source must not be relabelled marketing');
+// 2026-12-11 사용자: "2025년 포함 그 이전은 그 외가 마케팅" → 가져올 때 「그 외」를 「마케팅」으로 맞춰 담는다(예전에는 단정하지 않았다).
+assert.equal(run("CONTRACT_DATA.records.filter(r=>r.source==='그 외').length"),0,'「그 외」 is stored as 마케팅');
+assert.ok(run("CONTRACT_DATA.records.some(r=>r.source==='마케팅')"),'marketing rows exist');
 assert.equal(run('contractAggregate(Array.from({length:12},(_,i)=>i+1),{basis:"report"}).count'),contractTotal);
 assert.equal(run('contractAggregate(Array.from({length:12},(_,i)=>i+1),{basis:"date"}).count'),contractTotal,'workbook rows remain that year\'s results regardless of contract date');
 assert.ok(Math.abs(run('contractAggregate(Array.from({length:12},(_,i)=>i+1),{basis:"date"}).capacity')-contractSource.detailCapacity)<0.001);
@@ -392,12 +394,12 @@ assert.equal(run(`contractAggregate([${lastMonth.month}],{basis:"date"}).count`)
 assert.ok(Math.abs(run(`contractAggregate([${lastMonth.month}],{basis:"date"}).capacity`)-lastMonth.capacity)<0.001,'latest month capacity matches the summary sheet');
 assert.ok(run("contractView().includes('카카오맵에서 위치 보기')"));
 assert.ok(Number(run('CONTRACT_DATA.issues.length'))===0||run("contractView().includes(CONTRACT_DATA.issues[0].value)"),'date issues, when present, are listed on the contract page');
-// 월별 마케팅·소개 계약 비율: 직영을 마케팅(U열 '그 외')·소개로 나누고, 직영+외주+입찰(+유형 미기재)이 전체 건수와 맞아야 한다.
+// 월별 마케팅·소개 계약 비율: 고른 파트의 계약을 마케팅(예전 파일의 '그 외' 포함)·소개(·외주영업·미기재)로 나누고, 합계가 그 파트 건수와 맞아야 한다.
 // 2026-12-10: 계약실적을 하위 탭 3개로 나눴다 — 계약 현황 · 팀별 실적 · 사업형태별 실적. 있던 내용은 없애지 않고 자리만 옮겼다.
 assert.equal(run("JSON.stringify(EASY_MENU.find(x=>x.k==='contracts').items)"),JSON.stringify([['contract','계약 현황'],['contractTeam','팀별 실적'],['contractBiz','사업형태별 실적']]),'계약실적 has three sub tabs');
 assert.equal(run("['contract','contractTeam','contractBiz'].map(easyMenuGroup).join()"),'contracts,contracts,contracts');
 assert.equal(run("['contractTeam','contractBiz'].every(k=>SECTIONS.some(s=>s.k===k)&&CW_UNIT.includes(k)&&cwContractSect(k)&&typeof VIEWS[k]==='function')"),true,'new tabs are real sections with the unit buttons and the Fri~Thu week bar');
-assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JSON.stringify(contractFilter),keepPick=JSON.stringify(CT.pick),keepMetric=CT.metric,y=Number(DB.year),nowM=Number(v10Today().slice(5,7));
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JSON.stringify(contractFilter),keepPick=JSON.stringify(CT.pick),keepMetric=CT.metric,keepScope=JSON.stringify(CT.scope),y=Number(DB.year),nowM=Number(v10Today().slice(5,7));
  const bad=h=>/NaN|undefined|\\[object/.test(h),set=(unit,extra)=>{Object.assign(state,{mode:unit==='year'?'all':unit==='quarter'?'quarter':'month',months:unit==='month'||unit==='week'?[nowM]:[],quarters:unit==='quarter'?[qOf(nowM)]:[]},extra||{});CW.unit=unit;};
  const out=[];
  /* ① 계약 현황: 옮긴 것은 빠지고, 목록은 접혀 있고(조건이 걸리면 펼침), 월 15MW 선 · 년도별 비교가 붙는다 */
@@ -420,15 +422,42 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JS
  set('year');state.sect='contractBiz';const bizYear=VIEWS.contractBiz();out.push(ctYears().length<2||(bizYear.includes('<th class="ct-sum">전년 대비</th>')&&bizYear.includes('사업별 년도 흐름')&&bizYear.includes('사업별 추세 한눈에')));
  set('month');CT.pick.team=['외주'];CT.metric='count';state.sect='contractTeam';const one=VIEWS.contractTeam();
  out.push(one.includes('data-ct-pick="team|외주" style="--chip:'+V10.colors[1]+'"')&&one.includes('class="on" data-ct-pick="team|외주"')&&one.includes('data-ct-metric="count" class="on"')&&!one.includes('class="on" data-ct-pick="team|*"'));
- /* 2026-12-11: 팀마다 한 장인 사업별 흐름 — 칩은 모든 사업을 다 보여 주고(그 팀에 계약이 없는 사업은 흐린 칩 · 누를 수 없음) 팀마다 따로 고른다 */
- CT.pick.team=[];CT.metric='capacity';set('year');state.sect='contractTeam';const teamYear=VIEWS.contractTeam(),everyBiz=ctGroups('biz');
- const chipsOk=everyBiz.length>0&&CT_TEAM.every(([t])=>everyBiz.every(([b,color])=>{const has=ctAllRows().some(r=>ctTeamName(r)===t&&ctBizName(r)===b);
-  return teamYear.includes(has?'data-ct-pick="biz@'+t+'|'+b+'" style="--chip:'+color+'"':'class="ct-chip-none" disabled title="'+t+' 파트 계약 없음" style="--chip:'+color+'">'+b+'</button>');}));
- const mine=ctGroups('biz',{filter:r=>ctTeamName(r)==='직영'})[0],b0=mine?mine[0]:'';if(b0)CT.pick['biz@직영']=[b0];const pickedTeam=VIEWS.contractTeam();
- out.push(chipsOk&&(!b0||(pickedTeam.includes('class="on" data-ct-pick="biz@직영|'+b0+'"')&&!pickedTeam.includes('class="on" data-ct-pick="biz@직영|*"')&&pickedTeam.includes('class="on" data-ct-pick="biz@외주|*"')&&pickedTeam.includes('class="on" data-ct-pick="team|*"'))));
+ /* 2026-12-11: 사업별 흐름 한 장 — 위 「파트」에서 전체 · 직영 · 외주 · 입찰 · 마케팅 · 소개를 골라 본다. 칩은 모든 사업을 다 보여 주고(그 파트에 계약이 없는 사업은 흐린 칩 · 누를 수 없음) 파트마다 따로 고른다 */
+ CT.pick.team=[];CT.metric='capacity';set('year');state.sect='contractTeam';const everyBiz=ctGroups('biz'),scopeView=name=>{CT.scope.flow=name;return VIEWS.contractTeam();};
+ const teamYear=scopeView('전체'),names=ctScopes().map(x=>x.name),scopeOk=names.join()==='전체,직영,외주,입찰,마케팅,소개'&&names.every(n=>{const h=scopeView(n);return h.includes(n+' · 사업별 년도 흐름')&&h.includes('class="on" data-ct-scope="flow|'+n+'"')&&names.every(m=>m===n||!h.includes(m+' · 사업별 년도 흐름'));})
+  &&teamYear.includes('<span class="ct-scope-label">파트</span>')&&teamYear.includes('data-ct-pick="biz@전체|*"')&&everyBiz.every(([b])=>teamYear.includes('data-ct-pick="biz@전체|'+b+'"'));
+ const chipsOk=everyBiz.length>0&&ctScopes().filter(x=>x.filter).every(x=>{const h=scopeView(x.name);return everyBiz.every(([b,color])=>{const has=ctAllRows().some(r=>x.filter(r)&&ctBizName(r)===b);
+  return h.includes(has?'data-ct-pick="biz@'+x.name+'|'+b+'" style="--chip:'+color+'"':'class="ct-chip-none" disabled title="'+x.name+' 계약 없음" style="--chip:'+color+'">'+b+'</button>');});});
+ const mine=ctGroups('biz',{filter:r=>ctTeamName(r)==='직영'})[0],b0=mine?mine[0]:'';if(b0)CT.pick['biz@직영']=[b0];const pickedTeam=scopeView('직영'),otherTeam=scopeView('외주');CT.scope.flow='전체';
+ out.push(scopeOk&&chipsOk&&(!b0||(pickedTeam.includes('class="on" data-ct-pick="biz@직영|'+b0+'"')&&!pickedTeam.includes('class="on" data-ct-pick="biz@직영|*"')&&otherTeam.includes('class="on" data-ct-pick="biz@외주|*"')&&pickedTeam.includes('class="on" data-ct-pick="team|*"'))));
+ /* 2026-12-11: 팀별 흐름에 마케팅 · 소개 칩(직영 계약을 유입으로 나눈 것) — 「모두 보기」에는 선이 안 나오고 눌렀을 때만, 사업형태별 탭에는 없다 */
+ delete CT.pick['biz@직영'];const leadOff=VIEWS.contractTeam();CT.pick.team=['마케팅','소개'];const leadOn=VIEWS.contractTeam();CT.pick.team=[];
+ const legend=h=>(h.split('팀별 년도 흐름')[1]||'').split('· 사업별')[0];
+ out.push(leadOff.includes('<span class="ct-chip-sep">직영 유입</span><button type="button" class="" data-ct-pick="team|마케팅" style="--chip:#139b78">마케팅</button><button type="button" class="" data-ct-pick="team|소개" style="--chip:#cf5185">소개</button>')
+  &&!legend(leadOff).includes('마케팅 + 소개')&&leadOn.includes('class="on" data-ct-pick="team|마케팅"')&&leadOn.includes('class="on" data-ct-pick="team|소개"')&&legend(leadOn).includes('마케팅 + 소개 건수 · 용량 · 금액')&&!biz.includes('data-ct-pick="biz|마케팅"')&&!bad(leadOff+leadOn)
+  &&ctYears().every(y=>{const rows=ctYearRows(y),mk=rows.filter(r=>ctLead(r)==='마케팅').length,ref=rows.filter(r=>ctLead(r)==='소개').length;return ctLeadAvail(y)===(mk+ref>0)&&mk+ref===rows.filter(r=>r.category==='직영'&&(r.source==='마케팅'||r.source==='그 외'||r.source==='소개')).length;})&&CONTRACT_DATA.records.every(r=>r.source!=='그 외'));
+ /* 2026-12-11: 사업별 흐름 그래프(위)와 기간 × 팀 표(아래)는 한 묶음(틀 하나) — 표에는 직영 아래 마케팅 · 소개 줄, 위에서 고른 파트의 줄은 파란 줄. 주차 단위에는 묶음이 없다 */
+ const inBundle=h=>{const a=h.indexOf('<section class="ct-bundle">'),g=h.indexOf(' · 사업별 년도 흐름'),m=h.indexOf('년도 × 팀'),e=h.indexOf('</section>',m);return a>=0&&a<g&&g<m&&m<e&&h.split('class="ct-bundle"').length===2&&h.indexOf('ct-bundle-tag">그래프')<g&&h.indexOf('ct-bundle-tag">백데이터')>g;};
+ const markDirect=scopeView('직영'),markLead=scopeView('마케팅'),markAll=scopeView('전체');set('week');const weekTeam=VIEWS.contractTeam();set('year');
+ out.push(inBundle(markDirect)&&inBundle(markAll)&&markDirect.includes('<tr class="ct-g ct-mark">')&&!markDirect.includes('ct-lead ct-lead-first ct-mark')&&markLead.includes('<tr class="ct-sub ct-lead ct-lead-first ct-mark">')&&!markLead.includes('<tr class="ct-g ct-mark">')&&!markAll.includes(' ct-mark">')
+  &&markAll.includes('<small class="ct-lead-tag">유입</small>')&&!biz.includes('ct-lead-tag')&&!weekTeam.includes('ct-bundle')&&!weekTeam.includes('ct-lead-tag')&&!bad(markDirect+markLead+markAll+weekTeam));
+ /* 2026-12-11: 유입 묶음(모든 해를 이은 마케팅 · 소개 흐름 + 월별 비율 표) · 미팅 담당자별 계약 — 위의 파트(전체 · 직영 · 외주 · 입찰) 단추로 바꾼다. 표는 낮은 줄, 합계 = 그 파트의 건수 */
+ const srcOf=name=>{CT.scope.src=name;CT.scope.owner=name;return VIEWS.contractTeam();},yearRows=ctYearRows(y),n=k=>k.toLocaleString('ko-KR');
+ const srcOk=['전체','직영','외주','입찰'].every(name=>{const h=srcOf(name),rows=name==='전체'?yearRows:yearRows.filter(r=>r.category===name),mk=rows.filter(r=>ctSrcName(r)==='마케팅').length,ref=rows.filter(r=>ctSrcName(r)==='소개').length;
+  const part=(h.split('<section class="ct-bundle ct-bundle-src">')[1]||'').split('</section></div></section>')[0];
+  return part.includes('class="on" data-ct-scope="src|'+name+'"')&&part.includes(name+' 계약 유입 년도 흐름 · 마케팅 / 소개')&&part.includes('ct-src-table ct-src-tight')&&part.indexOf('계약 유입 년도 흐름')<part.indexOf('월별 마케팅 · 소개 계약 비율')
+   &&(!rows.length||(part.includes('<tr class="ct-src-total"><th>합계</th>')&&part.includes('<td class="ct-src-all"><b>'+n(rows.length)+'건</b>')&&part.includes('>'+n(mk)+'건</b>')&&part.includes('>'+n(ref)+'건</b>')))
+   &&!part.includes('직영 합계</th><th')&&h.includes('class="on" data-ct-scope="owner|'+name+'"')&&h.includes('미팅 담당자별 계약'+(name==='전체'?'':' · '+name));});
+ CT.scope.src='전체';CT.scope.owner='전체';out.push(srcOk&&!bad(srcOf('전체')));
+ /* 2026-12-11: 사업형태별 실적도 같은 틀 — 묶음(사업별 흐름 + 기간 × 사업 표) 위에서 파트를 고르면 그래프와 표가 그 파트의 계약만, 사업형태별 계약 표도 파트 단추 · 용량 큰 순 */
+ state.sect='contractBiz';const bizAll=VIEWS.contractBiz();CT.scope.biz='외주';CT.scope.list='직영';const bizOut=VIEWS.contractBiz();CT.scope.biz='전체';CT.scope.list='전체';state.sect='contractTeam';
+ const outRows=yearRows.filter(r=>r.category==='외주'),outCap=ctMw(v10Sum(outRows,'capacity'));
+ out.push(bizAll.split('class="ct-bundle"').length===2&&bizAll.includes('<b>사업형태별 계약 흐름</b>')&&bizAll.includes('class="on" data-ct-scope="biz|전체"')&&bizAll.includes('data-ct-pick="biz|발전사업"')&&bizAll.indexOf('사업별 년도 흐름')<bizAll.indexOf('년도 × 사업')
+  &&bizOut.includes('외주 · 사업별 년도 흐름')&&bizOut.includes('년도 × 사업 · 외주')&&bizOut.includes('class="on" data-ct-scope="biz|외주"')&&bizOut.includes('data-ct-pick="biz#외주|*"')&&bizOut.includes('사업형태별 계약 · 직영')&&bizOut.includes('class="on" data-ct-scope="list|직영"')
+  &&(!outRows.length||(bizOut.split('년도 × 사업 · 외주')[1]||'').split('</table>')[0].includes('<b>'+outCap+'</b>'))&&!bad(bizAll+bizOut));
  out.push(!bad(st+scoped+stYear+team+biz+bizYear+one+teamYear+pickedTeam));
- Object.assign(state,JSON.parse(keepS));CW.unit=keepU;Object.assign(contractFilter,JSON.parse(keepF));CT.pick=JSON.parse(keepPick);CT.metric=keepMetric;
- return out.join('|');})()`),Array(13).fill('true').join('|'),'계약 현황 · 팀별 실적 · 사업형태별 실적: 자리 옮김 · 네 단위 · 칩과 단추');
+ Object.assign(state,JSON.parse(keepS));CW.unit=keepU;Object.assign(contractFilter,JSON.parse(keepF));CT.pick=JSON.parse(keepPick);CT.metric=keepMetric;CT.scope=JSON.parse(keepScope);
+ return out.join('|');})()`),Array(17).fill('true').join('|'),'계약 현황 · 팀별 실적 · 사업형태별 실적: 자리 옮김 · 네 단위 · 칩과 단추');
 // 2026-12-11: 미팅 담당자별 계약 = 용량 칸을 앞에 두고 용량 큰 순(사용자 요청). 다른 표(사업형태별 계약)는 그대로 건수 많은 순.
 assert.equal(run(`(()=>{const rows=[{owner:'가',capacity:100,amount:1},{owner:'가',capacity:50,amount:null},{owner:'나',capacity:900,amount:5},{owner:'다',capacity:null,amount:null}],strip=h=>String(h).replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim();
  return contractGroup(rows,'owner',{by:'capacity'}).map(r=>strip(r[0]).split(' ')[0]+':'+strip(r[2])).join()+'|'+contractGroup(rows,'owner').map(r=>strip(r[0]).split(' ')[0]+':'+strip(r[1])).join();})()`),'나:1,가:2,다:1|가:2,나:1,다:1');
@@ -459,22 +488,22 @@ assert.equal(run(`(()=>{const years=ctYears(),y=Number(DB.year),C={year:ctCols('
 assert.equal(run(`(()=>{const Y=[2022,2023,2024,2025,2026],v=list=>list.map(x=>x===null?null:{cap:x,n:x?1:0}),k=list=>{const t=ctTrendOf(v(list),Y);return t.key+(t.note&&/년/.test(t.note)&&t.key==='new'?':'+t.note:'')+(t.key==='ended'?':'+t.text:'');};
  return [k([10,20,20,40,50]),k([.125,.106,1.35,6.5,7.25]),k([null,null,null,9,9]),k([null,null,.02,0,13]),k([null,null,null,7,0]),k([null,3,5,null,null]),k([null,2.4,1,.07,.07]),k([0,2.2,.9,7.5,2.9]),k([10,10,10,10,10]),k([null,null,null,null,null])].join(' ');})()`),
  'up up new:2025년부터 new:2026년부터 stop ended:2024년까지 down mixed flat none','추세 딱지: 우상향 · 새로 올라옴 · 올해 없음 · 끝남 · 하락 · 늘었다가 줄음 · 비슷');
-assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric,keepG=JSON.stringify(CT.grid),nowM=Number(v10Today().slice(5,7)),bad=h=>/NaN|undefined|\\[object/.test(h),many=ctYears().length>=2;
- Object.assign(state,{mode:'month',months:[nowM],quarters:[]});CW.unit='month';
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric,keepG=JSON.stringify(CT.grid),keepScope=CT.scope.flow,nowM=Number(v10Today().slice(5,7)),bad=h=>/NaN|undefined|\\[object/.test(h),many=ctYears().length>=2;
+ Object.assign(state,{mode:'month',months:[nowM],quarters:[]});CW.unit='month';CT.scope.flow='전체';
  state.sect='contract';const st=VIEWS.contract();state.sect='contractTeam';const team=VIEWS.contractTeam();state.sect='contractBiz';const biz=VIEWS.contractBiz();
  CT.metric='avg';CT.grid.biz='자가소비';const avg=VIEWS.contractBiz();CT.metric=keepM;CT.grid=JSON.parse(keepG);
- Object.assign(state,{mode:'quarter',quarters:[qOf(nowM)],months:[]});CW.unit='quarter';state.sect='contractTeam';const teamQ=VIEWS.contractTeam();
+ Object.assign(state,{mode:'quarter',quarters:[qOf(nowM)],months:[]});CW.unit='quarter';state.sect='contractTeam';CT.scope.flow='직영';const teamQ=VIEWS.contractTeam();CT.scope.flow=keepScope;
  Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  return [!many||(st.includes('전체 수주 월 흐름')&&st.includes('연도 × 월 · 전체 수주')&&st.includes('사업별 추세 한눈에')&&st.indexOf('전체 수주 월 흐름')<st.indexOf('사업별 추세 한눈에')&&st.indexOf('사업별 추세 한눈에')<st.indexOf('계약 건수 추세')),
-  !many||(team.includes('팀별 추세 한눈에')&&team.includes('직영 · 사업별 월 흐름')&&team.includes('외주 · 사업별 월 흐름')&&team.includes('입찰 · 사업별 월 흐름')&&team.includes('data-ct-grid="team|직영"')),
+  !many||(team.includes('팀별 추세 한눈에')&&team.includes('전체 · 사업별 월 흐름')&&['전체','직영','외주','입찰','마케팅','소개'].every(n=>team.includes('data-ct-scope="flow|'+n+'"'))&&!team.includes('직영 · 사업별 월 흐름')&&team.includes('data-ct-grid="team|직영"')),
   !many||(biz.includes('사업별 추세 한눈에')&&biz.includes('<th class="ct-sum">건당 평균 용량</th>')&&biz.includes('class="ct-badge ')&&biz.includes('data-ct-grid="biz|발전사업"')),
   avg.includes('data-ct-metric="avg" class="on"')&&avg.includes('연도 × 월 · 자가소비')&&avg.includes('class="on" data-ct-grid="biz|자가소비"'),
-  !many||(teamQ.includes('팀별 분기 흐름')&&teamQ.includes('연도 × 분기 · 전체 수주')&&teamQ.includes('직영 · 사업별 분기 흐름')),
+  !many||(teamQ.includes('팀별 분기 흐름')&&teamQ.includes('연도 × 분기 · 전체 수주')&&teamQ.includes('직영 · 사업별 분기 흐름')&&teamQ.includes('class="on" data-ct-scope="flow|직영"')),
   !bad(st+team+biz+avg+teamQ)].join();})()`),'true,true,true,true,true,true','전체 수주 흐름 · 추세 한눈에 · 파트별 × 사업별 · 연도 × 월 표 · 건당 평균');
 assert.ok(run("(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;state.mode='month';state.months=[1];CW.unit='month';state.sect='contractTeam';const h=VIEWS.contractTeam();Object.assign(state,JSON.parse(keepS));CW.unit=keepU;return h.includes('월별 마케팅 · 소개 계약 비율');})()"),'팀별 실적 shows the marketing/referral split (moved from the contract page)');
-assert.equal(run(`(()=>{const y=Number(DB.year),rows=CONTRACT_DATA.records.filter(r=>!r.cancelled&&r.reportYear===y);const html=contractSourceSplit([{label:'연간',months:[1,2,3,4,5,6,7,8,9,10,11,12]}]);if(!rows.length)return html==='';
- const direct=rows.filter(r=>r.category==='직영'),mk=direct.filter(r=>r.source==='그 외').length,ref=direct.filter(r=>r.source==='소개').length;
- return html.includes('>'+mk.toLocaleString('ko-KR')+'건</b>')&&html.includes('>'+ref.toLocaleString('ko-KR')+'건</b>')&&html.includes('<td class="ct-src-all"><b>'+rows.length.toLocaleString('ko-KR')+'건</b>');})()`),true,'split counts reconcile with the ledger');
+assert.equal(run(`(()=>{const y=Number(DB.year),rows=ctYearRows(y),S=ctScopes().find(x=>x.name==='직영'),html=ctSourceTable([{label:'연간',months:[1,2,3,4,5,6,7,8,9,10,11,12]}],S);
+ const direct=rows.filter(S.filter);if(!direct.length)return html.includes('계약이 없습니다');const mk=direct.filter(r=>r.source==='마케팅'||r.source==='그 외').length,ref=direct.filter(r=>r.source==='소개').length;
+ return html.includes('>'+mk.toLocaleString('ko-KR')+'건</b>')&&html.includes('>'+ref.toLocaleString('ko-KR')+'건</b>')&&html.includes('<td class="ct-src-all"><b>'+direct.length.toLocaleString('ko-KR')+'건</b>')&&html.includes('직영 합계</th>');})()`),true,'split counts reconcile with the ledger');
 run('v10InstallControls();easyInstall();render()');
 assert.ok(!element('#view').innerHTML.includes('화면을 그리지 못했습니다'),'startup render smoke test');
 // Validate server serialization against inline script injection and UTF-8 cache limits.

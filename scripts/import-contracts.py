@@ -33,6 +33,10 @@ OLD_UNTIL = 2024   # 이 해까지는 옛 양식
 # 원래 시트 이름(기타(Z))은 sheet 칸에 그대로 남는다.
 BUSINESS_RENAME = {'기타': '건물지원사업'}
 biz_name = lambda name: BUSINESS_RENAME.get(name, name)
+# 유입 이름 바꿔 읽기. 2025년까지 파일의 「그 외」는 마케팅이다(2026-12-11 사용자: "2025년 포함 그 이전은 그 외가 마케팅 — 모든 데이터를 한 번에 마케팅으로").
+# 2026년 파일은 유입을 마케팅 / 소개 / 외주영업으로 적어 가는 중이라, 이름을 하나로 맞춰 담는다.
+SOURCE_RENAME = {'그 외': '마케팅'}
+src_name = lambda name: SOURCE_RENAME.get(name, name)
 DETAIL_RX = re.compile(r'\(([A-Z])\)\s*$')
 
 
@@ -123,7 +127,7 @@ def read_rows(ws, year, fname, records, issues):
             'capacity': num(col('I')), 'amount': num(col('J')),
             'consultant': text(col('M')), 'owner': text(col('N')), 'plant': plant,
             'region': text(col('Q')), 'address': text(col('R')), 'corporation': text(col('S')),
-            'inquiryNo': text(col('T')), 'source': text(col('U')) or '미분류', 'status': status,
+            'inquiryNo': text(col('T')), 'source': src_name(text(col('U'))) or '미분류', 'status': status,
             'cancelled': bool(re.search(r'취소|해지', status)),
         })
 
@@ -208,7 +212,7 @@ def read_old_rows(ws, year, fname, records, issues, kind):
             'reportWeek': int(week) if week and 1 <= week <= 6 else None,
             'date': iso, 'business': business, 'category': team,
             'capacity': cap, 'amount': num(cell(c_amount)) if c_amount >= 0 else None,
-            'source': source or '미분류', 'cancelled': False, 'slim': True,
+            'source': src_name(source) or '미분류', 'cancelled': False, 'slim': True,
         })
         count += 1
     return count

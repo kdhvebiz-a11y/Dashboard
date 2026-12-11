@@ -149,6 +149,38 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 .gb-week-span span{display:block;white-space:nowrap}.gb-week-span small{display:inline-block;min-width:62px;margin-right:6px;font-size:11.5px;color:var(--muted)}
 /* 계약실적 하위 탭(계약 현황 · 팀별 실적 · 사업형태별 실적 — 2026-12-10). */
 .ct-flow-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 10px}.ct-flow-head .biz-chips{margin:0}
+/* 한 묶음: 사업별 흐름 그래프(위) + 그 백데이터 표(아래). 파란 틀 · 옅은 바탕 · 머리글 · 꼬리표로 누가 봐도 한 덩어리로 보이게 한다 */
+.ct-bundle{position:relative;margin:28px 0 26px;padding:18px 16px 16px;border:2px solid color-mix(in srgb,var(--s1) 60%,var(--surface));border-radius:20px;background:color-mix(in srgb,var(--s1) 8%,var(--plane));box-shadow:0 2px 14px color-mix(in srgb,var(--s1) 10%,transparent)}
+.ct-bundle-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px 14px;padding-left:12px;border-left:6px solid var(--s1)}
+.ct-bundle-head b{font-size:20px;font-weight:800;color:var(--ink)}.ct-bundle-head span{font-size:13.5px;color:var(--ink2)}
+.ct-bundle-part{position:relative}.ct-bundle .ct-bundle-part>.v10-panel{margin:0;border:1px solid color-mix(in srgb,var(--s1) 38%,var(--surface))}
+.ct-bundle-tag{position:absolute;top:0;right:22px;z-index:2;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.06em;color:#fff;background:var(--s1);padding:5px 14px;border-radius:0 0 10px 10px}
+.ct-bundle-link{display:flex;align-items:center;justify-content:center;gap:12px;height:38px;font-size:13px;font-weight:800;color:var(--s1)}
+.ct-bundle-link::before,.ct-bundle-link::after{content:"";flex:0 0 90px;border-top:2px dashed color-mix(in srgb,var(--s1) 50%,var(--surface))}
+@media print{.ct-bundle{border-width:1px;background:none;box-shadow:none;padding:8px}.ct-bundle-link{height:16px}.ct-bundle-tag{display:none}}
+.ct-bundle>.biz-chips.ct-scope{background:var(--surface);border-color:color-mix(in srgb,var(--s1) 38%,var(--surface));margin:0 0 12px}
+.v10-panel>.biz-chips.ct-scope{margin:2px 0 14px}
+/* 유입 묶음의 표: 줄을 낮게(한 칸 한 줄) — 1~12월과 합계가 한 화면에 들어오게 */
+.main .ct-src-table.ct-src-tight :is(th,td){padding:4px 8px!important;line-height:1.25}
+.main .ct-src-table.ct-src-tight thead th{padding:5px 8px!important}
+.ct-src-table.ct-src-tight td b{display:inline;font-size:15px}.ct-src-table.ct-src-tight td.ct-src-n b{font-size:16px}
+.ct-src-table.ct-src-tight td small{display:inline;margin-left:6px;font-size:12px}
+.ct-src-table.ct-src-tight .ct-split{height:18px}.ct-src-table.ct-src-tight .ct-split-cell{width:24%}
+.ct-src-table.ct-src-tight tbody th{font-weight:700;white-space:nowrap}
+/* 묶음 표: 위 그래프에서 고른 파트의 줄(파란 줄) · 직영 아래 유입(마케팅 · 소개) 줄 */
+.main .ct-matrix .tblwrap tr.ct-mark:not(.ct-total)>:is(th,td){background:color-mix(in srgb,var(--s1) 10%,var(--surface))}
+.main .ct-matrix .tblwrap tr.ct-mark:not(.ct-total)>th{box-shadow:inset 5px 0 0 var(--s1);color:var(--s1)}
+.main .ct-matrix .tblwrap tr.ct-lead-first>:is(th,td){border-top:1px dashed color-mix(in srgb,var(--ink2) 40%,var(--surface))}
+.ct-matrix tr.ct-lead .easy-key{width:8px;height:8px;border-radius:50%;margin-right:6px}
+.ct-matrix .ct-lead-tag{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid var(--border);border-radius:6px;font-size:10.5px;font-weight:600;color:var(--muted);vertical-align:1px}
+/* 사업별 흐름의 「파트」 고르기(전체 · 직영 · 외주 · 입찰 · 마케팅 · 소개): 사업 칩보다 크게, 한 줄로 */
+.biz-chips.ct-scope{align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--plane)}
+.ct-scope .ct-scope-label{font-size:13px;font-weight:700;color:var(--muted);margin-right:4px}
+.biz-chips.ct-scope button{font-size:15px;font-weight:700;padding:8px 18px;color:var(--ink)}.biz-chips.ct-scope button.on{color:#fff}
+html[data-theme="dark"] .biz-chips.ct-scope button.on{color:#fff}
+@media print{.biz-chips.ct-scope{display:none}}
+/* 고르기 전용 칩(마케팅 · 소개) 앞의 작은 글과 세로줄 */
+.biz-chips .ct-chip-sep{display:inline-flex;align-items:center;align-self:center;margin:0 2px 0 6px;padding-left:12px;border-left:1px solid var(--border);font-size:12.5px;color:var(--muted);white-space:nowrap;line-height:22px}
 /* 이 그래프(그 팀)에 계약이 없는 사업의 칩: 보이기만 하고 누를 수 없다 */
 .biz-chips button.ct-chip-none{opacity:.66;cursor:default;border-style:dashed;background:transparent}.biz-chips button.ct-chip-none::before{opacity:.25}
 .ct-metric button{padding:7px 14px;font-size:14px;font-weight:700}

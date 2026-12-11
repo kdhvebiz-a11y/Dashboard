@@ -11,10 +11,10 @@
    · 사업 = 계약 파일의 상세 시트 이름 그대로(발전사업 · 자가소비 · PPA 사업 · 리스사업 · 임대사업 · 환경부사업 · 프로젝트 · 협력사 EPC) — 기타(Z) 시트만 「건물지원사업」으로 부른다. 옛 해(2022~2024)는 시트 이름을 여기에 맞춰 읽는다(import-contracts.py old_sheet_kind).
    · 자료가 없는 해는 비워 둔다(0 으로 그리지 않는다): 그 해 파일에 그 사업 시트가 없으면 빈칸, 2022년은 팀 구분이 없어 팀 선이 2023년부터 시작한다(source.businesses · source.teams).
    · 「추세 한눈에」: 사업(팀)마다 해마다의 용량 막대 + 우상향 / 새로 올라옴 / 하락 같은 딱지.
-   · 팀별 실적 맨 아래쪽에 팀마다 「사업별 흐름」 그래프(파트별 × 사업별).
+   · 팀별 실적 맨 아래쪽에 「사업별 흐름」 그래프 한 장(파트별 × 사업별 — 전체 · 직영 · 외주 · 입찰 · 마케팅 · 소개를 골라 본다).
    기준은 지금과 같다: 계약 원장의 보고 월(주차는 금~목 보고 주차) · 취소 제외. 계약 조건(조건 바)은 계약 현황 화면의 요약 · 목록에만 걸린다 — 여기 그래프들은 항상 부서 전체다.
    2025년 앞의 해는 대시보드에서 해로 고를 수 없어(상담일지 자료가 없다) 그래프의 그 칸은 눌러도 넘어가지 않는다 — 마우스를 올리면 숫자는 보인다. */
-const CT={metric:'capacity',pick:{all:[],team:[],biz:[]},grid:{all:'전체',team:'전체',biz:'전체'}};
+const CT={metric:'capacity',pick:{all:[],team:[],biz:[]},grid:{all:'전체',team:'전체',biz:'전체'},scope:{}};
 /* 사업(시트) 차례와 색. 「입찰(구분 없음)」 = 2023 · 2024년 입찰 시트(사업 구분이 없던 해).
    「건물지원사업」 = 계약 파일의 기타(Z) 시트(2026-12-11 사용자: "기타는 사실상 건물지원사업이기 때문에 건물지원사업으로 바꿔줘" — 가져올 때 이름을 바꿔 담는다. import-contracts.py BUSINESS_RENAME).
    맨 끝의 「기타」는 이 목록에 없는 시트 이름이 새로 생겼을 때만 쓰는 자리다. */
@@ -22,9 +22,23 @@ const CT_BIZ=[['발전사업','#2364d2'],['자가소비','#139b78'],['PPA 사업
 const CT_TEAM=[['직영',0],['외주',1],['입찰',2]];
 const ctBizName=r=>{const b=txt(r.business);return CT_BIZ.some(x=>x[0]===b)?b:'기타';};
 const ctTeamName=r=>CT_TEAM.some(x=>x[0]===r.category)?r.category:'구분 없음';
+/* 직영 계약의 유입: 마케팅 = 원본 유입 칸 「마케팅」(2025년까지 파일의 「그 외」), 소개 = 「소개」 (아래 ctSrcName 과 같은 기준). 유입이 안 적힌 행은 어느 쪽도 아니다.
+   유입 칸이 없던 해(2023년까지)는 0 이 아니라 '모름' → 선을 비운다(ctLeadAvail).
+   (2026-12-11 사용자: 팀별 흐름 그래프에 "마케팅, 소개도 선택하게 넣어줘") */
+const CT_LEAD=[['마케팅','#139b78'],['소개','#cf5185']];
+/* 유입 구분(모든 파트 공통): 마케팅 · 소개 · 외주영업. 2025년까지 파일의 「그 외」 = 마케팅(2026-12-11 사용자: "2025년 포함 그 이전은 그 외가 마케팅 — 모든 데이터를 한 번에 마케팅으로").
+   가져올 때 「그 외」를 「마케팅」으로 바꿔 담지만(import-contracts.py SOURCE_RENAME) 예전 자료도 읽히게 둘 다 받는다. 안 적힌 행은 ''(유입 미기재). */
+const CT_SRC=[['마케팅','#2364d2'],['소개','#cf5185'],['외주영업','#d38a00']];
+const ctSrcName=r=>{const v=txt(r.source);return v==='소개'?'소개':v==='마케팅'||v==='그 외'?'마케팅':v==='외주영업'?'외주영업':'';};
+const ctSrcAvail=y=>{const rows=ctYearRows(y),map=CT.cache.src||(CT.cache.src=new Map());if(!map.has(y))map.set(y,rows.some(r=>ctSrcName(r)));return map.get(y);};
+const ctLead=r=>{if(r.category!=='직영')return '';const n=ctSrcName(r);return n==='마케팅'||n==='소개'?n:'';};
+const ctLeadAvail=y=>{const rows=ctYearRows(y),map=CT.cache.lead||(CT.cache.lead=new Map());if(!map.has(y))map.set(y,rows.some(r=>ctLead(r)));return map.get(y);};
+/* 팀별 흐름에 덧붙이는 고르기 전용 선(「모두 보기」에는 안 나오고 칩을 눌렀을 때만) */
+const ctLeadSeries=()=>CT_LEAD.map(([name,color])=>({name,color,test:r=>ctLead(r)===name,avail:ctLeadAvail}));
 const CT_KINDS={
  all:{sect:'contract',noun:'전체',title:'전체 수주',of:()=>'전체',sub:null},
  team:{sect:'contractTeam',noun:'팀',title:'팀별 계약 실적',lead:'직영 · 외주 · 입찰 파트로 나눈 계약입니다(계약 원장의 유입유형 · 2023~2024년은 시트 기준). 2022년은 팀을 나눈 자료가 없어 전체만 있습니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctTeamName,sub:ctBizName},
+ src:{sect:'contractTeam',noun:'유입',title:'유입별 계약',of:ctSrcName,sub:null},
  biz:{sect:'contractBiz',noun:'사업',title:'사업형태별 계약 실적',lead:'계약 파일의 시트로 나뉜 사업별 계약입니다(발전사업 · 자가소비 · PPA · 리스 · 임대 · 환경부 · 건물지원사업 …). 건물지원사업은 계약 파일의 기타(Z) 시트입니다. 그 해 파일에 시트가 없는 사업은 비워 둡니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctBizName,sub:null}
 };
 const CT_METRICS={
@@ -51,6 +65,7 @@ function ctAvail(kind,name,year){
  const src=ctSources().find(s=>Number(s.reportYear)===Number(year));if(!src)return false;
  if(name==='전체'||kind==='all')return true;
  if(kind==='team')return name==='구분 없음'?ctYearRows(year).some(r=>ctTeamName(r)==='구분 없음'):src.teams!==false;
+ if(kind==='src')return ctSrcAvail(year);
  return !Array.isArray(src.businesses)||src.businesses.includes(name)||ctYearRows(year).some(r=>ctBizName(r)===name);
 }
 /* 화면에 올릴 분류: 팀 = 직영 · 외주 · 입찰(+ 구분 없음 행이 있으면 표 · 카드에만), 사업 = 어느 해에든 계약이 한 건이라도 있는 시트만(차례는 CT_BIZ). */
@@ -58,6 +73,7 @@ function ctGroups(kind,opts={}){
  const all=ctAllRows().filter(opts.filter||(()=>true));
  if(kind==='all')return [];
  if(kind==='team'){const list=CT_TEAM.map(([name,ix])=>[name,V10.colors[ix]]);if(opts.loose&&all.some(r=>ctTeamName(r)==='구분 없음'))list.push(['구분 없음','#9aa5b1']);return list;}
+ if(kind==='src')return CT_SRC.filter(([name])=>all.some(r=>ctSrcName(r)===name));
  return CT_BIZ.filter(([name])=>all.some(r=>ctBizName(r)===name));
 }
 /* 단위별 칸. 년도 · 분기 · 월은 계약 파일이 있는 모든 해를 이어 붙인다. 칸마다 key · label · title · year · rows(아직 오지 않은 칸은 null) · dead(눌러도 못 넘어가는 해).
@@ -83,47 +99,93 @@ function ctCols(unit){
 /* 흐름 그래프: 전체 + 분류별 선을 한 그래프에(가로로 긴 그래프). 위에 [용량 | 건수 | 공사금액] 과 분류 고르기 칩. 자료가 없는 해는 선을 끊는다.
    opts.filter = 그 행들만(파트별 × 사업별: 한 팀의 행), opts.total = 합계 선 이름, opts.plain = 칩 · 단추 없이(여러 장을 나란히 놓을 때), opts.height.
    opts.pickKey = 칩 고르기를 따로 기억할 이름(팀마다 한 장씩인 사업별 흐름: 'biz@직영'), opts.every = 선이 없어도 칩으로는 다 보여 줄 분류, opts.noneTitle = 그 흐린 칩의 설명.
+   opts.extra = 고르기 전용 선 [{name,color,test(행),avail(해)}] — 「모두 보기」에는 안 나오고 칩을 눌렀을 때만 그린다(팀별 흐름의 마케팅 · 소개), opts.extraLabel = 그 칩들 앞의 작은 글, opts.top = 단추 · 칩 줄 위에 얹을 것(사업별 흐름의 파트 고르기).
    (2026-12-11 사용자: "직영 · 사업별 년도 흐름에서 모든 사업분류를 다 표시해 주고 선택할 수 있게 · 없으면 지금처럼 없게 · 외주 입찰도 마찬가지") */
 function ctFlow(kind,C,title,sub,opts={}){
  const K=CT_KINDS[kind],M=CT_METRICS[CT.metric]||CT_METRICS.capacity,pass=opts.filter||(()=>true),groups=ctGroups(kind,{filter:opts.filter}),N=C.cols.length,totalName=opts.total||'전체',pickKey=opts.pickKey||kind;
  /* 한 팀의 사업별 흐름에서: 그 해 그 팀의 계약이 「입찰(구분 없음)」(사업을 나누지 않던 해)으로만 적혀 있으면 다른 사업은 0 이 아니라 '모름'이다 → 비워 둔다. */
  const loose='입찰(구분 없음)',blind=new Map(),unknown=y=>{if(!opts.filter||kind!=='biz')return false;if(!blind.has(y))blind.set(y,ctYearRows(y).some(r=>pass(r)&&ctBizName(r)===loose));return blind.get(y);};
  const val=(c,name)=>{if(!c.rows)return null;if(name!==totalName&&!ctAvail(kind,name,c.year))return null;if(opts.need&&!opts.need(c.year))return null;if(name!==totalName&&name!==loose&&unknown(c.year))return null;return M.of(c.rows.filter(r=>pass(r)&&(name===totalName||K.of(r)===name)));};
- const series=[{name:totalName,color:'var(--ink2)',values:C.cols.map(c=>val(c,totalName))},...groups.map(([name,color])=>({name,color,values:C.cols.map(c=>val(c,name))}))];
- const picked=opts.plain?[]:(CT.pick[pickKey]||[]).filter(n=>series.some(s=>s.name===n)),shown=picked.length?series.filter(s=>picked.includes(s.name)):series;
+ const extra=(opts.extra||[]).map(x=>({name:x.name,color:x.color,test:x.test,extra:true,values:C.cols.map(c=>!c.rows||(x.avail&&!x.avail(c.year))?null:M.of(c.rows.filter(r=>pass(r)&&x.test(r))))}));
+ const series=[{name:totalName,color:'var(--ink2)',values:C.cols.map(c=>val(c,totalName))},...groups.map(([name,color])=>({name,color,values:C.cols.map(c=>val(c,name))})),...extra];
+ const picked=opts.plain?[]:(CT.pick[pickKey]||[]).filter(n=>series.some(s=>s.name===n)),shown=picked.length?series.filter(s=>picked.includes(s.name)):series.filter(s=>!s.extra);
  const metric=`<div class="seg ct-metric" role="group" aria-label="그래프에 그릴 값">${Object.entries(CT_METRICS).map(([key,m])=>`<button type="button" data-ct-metric="${key}" class="${M===m?'on':''}">${m.label}</button>`).join('')}</div>`;
  /* 칩: 합계 + 분류. opts.every 가 있으면 이 그래프에 선이 없는 분류도 칩으로는 보여 준다(흐리게 · 누를 수 없음) — 선 · 말풍선에는 지금처럼 넣지 않는다. */
  const chipList=[series[0],...(opts.every||groups).map(([name,color])=>series.find(s=>s.name===name)||{name,color,none:true})];
+ const chipOf=s=>`<button type="button" class="${picked.includes(s.name)?'on':''}" data-ct-pick="${esc(pickKey)}|${esc(s.name)}" style="--chip:${s.color}">${esc(s.name)}</button>`;
+ const extraChips=extra.length?`<span class="ct-chip-sep">${esc(opts.extraLabel||'')}</span>${extra.map(chipOf).join('')}`:'';
  const chips=chipList.length>1?`<div class="biz-chips cw-own-chips" role="group" aria-label="그래프에 표시할 ${esc(K.noun)}"><button type="button" class="${picked.length?'':'on'}" data-ct-pick="${esc(pickKey)}|*" style="--chip:var(--s1)">모두 보기</button>${chipList.map(s=>s.none
   ?`<button type="button" class="ct-chip-none" disabled title="${esc(opts.noneTitle||'계약 없음')}" style="--chip:${s.color}">${esc(s.name)}</button>`
-  :`<button type="button" class="${picked.includes(s.name)?'on':''}" data-ct-pick="${esc(pickKey)}|${esc(s.name)}" style="--chip:${s.color}">${esc(s.name)}</button>`).join('')}</div>`:'';
- const head=opts.plain?'':`<div class="ct-flow-head">${metric}${chips}</div>`;
+  :chipOf(s)).join('')}${extraChips}</div>`:'';
+ const head=opts.plain?'':`${opts.top||''}<div class="ct-flow-head">${metric}${chips}</div>`;
  /* 말풍선 · 고른 칸 줄의 덧붙임: 분류를 골랐으면 고른 분류만의 건수 · 용량 · 금액, 아니면 전체. */
- const only=picked.length&&!picked.includes(totalName)?picked:null;
- const detail=k=>{const all=C.cols[k].rows;if(!all)return null;const rs=all.filter(r=>pass(r)&&(!only||only.includes(K.of(r))));return [`${only?only.join(' + ')+' ':''}건수 · 용량 · 금액`,`${i(rs.length)}건 · ${ctMw(v10Sum(rs,'capacity'))} · ${contractMoney(v10Sum(rs,'amount'))}${rs.length?` · 건당 ${i(Math.round(v10Sum(rs,'capacity')/rs.length))}kW`:''}`];};
+ const only=picked.length&&!picked.includes(totalName)?series.filter(s=>picked.includes(s.name)):null,inPick=r=>only.some(s=>s.test?s.test(r):K.of(r)===s.name);
+ const detail=k=>{const all=C.cols[k].rows;if(!all)return null;const rs=all.filter(r=>pass(r)&&(!only||inPick(r)));return [`${only?only.map(s=>s.name).join(' + ')+' ':''}건수 · 용량 · 금액`,`${i(rs.length)}건 · ${ctMw(v10Sum(rs,'capacity'))} · ${contractMoney(v10Sum(rs,'amount'))}${rs.length?` · 건당 ${i(Math.round(v10Sum(rs,'capacity')/rs.length))}kW`:''}`];};
  return cwWideLine(title,sub,C.cols,shown,{unit:M.unit,height:opts.height||340,spread:true,head,detail,attr:C.attr,selected:C.selected,now:C.now,nowLabel:C.nowLabel,stripLast:true,
   step:C.unit==='week'?CW_WIDE_STEP:Math.max(CW_WIDE_STEP,Math.min(N<=3?660:330,Math.round(1300/Math.max(N,1)))),
   hint:`◀ ▶ 로 넘겨 봅니다 · 칸에 마우스를 올리면 그 ${C.noun} 숫자가 보입니다${C.unit==='week'?' · 누르면 그 주로 바뀝니다':' · 2025년부터의 칸은 누르면 그 기간으로 바뀝니다'}`});
 }
+/* 파트별 × 사업별 흐름 한 장. 위의 「파트」 단추로 전체 · 직영 · 외주 · 입찰 · (직영 유입) 마케팅 · 소개 중 하나를 골라 그 계약을 사업(시트)별 선으로 본다.
+   (2026-12-11 사용자: 월 × 팀 표와 사업별 흐름은 "하나의 것 · 해당 흐름표에서 전체 직영 외주 입찰을 선택해서 볼 수 있도록 · 거기에 마케팅 소개도 · 선택할 수 있게")
+   — 앞서 팀마다 한 장씩 세 장이던 것을 한 장으로 모았다. 사업 칩은 모든 사업을 다 보여 주고(그 파트에 계약이 없으면 흐린 칩), 고른 사업은 파트마다 따로 기억한다. */
+function ctScopes(){
+ return [{name:'전체',color:'var(--ink2)',total:'전체',what:'전체 계약을'},
+  ...CT_TEAM.map(([team,ix])=>({name:team,color:V10.colors[ix],total:`${team} 전체`,filter:r=>ctTeamName(r)===team,need:y=>ctAvail('team',team,y),what:`${team} 파트가 계약한 것을`,gap:'2022년은 팀 구분이 없어 비어 있습니다'})),
+  ...CT_LEAD.map(([name,color])=>({name,color,lead:true,total:`${name} 전체`,filter:r=>ctLead(r)===name,need:ctLeadAvail,what:`직영 계약 중 ${name} 유입을`,gap:'유입 칸이 없던 해는 비어 있습니다'}))];
+}
+/* 「파트」 고르기 한 줄. key = 어느 묶음 · 표의 것인지(flow = 팀별 실적의 사업별 흐름 묶음, biz = 사업형태별 실적의 묶음, src = 유입 묶음, owner = 미팅 담당자별 계약, list = 사업형태별 계약) — 따로 기억한다.
+   withLead = 마케팅 · 소개(직영 유입)까지 고를 수 있게. 돌려주는 것: S = 고른 파트, bar = 단추 줄. */
+function ctScope(key,withLead){
+ const scopes=ctScopes().filter(x=>withLead||!x.lead),S=scopes.find(x=>x.name===CT.scope[key])||scopes[0];
+ const bar=`<div class="biz-chips ct-scope" role="group" aria-label="볼 파트 고르기"><span class="ct-scope-label">파트</span>${scopes.map((x,k)=>`${x.lead&&!scopes[k-1].lead?'<span class="ct-chip-sep">직영 유입</span>':''}<button type="button" class="${x===S?'on':''}" data-ct-scope="${key}|${esc(x.name)}" style="--chip:${x.color}">${esc(x.name)}</button>`).join('')}</div>`;
+ return {S,bar,all:S.name==='전체'};
+}
+/* 한 묶음 틀: 머리글 + 파트 고르기 + 그래프(위) + 그 백데이터 표(아래). */
+const ctBundle=(cls,title,bar,chart,table)=>`<section class="ct-bundle${cls?' '+cls:''}"><header class="ct-bundle-head"><b>${esc(title)}</b><span>한 묶음입니다 · 위 = 흐름 그래프 · 아래 = 그 그래프의 바탕 숫자(백데이터)</span></header>${bar}`
+ +`<div class="ct-bundle-part"><em class="ct-bundle-tag">그래프</em>${chart}</div><div class="ct-bundle-link" aria-hidden="true">▼ 이 그래프의 바탕 숫자</div><div class="ct-bundle-part"><em class="ct-bundle-tag">백데이터</em>${table}</div></section>`;
+/* 유입 묶음의 백데이터: 고른 해의 달마다 마케팅 · 소개(· 외주영업 · 유입 미기재) 건수 · 용량과 비율. 비율은 고른 파트 합계 대비.
+   (2026-12-11 사용자: "직영 합계 · 외주 · 입찰을 따로 할 게 아니라 위에 전체 · 직영 · 외주 · 입찰 버튼 · 위아래 칸 폭을 줄여서 12월과 합계가 한 화면에") — 줄을 낮게(한 칸 한 줄). */
+function ctSourceTable(axis,S){
+ const y=Number(DB.year),base=ctYearRows(y).filter(S.filter||(()=>true)),names=CT_SRC.map(x=>x[0]);
+ const tally=rows=>{const o={all:{n:0,cap:0},none:{n:0,cap:0}};names.forEach(n=>o[n]={n:0,cap:0});rows.forEach(r=>{const k=o[ctSrcName(r)||'none'],cap=Number(r.capacity)||0;k.n++;k.cap+=cap;o.all.n++;o.all.cap+=cap;});return o;};
+ const groups=axis.map(g=>({label:g.label,t:tally(base.filter(r=>g.months.includes(Number(r.reportMonth))))}));
+ const months=[...new Set(axis.flatMap(g=>g.months))],total=tally(base.filter(r=>months.includes(Number(r.reportMonth))));
+ const title=`${y}년 월별 마케팅 · 소개 계약 비율${S.name==='전체'?'':' · '+S.name}`,sub=`원본 유입 칸 기준 · 비율은 ${S.name==='전체'?'전체':S.name} 합계 대비 · 마케팅 = 유입 「마케팅」(2025년까지 파일의 「그 외」)`;
+ if(!total.all.n)return v10Panel(title,sub,v10Empty(`${y}년 ${S.name==='전체'?'':S.name+' '}계약이 없습니다.`));
+ const showOut=total.외주영업.n>0,showNone=total.none.n>0,[mkColor,refColor,outColor]=CT_SRC.map(x=>x[1]),dim='<span class="easy-dim">—</span>';
+ const mw=n=>(n/1000).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+'MW',share=(a,b)=>b?d1(a/b*100)+'%':'—';
+ const pair=(v,den,color)=>`<td class="ct-src-n"><b style="color:${color}">${i(v.n)}건</b><small>${share(v.n,den.n)}</small></td><td class="ct-src-cap"><b>${v.n?mw(v.cap):'—'}</b><small>${v.n?share(v.cap,den.cap):''}</small></td>`;
+ const one=v=>`<td>${v.n?`<b>${i(v.n)}건</b><small>${mw(v.cap)}</small>`:dim}</td>`;
+ const seg=[['마케팅',mkColor],['소개',refColor],...(showOut?[['외주영업',outColor]]:[]),...(showNone?[['none','#9aa3b2']]:[])];
+ const bar=t=>t.all.n?`<div class="ct-split" title="${i(t.all.n)}건 중 ${seg.map(([k])=>`${k==='none'?'유입 미기재':k} ${i(t[k].n)}건`).join(' · ')}">${seg.map(([k,c])=>t[k].n?`<span style="width:${(t[k].n/t.all.n*100).toFixed(1)}%;background:${c}">${share(t[k].n,t.all.n)}</span>`:'').join('')}</div>`:dim;
+ const row=(label,t,cls='')=>`<tr class="${cls}"><th>${esc(label)}</th><td class="ct-split-cell">${bar(t)}</td>${pair(t.마케팅,t.all,mkColor)}${pair(t.소개,t.all,refColor)}${showOut?one(t.외주영업):''}${showNone?one(t.none):''}<td class="ct-src-all"><b>${i(t.all.n)}건</b><small>${t.all.n?mw(t.all.cap):''}</small></td></tr>`;
+ const head=`<thead><tr><th rowspan="2">월</th><th rowspan="2">구성 (건수)</th><th colspan="2" class="ct-src-mk">마케팅</th><th colspan="2" class="ct-src-ref">소개</th>${showOut?'<th rowspan="2">외주영업</th>':''}${showNone?'<th rowspan="2">유입 미기재</th>':''}<th rowspan="2">${esc(S.name==='전체'?'전체':S.name)} 합계</th></tr><tr><th class="ct-src-mk">건수 · 비율</th><th class="ct-src-mk">용량 · 비율</th><th class="ct-src-ref">건수 · 비율</th><th class="ct-src-ref">용량 · 비율</th></tr></thead>`;
+ return v10Panel(title,sub,`<div class="v10-table ct-src-table ct-src-tight"><table>${head}<tbody>${groups.map(g=>row(g.label,g.t)).join('')}${row('합계',total,'ct-src-total')}</tbody></table></div>`).replace('<section class="v10-panel">','<section class="v10-panel ct-src-panel">');
+}
 /* 고른 해의 기간 × 분류 표(년도별이면 모든 해 × 분류): 칸마다 용량(크게) · 건수 · 그 기간 안의 용량 비중. 맨 아래 남색 줄 = 전체.
    팀 표는 팀 아래에 사업 줄을 단다(파트별 × 사업별을 숫자로). 자료가 없는 해 · 아직 오지 않은 기간은 점(·). 그 기간 칸 어디를 눌러도 그 기간으로 바뀐다.
    주차별은 고른 주까지 최근 12주. */
-function ctMatrix(kind,C,title,sub){
+function ctMatrix(kind,C,title,sub,opts={}){
  const K=CT_KINDS[kind],sel=C.selected||[],byYear=C.unit==='year',year=Number(DB.year);
  const cols=C.unit==='week'?C.cols.slice(Math.max(0,(Number(sel[0])||C.cols.length)-12),Number(sel[0])||C.cols.length):byYear?C.cols:C.cols.filter(c=>c.year===year);
+ if(opts.filter||opts.need)cols.forEach((c,k)=>{if(c.rows)cols[k]={...c,rows:opts.need&&!opts.need(c.year)?null:opts.filter?c.rows.filter(opts.filter):c.rows};});
  const known=cols.flatMap(c=>c.rows||[]),groups=ctGroups(kind,{loose:true}).filter(([name])=>byYear||known.some(r=>K.of(r)===name)||kind==='team'),dim='<span class="easy-dim">—</span>',wait='<span class="easy-dim ct-wait">·</span>';
  const at=c=>c.dead?'':` ${C.attr}="${esc(c.key)}"`,cls=(c,extra)=>`class="${['cw-wide-hit',extra,sel.includes(c.key)?'on':'',c.key===C.now?'now':''].filter(Boolean).join(' ')}"`;
- const cell=(c,name,pick,share)=>{const rs=c.rows&&(name==='전체'||ctAvail(kind,name,c.year))?pick(c.rows):null;if(!rs||!rs.length)return `<td ${cls(c)}${at(c)}>${rs?dim:wait}</td>`;const cap=v10Sum(rs,'capacity');
+ const cell=(c,name,pick,share,need)=>{const rs=c.rows&&(name==='전체'||ctAvail(kind,name,c.year))&&(!need||need(c.year))?pick(c.rows):null;if(!rs||!rs.length)return `<td ${cls(c)}${at(c)}>${rs?dim:wait}</td>`;const cap=v10Sum(rs,'capacity');
   return `<td ${cls(c)}${at(c)}><b>${ctMw(cap)}</b><small>${i(rs.length)}건${share?` · ${v10Rate(cap,v10Sum(c.rows,'capacity'))}`:''}</small></td>`;};
  const sumCell=(rs,share)=>{if(!rs.length)return `<td class="ct-sum">${dim}</td>`;const cap=v10Sum(rs,'capacity');return `<td class="ct-sum"><b>${ctMw(cap)}</b><small>${i(rs.length)}건${share?` · ${v10Rate(cap,v10Sum(known,'capacity'))}`:''}</small></td>`;};
  /* 년도별: 합계 칸 대신 「전년 대비」(마지막 두 해의 용량 증감). */
  const yoy=(name,pick)=>{if(cols.length<2)return `<td class="ct-sum">${dim}</td>`;const A=cols[cols.length-2],B=cols[cols.length-1],okA=name==='전체'||ctAvail(kind,name,A.year),okB=name==='전체'||ctAvail(kind,name,B.year);
   const a=okA?v10Sum(pick(A.rows||[]),'capacity'):0,b=okB?v10Sum(pick(B.rows||[]),'capacity'):0;
   if(!a)return `<td class="ct-sum">${b?'<b class="ct-up">새로</b>':dim}</td>`;return `<td class="ct-sum"><b>${ctChange(a,b)}</b><small>${ctMw(a)} → ${ctMw(b)}</small></td>`;};
- const line=(label,name,pick,css,share)=>`<tr class="${css}"><th>${label}</th>${cols.map(c=>cell(c,name,pick,share)).join('')}${byYear?yoy(name,pick):sumCell(pick(known),share)}</tr>`;
+ /* opts.mark = 굵게 표시할 줄(위 그래프에서 고른 파트), opts.lead = 직영 아래에 유입(마케팅 · 소개) 줄을 단다 — 사업별 흐름 그래프의 백데이터로 쓸 때.
+    opts.filter · opts.need = 고른 파트의 행만(사업형태별 실적의 묶음) · 그 파트의 자료가 없는 해는 비운다. */
+ const mark=opts.mark||'',mk=n=>n===mark?' ct-mark':'';
+ const line=(label,name,pick,css,share,need)=>`<tr class="${css}"><th>${label}</th>${cols.map(c=>cell(c,name,pick,share,need)).join('')}${byYear?yoy(name,pick):sumCell(pick(known),share)}</tr>`;
  const body=groups.map(([name,color])=>{
   const mine=rows=>rows.filter(r=>K.of(r)===name),subs=K.sub?[...new Set(mine(known).map(K.sub))].sort((a,b)=>v10Sum(mine(known).filter(r=>K.sub(r)===b),'capacity')-v10Sum(mine(known).filter(r=>K.sub(r)===a),'capacity')):[];
-  return line(`<i class="easy-key" style="background:${color}"></i>${esc(name)}`,name,mine,'ct-g',true)+(subs.length>1?subs.map(s=>line(`<span class="ct-sub-name">${esc(s)}</span>`,name,rows=>mine(rows).filter(r=>K.sub(r)===s),'ct-sub',false)).join(''):'');
+  const lead=opts.lead&&name==='직영'&&cols.some(c=>c.rows&&ctLeadAvail(c.year))?CT_LEAD.map(([n,col],k)=>line(`<span class="ct-sub-name"><i class="easy-key" style="background:${col}"></i>${esc(n)}<small class="ct-lead-tag">유입</small></span>`,name,rows=>rows.filter(r=>ctLead(r)===n),'ct-sub ct-lead'+(k?'':' ct-lead-first')+mk(n),false,ctLeadAvail)).join(''):'';
+  return line(`<i class="easy-key" style="background:${color}"></i>${esc(name)}`,name,mine,'ct-g'+mk(name),true)+(subs.length>1?subs.map(s=>line(`<span class="ct-sub-name">${esc(s)}</span>`,name,rows=>mine(rows).filter(r=>K.sub(r)===s),'ct-sub'+mk(name),false)).join(''):'')+lead;
  }).join('')+line('전체','전체',rows=>rows,'ct-total',false);
  const head=cols.map(c=>`<th ${cls(c)}${at(c)}>${esc(c.label)}${c.span?`<small>${esc(c.span)}</small>`:c.key===C.now?`<small>${esc(C.nowLabel)}</small>`:''}</th>`).join('');
  const last=byYear?'전년 대비':C.unit==='week'?`최근 ${cols.length}주`:'연간';
@@ -208,23 +270,41 @@ function ctTabView(kind){
  const tableSub=`칸마다 계약 용량 · 건수 · 그 기간 안의 용량 비중${kind==='team'?' · 팀 아래 줄은 그 팀의 사업별':''} · 칸을 누르면 그 ${C.noun}로 바뀝니다${week?' · 고른 주까지 최근 12주':''}${unit==='year'?' · 점(·) = 그 해에 자료가 없음 · 올해는 진행 중인 숫자입니다':''}`;
  const goals=kind==='team'&&!week?contractTeamGoals():'';
  const top=goals||v10Panel(`${P.label} ${K.noun}별 요약`,`계약 용량 · 건수 · 전체 대비 비중${P.prev?` · ${P.prevLabel}과 견줌${P.live?'(이번 달은 진행 중이라 전년보다 적게 보일 수 있습니다)':''}`:''}`,ctCards(kind,P.cur,P.prev,P.prevLabel));
- const byBiz=v10Panel('사업형태별 계약',`${P.label} · 사업별 상세 시트 기준`,v10Table(['사업형태','건수','용량','공사금액'],contractGroup(a.rows,'business')));
- const moved=kind==='team'
-  ?(week?'':contractSourceSplit(axis))+v10Panel('미팅 담당자별 계약',`${P.label} · 원본 N열 담당자(미팅) · 용량 큰 순`,v10Table(['담당자','용량','건수','공사금액'],contractGroup(a.rows,'owner',{by:'capacity'})))
-  :(week?'':contractSheetTable(a.rows))+byBiz;
- /* 파트별 × 사업별: 팀마다 그 팀의 사업별 흐름을 한 장씩(같은 가로축 · 같이 넘어간다). 그 팀에 계약이 있는 사업만 선으로 그린다.
-    칩은 모든 사업을 다 보여 주고(계약이 없는 사업은 흐리게), 팀마다 따로 고른다. */
- const everyBiz=ctGroups('biz');
- const perTeam=kind==='team'&&!week?CT_TEAM.map(([team,ix])=>ctFlow('biz',C,`${team} · 사업별 ${word} 흐름`,`${team} 파트가 계약한 것을 사업(시트)별로 · ${ctSpan()} 연속 · 칩으로 사업을 골라 봅니다 · 흐린 칩 = ${team} 파트 계약이 없는 사업 · 2022년은 팀 구분이 없어 비어 있습니다`,
-  {filter:r=>ctTeamName(r)===team,total:`${team} 전체`,pickKey:`biz@${team}`,every:everyBiz,noneTitle:`${team} 파트 계약 없음`,height:260,need:y=>ctAvail('team',team,y)})).join(''):'';
- return easyLead(`${P.label} ${K.title}`,K.lead,week?'금~목 · 보고 주차':contractBasisLabel())
-  +top
-  +(week?'':ctTrend(kind))
-  +ctFlow(kind,C,`${K.noun}별 ${word} 흐름`,flowSub)
-  +(unit==='month'||unit==='quarter'?ctGrid(kind,unit):'')
-  +ctMatrix(kind,C,tableTitle,tableSub)
-  +perTeam
-  +moved;
+ const flowText=flowSub+(kind==='team'?' · 마케팅 · 소개 칩 = 직영 계약을 유입으로 나눈 것(누르면 그 선만 · 유입 칸이 없던 해는 비움)':'');
+ const lead=easyLead(`${P.label} ${K.title}`,K.lead,week?'금~목 · 보고 주차':contractBasisLabel())+top+(week?'':ctTrend(kind));
+ const grid=unit==='month'||unit==='quarter'?ctGrid(kind,unit):'';
+ const none=name=>`${name==='전체'?'':name+' '}계약 없음`;
+ if(kind==='team'){
+  /* ① 팀별 흐름(+ 마케팅 · 소개 칩) → 연도 × 월 표
+     ② 묶음: 사업별 흐름(위 — 파트를 골라 본다) + 기간 × 팀 표(아래 — 그 백데이터). 2026-12-11 사용자: "이 2개는 하나의 그래프와 그에 대한 백데이터 · 누가 봐도 하나의 묶음"
+     ③ 묶음: 유입 흐름(마케팅 · 소개 — 모든 해를 이어서) + 월별 마케팅 · 소개 비율 표. 파트(전체 · 직영 · 외주 · 입찰)를 골라 본다.
+     ④ 미팅 담당자별 계약(파트를 골라 본다 · 용량 큰 순). 주차 단위에는 ② ③ 묶음 없이 표만. */
+  const flow=ctFlow(kind,C,`${K.noun}별 ${word} 흐름`,flowText,{extra:ctLeadSeries(),extraLabel:'직영 유입'});
+  let mid=ctMatrix(kind,C,tableTitle,tableSub),src='';
+  if(!week){
+   const F=ctScope('flow',true),S=F.S;
+   const chart=ctFlow('biz',C,`${S.name} · 사업별 ${word} 흐름`,`${S.what} 사업(시트)별로 · ${ctSpan()} 연속 · 위 「파트」에서 전체 · 직영 · 외주 · 입찰 · 마케팅 · 소개를 골라 봅니다 · 흐린 칩 = ${F.all?'':S.name+' '}계약이 없는 사업${S.gap?' · '+S.gap:''}`,
+    {filter:S.filter,total:S.total,pickKey:`biz@${S.name}`,every:ctGroups('biz'),noneTitle:none(S.name),height:300,need:S.need});
+   mid=ctBundle('','파트별 × 사업별 계약',F.bar,chart,ctMatrix(kind,C,tableTitle,tableSub+' · 직영 아래 마케팅 · 소개 = 유입으로 나눈 것 · 파란 줄 = 위에서 고른 파트',{mark:S.name,lead:true}));
+   const R=ctScope('src',false),T=R.S;
+   const srcChart=ctFlow('src',C,`${T.name} 계약 유입 ${word} 흐름 · 마케팅 / 소개`,`${T.what} 유입(마케팅 · 소개 · 외주영업)으로 나눠 · ${ctSpan()}을 한 줄로 이어서 · 마케팅 = 원본 유입 「마케팅」(2025년까지 파일의 「그 외」) · 유입 칸이 없던 해는 비어 있습니다`,
+    {filter:T.filter,total:T.total,pickKey:`src@${T.name}`,height:300,need:T.need});
+   src=ctBundle('ct-bundle-src','유입별 계약 · 마케팅 / 소개',R.bar,srcChart,ctSourceTable(axis,T));
+  }
+  const O=ctScope('owner',false),mine=O.S.filter?a.rows.filter(O.S.filter):a.rows;
+  const owner=v10Panel(`미팅 담당자별 계약${O.all?'':' · '+O.S.name}`,`${P.label} · 원본 N열 담당자(미팅) · 용량 큰 순`,O.bar+(mine.length?v10Table(['담당자','용량','건수','공사금액'],contractGroup(mine,'owner',{by:'capacity'})):v10Empty(`${P.label}에 ${O.S.name} 계약이 없습니다.`)));
+  return lead+flow+grid+mid+src+owner;
+ }
+ /* 사업형태별 실적도 같은 틀(2026-12-11 사용자: "사업형태별 실적도 이에 준하게 맞춰서"):
+    묶음 = 사업별 흐름(위 — 파트를 골라 본다) + 기간 × 사업 표(아래 — 고른 파트의 숫자) → 연도 × 월 표 → 사업 분류별 계약 → 사업형태별 계약(파트를 골라 본다 · 용량 큰 순). */
+ const L=ctScope('list',false),listed=L.S.filter?a.rows.filter(L.S.filter):a.rows;
+ const byBiz=v10Panel(`사업형태별 계약${L.all?'':' · '+L.S.name}`,`${P.label} · 사업별 상세 시트 기준 · 용량 큰 순`,L.bar+(listed.length?v10Table(['사업형태','용량','건수','공사금액'],contractGroup(listed,'business',{by:'capacity'})):v10Empty(`${P.label}에 ${L.S.name} 계약이 없습니다.`)));
+ if(week)return lead+ctFlow(kind,C,`${K.noun}별 ${word} 흐름`,flowText)+ctMatrix(kind,C,tableTitle,tableSub)+byBiz;
+ const B=ctScope('biz',true),S=B.S;
+ const chart=ctFlow(kind,C,`${B.all?'':S.name+' · '}${K.noun}별 ${word} 흐름`,(B.all?'':`${S.what} 사업(시트)별로 · `)+flowText+` · 위 「파트」에서 전체 · 직영 · 외주 · 입찰 · 마케팅 · 소개를 골라 봅니다${S.gap?' · '+S.gap:''}`,
+  {filter:S.filter,total:S.total,pickKey:B.all?kind:`biz#${S.name}`,every:ctGroups('biz'),noneTitle:none(S.name),need:S.need});
+ const table=ctMatrix(kind,C,tableTitle+(B.all?'':` · ${S.name}`),tableSub+(B.all?'':` · ${S.name} 계약만`),{filter:S.filter,need:S.need});
+ return lead+ctBundle('','사업형태별 계약 흐름',B.bar,chart,table)+grid+contractSheetTable(a.rows)+byBiz;
 }
 /* 계약 현황의 「과거부터 지금까지」 묶음(2026-12-11 사용자: "탭 하나는 과거에서 지금까지 계약 용량과 흐름, 새롭게 계약되고 있는 사업형태가 뜨고 있는지 — 이런 것들이 필요하다"):
    전체 수주 흐름(계약 파일이 있는 모든 해를 이어서 — 년도 · 분기 · 월) → 월 · 분기 단위면 연도 × 월(분기) 표 → 사업별 추세 한눈에(우상향 · 새로 올라옴 딱지).
@@ -251,6 +331,7 @@ function ctYearCompare(){
 /* 칩 · 단추 · 칸 누르기: 보던 자리를 그대로 두고 다시 그린다. */
 document.addEventListener('click',e=>{
  const m=e.target.closest?.('[data-ct-metric]');if(m){CT.metric=m.getAttribute('data-ct-metric');cwRenderKeep();return;}
+ const sc=e.target.closest?.('[data-ct-scope]');if(sc){const [key,name]=sc.getAttribute('data-ct-scope').split('|');CT.scope[key]=name;cwRenderKeep();return;}
  const g=e.target.closest?.('[data-ct-grid]');if(g){const [kind,name]=g.getAttribute('data-ct-grid').split('|');CT.grid[kind]=name;cwRenderKeep();return;}
  const b=e.target.closest?.('[data-ct-pick]');
  if(b){const [kind,name]=b.getAttribute('data-ct-pick').split('|'),list=(CT.pick[kind]||[]).slice();CT.pick[kind]=name==='*'?[]:list.includes(name)?list.filter(n=>n!==name):[...list,name];cwRenderKeep();return;}
