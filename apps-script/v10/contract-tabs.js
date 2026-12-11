@@ -37,9 +37,9 @@ const ctLeadAvail=y=>{const rows=ctYearRows(y),map=CT.cache.lead||(CT.cache.lead
 const ctLeadSeries=()=>CT_LEAD.map(([name,color])=>({name,color,test:r=>ctLead(r)===name,avail:ctLeadAvail}));
 const CT_KINDS={
  all:{sect:'contract',noun:'전체',title:'전체 수주',of:()=>'전체',sub:null},
- team:{sect:'contractTeam',noun:'팀',title:'팀별 계약 실적',lead:'직영 · 외주 · 입찰 파트로 나눈 계약입니다(계약 원장의 유입유형 · 2023~2024년은 시트 기준). 2022년은 팀을 나눈 자료가 없어 전체만 있습니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctTeamName,sub:ctBizName},
+ team:{sect:'contractTeam',noun:'팀',title:'팀별 계약 실적',lead:'직영 · 외주 · 입찰 파트별 계약입니다. 큰 흐름 → 팀별 사업 → 유입(마케팅 · 소개) → 담당자 차례로 봅니다. 2022년은 팀을 나눈 자료가 없습니다.',of:ctTeamName,sub:ctBizName},
  src:{sect:'contractTeam',noun:'유입',title:'유입별 계약',of:ctSrcName,sub:null},
- biz:{sect:'contractBiz',noun:'사업',title:'사업형태별 계약 실적',lead:'계약 파일의 시트로 나뉜 사업별 계약입니다(발전사업 · 자가소비 · PPA · 리스 · 임대 · 환경부 · 건물지원사업 …). 건물지원사업은 계약 파일의 기타(Z) 시트입니다. 그 해 파일에 시트가 없는 사업은 비워 둡니다. 그래프는 계약 파일이 있는 모든 해를 이어서 그립니다.',of:ctBizName,sub:null}
+ biz:{sect:'contractBiz',noun:'사업',title:'사업형태별 계약 실적',lead:'계약 파일의 시트(사업)별 계약입니다. 큰 흐름 → 사업별 추세 → 팀별로 골라 보기 차례로 봅니다. 건물지원사업 = 기타(Z) 시트.',of:ctBizName,sub:null}
 };
 const CT_METRICS={
  capacity:{label:'용량',unit:'MW',of:rows=>Math.round(v10Sum(rows,'capacity')/100)/10},
@@ -121,7 +121,7 @@ function ctFlow(kind,C,title,sub,opts={}){
  /* 말풍선 · 고른 칸 줄의 덧붙임: 분류를 골랐으면 고른 분류만의 건수 · 용량 · 금액, 아니면 전체. */
  const only=picked.length&&!picked.includes(totalName)?series.filter(s=>picked.includes(s.name)):null,inPick=r=>only.some(s=>s.test?s.test(r):K.of(r)===s.name);
  const detail=k=>{const all=C.cols[k].rows;if(!all)return null;const rs=all.filter(r=>pass(r)&&(!only||inPick(r)));return [`${only?only.map(s=>s.name).join(' + ')+' ':''}건수 · 용량 · 금액`,`${i(rs.length)}건 · ${ctMw(v10Sum(rs,'capacity'))} · ${contractMoney(v10Sum(rs,'amount'))}${rs.length?` · 건당 ${i(Math.round(v10Sum(rs,'capacity')/rs.length))}kW`:''}`];};
- const thin=N>8;
+ const thin=N>8||shown.length>5;
  return cwWideLine(title,sub,C.cols,shown,{unit:M.unit,height:opts.height||340,spread:true,rank:true,rankFirst:totalName,thin,head,detail,attr:C.attr,selected:C.selected,now:C.now,nowLabel:C.nowLabel,stripLast:true,
   step:C.unit==='week'?CW_WIDE_STEP:Math.max(CW_WIDE_STEP,Math.min(N<=3?660:330,Math.round(1300/Math.max(N,1)))),
   hint:`◀ ▶ 로 넘겨 봅니다 · ${thin&&shown.length>2?'숫자는 합계와 고른 칸에만 적었습니다 · ':''}칸에 마우스를 올리면 그 ${C.noun} 숫자가 보입니다${C.unit==='week'?' · 누르면 그 주로 바뀝니다':' · 2025년부터의 칸은 누르면 그 기간으로 바뀝니다'}`});
@@ -133,6 +133,32 @@ function ctScopes(){
  return [{name:'전체',color:'var(--ink2)',total:'전체',what:'전체 계약을'},
   ...CT_TEAM.map(([team,ix])=>({name:team,color:V10.colors[ix],total:`${team} 전체`,filter:r=>ctTeamName(r)===team,need:y=>ctAvail('team',team,y),what:`${team} 파트가 계약한 것을`,gap:'2022년은 팀 구분이 없어 비어 있습니다'})),
   ...CT_LEAD.map(([name,color])=>({name,color,lead:true,total:`${name} 전체`,filter:r=>ctLead(r)===name,need:ctLeadAvail,what:`직영 계약 중 ${name} 유입을`,gap:'유입 칸이 없던 해는 비어 있습니다'}))];
+}
+/* 한눈에(맨 위): 결론 한 줄 + 해마다 쌓은 막대 + 고른 해의 구성 표. 보고받는 사람이 첫 화면에서 '전체가 얼마나 컸고 그 안의 구성이 어떻게 바뀌었나'를 바로 보게 한다.
+   (2026-12-11 사용자: "참석자로 보고를 받는 입장에서 보기 좋은지 · 서칭을 통해 시안성 좋은 것 · 보고용으로 좋은 것을 확인하고 수정")
+   찾아본 기준: ① 결론(머리 숫자)을 맨 위에 크게 ② 전체 안의 구성이 해마다 어떻게 바뀌는지는 선 여러 개보다 쌓은 막대 ③ 선이 많은 그래프(스파게티)는 피한다 ④ 같은 숫자를 두 번 적지 않는다.
+   막대 높이 = 그 해 계약 용량(모든 해 같은 기준), 색 = 분류(고른 해에 큰 것이 아래). 막대를 누르면 그 해로(대시보드에서 고를 수 있는 해만). */
+function ctHeadline(kind){
+ const K=CT_KINDS[kind],years=ctYears(),focus=Number(DB.year),nowY=Number(v10Today().slice(0,4)),groups=ctGroups(kind,{loose:true});
+ if(years.length<2||!years.includes(focus)||!groups.length)return '';
+ const data=years.map(y=>{const rows=ctYearRows(y);return {y,n:rows.length,cap:v10Sum(rows,'capacity'),parts:groups.map(([name,color])=>{const rs=rows.filter(r=>K.of(r)===name);return {name,color,cap:v10Sum(rs,'capacity'),n:rs.length};})};});
+ const F=data.find(d=>d.y===focus),P=data.find(d=>d.y===focus-1)||null,top=Math.max(1,...data.map(d=>d.cap)),H=205,share=(a,b)=>b?d1(a/b*100)+'%':'—';
+ if(!F.cap)return '';
+ const of=(d,name)=>d?d.parts.find(p=>p.name===name):null,order=groups.map(g=>g[0]).sort((a,b)=>of(F,b).cap-of(F,a).cap);
+ /* 눈여겨볼 것: 가장 큰 것 · 새로 올라온 것(앞 해에 없었음) · 올해 없는 것(앞 해에는 있었음) */
+ const live=order.map(name=>({now:of(F,name),was:of(P,name)})),big=live[0].now,fresh=P?live.filter(x=>x.now.cap>0&&!(x.was&&x.was.cap>0)&&x.now.name!=='구분 없음'):[],gone=live.filter(x=>!x.now.cap&&x.was&&x.was.cap>0);
+ const notes=[`<span>가장 큰 ${esc(K.noun)} <b>${esc(big.name)}</b> ${ctMw(big.cap)} · ${share(big.cap,F.cap)}</span>`,
+  fresh.length?`<span>★ 새로 올라옴 ${fresh.map(x=>`<b>${esc(x.now.name)}</b> ${ctMw(x.now.cap)}`).join(' · ')}</span>`:'',
+  gone.length?`<span>○ ${focus}년 계약 없음 ${gone.map(x=>`<b>${esc(x.now.name)}</b>`).join(' · ')}</span>`:''].filter(Boolean).join('');
+ const text=`<div class="ct-head-text"><p class="ct-head-main"><b>${focus}년</b> 계약 <strong>${ctMw(F.cap)}</strong> · ${i(F.n)}건${P&&P.cap?`<span class="ct-head-diff">${focus-1}년 ${ctMw(P.cap)}보다 ${ctChange(P.cap,F.cap)}</span>`:''}${focus===nowY?'<em class="ct-head-live">진행 중</em>':''}</p><p class="ct-head-notes">${notes}</p></div>`;
+ const col=(d,k)=>{const sel=d.y===focus,go=!sel&&v10Years().includes(d.y),prev=k?data[k-1]:null,h=Math.max(2,d.cap/top*H);
+  const segs=order.map(name=>of(d,name)).filter(p=>p.cap>0).map(p=>{const px=p.cap/top*H;return `<span style="flex:${p.cap.toFixed(2)} 1 0;background:${p.color}" title="${d.y}년 ${esc(p.name)} ${ctMw(p.cap)} · ${i(p.n)}건 · ${share(p.cap,d.cap)}">${px>=17?`<b>${ctMw(p.cap)}</b>`:''}${px>=36?`<small>${share(p.cap,d.cap)}</small>`:''}</span>`;}).join('');
+  return `<div class="ct-stack-col${sel?' on':''}"${go?` data-ct-go="${d.y}" title="${d.y}년으로 바꾸기"`:''}><div class="ct-stack-top"><b>${d.cap?ctMw(d.cap):'—'}</b><small>${i(d.n)}건${prev&&prev.cap&&d.cap?` · ${ctChange(prev.cap,d.cap)}`:''}</small></div><div class="ct-stack-bar" style="height:${h.toFixed(0)}px">${segs}</div><div class="ct-stack-x">${d.y}년${d.y===nowY?'<small>진행 중</small>':''}</div></div>`;};
+ const rows=live.filter(x=>x.now.cap>0||(x.was&&x.was.cap>0)).map(x=>{const p=x.now,w=x.was;
+  return `<li><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${p.cap?ctMw(p.cap):'—'}</span><small>${p.cap?`${i(p.n)}건 · ${share(p.cap,F.cap)}`:''}</small><span class="chg">${!P?'':p.cap&&w&&w.cap?ctChange(w.cap,p.cap):p.cap?(p.name==='구분 없음'?'':'<em class="ct-up">새로</em>'):'<em class="ct-down">없음</em>'}</span></li>`;}).join('');
+ const legend=`<div class="ct-stack-side"><p class="ct-stack-legend-head">${focus}년 ${esc(K.noun)}별 구성${P?` · ${focus-1}년 대비`:''}</p><ul class="ct-stack-legend">${rows}</ul></div>`;
+ return v10Panel(`한눈에 · 해마다 ${K.noun}별 계약`,`막대 높이 = 그 해 계약 용량 · 색 = ${K.noun}${groups.some(g=>g[0]==='구분 없음')?' · 회색 = 팀을 나누지 않던 해':''}${v10Years().length>1?' · 막대를 누르면 그 해로 바뀝니다':''}`,
+  `<div class="ct-head">${text}<div class="ct-stack-wrap"><div class="ct-stack">${data.map(col).join('')}</div></div>${legend}</div>`).replace('<section class="v10-panel">','<section class="v10-panel ct-head-panel">');
 }
 /* 「파트」 고르기 한 줄. key = 어느 탭의 것인지(team = 팀별 실적, biz = 사업형태별 실적). 한 탭 안의 파트 단추는 여러 군데 있어도 같이 움직인다 —
    한 번 고르면 그 탭의 묶음 · 표가 모두 그 파트로 바뀐다(2026-12-11: 세 군데를 따로 누르지 않게).
@@ -245,7 +271,7 @@ function ctTrend(kind){
    +`<td class="ct-tr-chg">${a&&b&&a.cap&&b.cap?`<b>${ctChange(a.cap,b.cap)}</b><small>용량 · 전년 대비</small>`:'<span class="easy-dim">—</span>'}${f&&b&&b.cap&&firstK<lastK-1&&f.cap?`<small>${years[firstK]}년의 ${b.cap/f.cap>=10?i(Math.round(b.cap/f.cap)):d1(b.cap/f.cap)}배</small>`:''}</td>`
    /* 건당 평균 용량: 처음 계약한 해 → 올해(둘 다 계약이 있을 때), 그리고 전년 대비 */
    +`<td class="ct-tr-chg">${avgOf(b)!==null?`<b>${kw(avgOf(b))}</b>`:'<span class="easy-dim">—</span>'}${avgOf(a)!==null&&avgOf(b)!==null?`<small>전년 ${kw(avgOf(a))} → ${ctChange(avgOf(a),avgOf(b))}</small>`:''}${f&&avgOf(f)!==null&&avgOf(b)!==null&&firstK<lastK-1?`<small>${years[firstK]}년 ${kw(avgOf(f))}</small>`:''}</td></tr>`;}).join('');
- return v10Panel(`${K.noun}별 추세 한눈에`,`해마다의 계약 용량 · 건수 · 건당 평균 용량 · 막대 높이는 표 전체에서 같은 기준(가장 큰 칸 = 꽉 참)이라 작은 사업은 막대도 작습니다 · 맨 오른쪽 = 올해의 건당 평균 용량과 그 변화 · 점(·) = 그 해에 자료(시트 · 팀 구분)가 없음 · ${nowY}년은 진행 중인 숫자입니다`,
+ return v10Panel(`${K.noun}별 추세 한눈에`,`해마다 계약 용량 · 건수 · 건당 평균 · 막대는 표 전체에서 같은 기준이라 작은 ${K.noun==='팀'?'팀':'사업'}은 막대도 작습니다 · 점(·) = 그 해 자료 없음 · ${nowY}년은 진행 중`,
   summary+`<div class="ct-matrix ct-trend"><div class="tblwrap"><table><thead><tr><th>${esc(K.noun)}</th>${years.map(y=>`<th>${y}년${y===nowY?'<small>진행 중</small>':''}</th>`).join('')}<th class="ct-sum">추세</th><th class="ct-sum">용량 증감</th><th class="ct-sum">건당 평균 용량</th></tr></thead><tbody>${body}</tbody></table></div></div>`);
 }
 /* 요약 카드: 분류마다 고른 기간의 용량(크게) · 건수 · 전체 대비 비중. prev 가 있으면(전년 같은 기간) 증감도 적는다. 계약이 하나도 없는 분류는 카드를 만들지 않는다. */
@@ -278,7 +304,8 @@ function ctTabView(kind){
  const tableSub=`칸마다 계약 용량 · 건수 · 그 기간 안의 용량 비중${kind==='team'?' · 팀 아래 줄은 그 팀의 사업별':''} · 칸을 누르면 그 ${C.noun}로 바뀝니다${week?' · 고른 주까지 최근 12주':''}${unit==='year'?' · 점(·) = 그 해에 자료가 없음 · 올해는 진행 중인 숫자입니다':''}`;
  const goals=kind==='team'&&!week?contractTeamGoals():'';
  const top=goals||v10Panel(`${P.label} ${K.noun}별 요약`,`계약 용량 · 건수 · 전체 대비 비중${P.prev?` · ${P.prevLabel}과 견줌${P.live?'(이번 달은 진행 중이라 전년보다 적게 보일 수 있습니다)':''}`:''}`,ctCards(kind,P.cur,P.prev,P.prevLabel));
- const lead=easyLead(`${P.label} ${K.title}`,K.lead,week?'금~목 · 보고 주차':contractBasisLabel())+top+(week?'':ctTrend(kind));
+ const head=week?'':ctHeadline(kind),sameAsHead=head&&unit==='year'&&!goals;
+ const lead=easyLead(`${P.label} ${K.title}`,K.lead,week?'금~목 · 보고 주차':contractBasisLabel())+head+(sameAsHead?'':top)+(week?'':ctTrend(kind));
  /* 겹치는 표는 접어 둔다(해마다 같은 달 견주기 · 시트별 상세) — 탭 제목의 목적(큰 흐름 → 팀별로는?)이 먼저 보이게. */
  const grid=unit==='month'||unit==='quarter'?ctFold(`${kind}-grid`,`연도 × ${unit==='quarter'?'분기':'월'} 표 보기 · 해마다 같은 ${unit==='quarter'?'분기를':'달을'} 위아래로 견줍니다`,ctGrid(kind,unit)):'';
  const none=name=>`${name==='전체'?'':name+' '}계약 없음`,small='작은 사업은 칩으로 골라 보면 크게 보입니다';

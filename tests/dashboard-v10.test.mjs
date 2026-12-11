@@ -488,6 +488,18 @@ assert.equal(run(`(()=>{const years=ctYears(),y=Number(DB.year),C={year:ctCols('
   ctAvail('biz','발전사업',y)&&ctAvail('team','직영',y)&&ctAvail('all','전체',years[0]),
   /* 해 합계 = 그 해 달 합(월을 알 수 없는 행은 어디에도 넣지 않는다) */
   years.every(v=>ctYearRows(v).every(r=>r.reportMonth&&!r.cancelled))].join();})()`),'true,true,true,true,true,true,true','연속 축 · 빈 해 · 해 합계');
+// 2026-12-11: 한눈에(맨 위) — 결론 한 줄 + 해마다 쌓은 막대 + 고른 해의 구성 표. 보고받는 사람이 첫 화면에서 큰 흐름을 본다. 주차 단위에는 없다.
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';const y=Number(DB.year),years=ctYears();
+ state.sect='contractTeam';const team=VIEWS.contractTeam(),hT=ctHeadline('team');state.sect='contractBiz';const biz=VIEWS.contractBiz(),hB=ctHeadline('biz');CW.unit='week';const wk=VIEWS.contractBiz();CW.unit='month';Object.assign(state,{mode:'month',months:[Number(v10Today().slice(5,7))]});const bizM=VIEWS.contractBiz();
+ Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ const cols=h=>(h.match(/class="ct-stack-col/g)||[]).length,total=ctMw(v10Sum(ctYearRows(y),'capacity')),bad=h=>/NaN|undefined|\\[object/.test(h);
+ return [years.length<2||(cols(hT)===years.length&&cols(hB)===years.length&&hT.includes('class="ct-stack-col on"')&&hT.includes('<strong>'+total+'</strong>')&&hB.includes('<strong>'+total+'</strong>')&&!bad(hT+hB)),
+  years.length<2||(team.indexOf('ct-head-panel')>0&&team.indexOf('ct-head-panel')<team.indexOf('팀별 추세 한눈에')&&biz.indexOf('ct-head-panel')>0&&biz.indexOf('ct-head-panel')<biz.indexOf('사업별 추세 한눈에')),
+  /* 사업형태별 · 년도 단위: 요약 카드는 뺀다(같은 숫자가 한눈에 표에 있다). 월 단위에는 둘 다 */
+  years.length<2||(!biz.includes('사업별 요약')&&bizM.includes('사업별 요약')&&bizM.includes('ct-head-panel')),
+  !wk.includes('ct-head-panel'),
+  /* 한 해 전체를 고르면 목표 카드의 숫자는 한 번만(1~12월 = 연간) */
+  !team.includes('팀별 목표 달성')||team.split('class="ct-team-row').length-1===4].join();})()`),'true,true,true,true,true','한눈에 패널 · 같은 숫자를 두 번 적지 않기');
 // 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;
  const nums=h=>[...h.matchAll(/class="nv">([0-9.,]+)MW/g)].map(m=>Number(m[1].replace(/,/g,''))),down=v=>v.every((x,k)=>!k||v[k-1]>=x),strip=(html.split('cw-wide-pick')[1]||'').split('</div>')[0],sv=[...strip.matchAll(/<strong>([0-9.,]+)<\\/strong>MW/g)].map(m=>Number(m[1].replace(/,/g,'')));
