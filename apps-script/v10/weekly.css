@@ -197,6 +197,31 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 .main .ct-matrix table:has(:is(th,td):nth-child(12)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(12):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
 .main .ct-matrix table:has(:is(th,td):nth-child(13)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(13):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
 .main .ct-matrix table:has(:is(th,td):nth-child(14)[class~="cw-wide-hit"]:hover) :is(th,td):nth-child(14):not(.on){box-shadow:inset 2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface)),inset -2px 0 0 color-mix(in srgb,var(--s1) 45%,var(--surface))}
+/* 연도 × 월(분기) 표: 칸 색 = 그 표에서 가장 큰 칸 대비 진하기(--heat · --tone). */
+.ct-grid-chips{margin:0 0 10px}
+.main .ct-grid .tblwrap table{min-width:1040px!important}.ct-grid.by-year .tblwrap table{min-width:0!important}
+.main .ct-grid .tblwrap :is(th,td):first-child{width:86px;text-align:center!important;padding-left:5px}
+.main .ct-grid .tblwrap td[style]{background:color-mix(in srgb,var(--tone) var(--heat),var(--surface))}
+.ct-grid td[data-ct-go]{cursor:pointer}.ct-grid td[data-ct-go]:hover{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--s1) 55%,var(--surface))}
+.main .ct-grid .tblwrap td.on{box-shadow:inset 0 0 0 2px var(--s1)}
+.main .ct-grid .tblwrap tr.on th{color:var(--s1)}
+.ct-grid td small em,.ct-trend td small em{font-style:normal;font-weight:700}
+.ct-matrix :is(th,td)[data-ct-go]{cursor:pointer}
+/* 추세 한눈에: 해마다의 용량 막대 + 딱지. */
+.ct-trend-summary{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 12px}
+.ct-trend-sum{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px}.ct-trend-sum>b{font-weight:800;color:var(--ink);margin-right:2px}
+.ct-trend-sum i{font-style:normal;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--chip) 45%,var(--surface));background:color-mix(in srgb,var(--chip) 12%,var(--surface));color:var(--ink)}.ct-trend-sum i small{font-weight:500;color:var(--ink2);font-size:12px}
+.main .ct-trend .tblwrap table{min-width:1100px!important}
+.main .ct-trend .tblwrap :is(th,td):first-child{width:160px}
+.main .ct-trend .tblwrap td.ct-tr-cell{vertical-align:bottom;padding-top:8px}
+.ct-tr-bar{height:46px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:4px}.ct-tr-bar span{display:block;width:34px;border-radius:4px 4px 0 0;min-height:0}
+.main .ct-trend .tblwrap :is(th,td).ct-sum{width:150px}
+.main .ct-trend .tblwrap td.ct-tr-label,.main .ct-trend .tblwrap td.ct-tr-chg{background:color-mix(in srgb,var(--s1) 5%,var(--surface))}
+.ct-badge{display:inline-block;padding:4px 11px;border-radius:999px;font-size:13.5px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--ink2) 10%,var(--surface));color:var(--ink2)}
+.ct-badge.up{background:#e3f5ec;color:#0e6c4c}.ct-badge.new{background:#e5eefc;color:#1849a9}.ct-badge.mixed{background:#fff3d6;color:#8a5a00}.ct-badge.down,.ct-badge.stop{background:#fdeaea;color:#b3261e}
+.ct-trend td.ct-tr-label small,.ct-trend td.ct-tr-chg small{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.main .ct-trend .tblwrap tr.ct-trend-all :is(th,td){border-bottom:2px solid color-mix(in srgb,var(--ink2) 22%,var(--surface))}
+html[data-theme="dark"] .ct-badge.up{background:#12543d;color:#d6f0e2}html[data-theme="dark"] .ct-badge.new{background:#1d3f7a;color:#dbe7ff}html[data-theme="dark"] .ct-badge.mixed{background:#5a4208;color:#ffe9b0}html[data-theme="dark"] .ct-badge.down,html[data-theme="dark"] .ct-badge.stop{background:#6b1f1b;color:#ffd9d4}
 .ct-list-fold>summary{font-weight:700}
 html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{color:#ff9a8f}
 @media print{.ct-flow-head{display:none}.main .ct-matrix .tblwrap table{min-width:0!important}}

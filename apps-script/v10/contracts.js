@@ -138,7 +138,7 @@ function contractSourceSplit(axis){
  const chart=v10Line('직영 계약 유입 추세 · 마케팅 / 소개','직영 계약 건수를 마케팅(원본 유입 「그 외」)과 소개로 나눈 월별 흐름',axis,[{name:'마케팅',color:mkColor,values:groups.map(g=>g.t.mk.n)},{name:'소개',color:refColor,values:groups.map(g=>g.t.ref.n)}]);
  return '<div class="ct-src-wrap">'+chart+v10Panel('월별 마케팅 · 소개 계약 비율',`원본 유입(U열) 기준 · 소개는 직영 계약에만 있어 직영 안에서 비율을 냅니다 · 마케팅 = 유입 「그 외」 · 비율은 직영 합계 대비 · 외주·입찰은 건수만 함께 표시${contractFilter.source!=='전체'?' · 이 표는 유입 조건을 적용하지 않습니다':''}`,table).replace('<section class="v10-panel">','<section class="v10-panel ct-src-panel">')+'</div>';
 }
-/* 계약 현황(계약실적의 첫 탭 — 2026-12-10 탭 3개로 나눔): 요약 · 목표 달성 · (년도별) 해끼리 비교 · 추세 · 월별 목표 대비 달성 · 계약 목록(접어 둠).
+/* 계약 현황(계약실적의 첫 탭 — 2026-12-10 탭 3개로 나눔): 요약 · 목표 달성 · 전체 수주 흐름(계약 파일이 있는 모든 해를 이어서 — 2026-12-11) · (년도별) 해끼리 비교 · 추세 · 월별 목표 대비 달성 · 계약 목록(접어 둠).
    팀별 목표 달성 · 월별 마케팅/소개 비율 · 미팅 담당자별 계약은 「팀별 실적」으로, 사업 분류별 · 사업형태별 계약은 「사업형태별 실적」으로 옮겼다(contract-tabs.js).
    계약 조건(조건 바)은 지금처럼 맨 위에 두고 이 화면의 요약 · 추세 · 목록에 같이 걸린다. 목록은 접어 두되 조건이나 검색이 걸려 있으면 펼쳐서 보여 준다. */
 function contractView(){
@@ -157,6 +157,7 @@ function contractView(){
  +(partial?'<div class="v10-callout">선택 연도의 전체 계약 파일이 없습니다. 다른 연도 원장에 포함된 계약만 표시되므로 연간 전체 실적으로 사용하지 마세요.</div>':'')
  +contractKpis(a)+(goal?v10Panel('실제 계약 목표 달성','선택 기간과 연간 계약 용량',goal):'')
  +`<p class="v10-note">계약서 수가 아닌 발전소별 원장 행을 셉니다. 동일 상담번호의 여러 발전소를 합치지 않습니다. 취소 ${a.cancelled}건 제외. 계약일이 과거 연도이거나 형식 오류여도 ${DB.year}년 원장과 보고 월이 있으면 ${DB.year}년 실적에 포함합니다.</p>`
+ +(typeof ctStatusFlow==='function'?ctStatusFlow():'')
  +(byYear&&typeof ctYearCompare==='function'?ctYearCompare():'')
  +`<div class="v10-grid">${v10Line('계약 건수 추세',contractBasisLabel()+' 기준',axis,[{name:'계약',color:V10.colors[4],values:vals.map(x=>x.count)}])}${v10Line('계약 용량 추세',`원본 계약용량 · 단위 kWp${per?` · 점선 = ${per===1?'월 15MW':'분기 45MW'}(연 150MW 를 나눠 본 기준)`:''}`,axis,[{name:'계약 용량',color:V10.colors[3],values:vals.map(x=>x.capacity)}],'kWp',rule)}</div>`
  +v10Line('공사금액 추세','VAT 제외 · 금액 기재분만 합산',axis,[{name:'공사금액',color:V10.colors[0],values:vals.map(x=>x.amount===null?null:x.amount/100000000)}],'억원')

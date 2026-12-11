@@ -2,8 +2,12 @@
 """RPS 계약 엑셀 → apps-script/v10/contracts-data.json (+ GitHub 비밀값용 gzip/base64).
 
 사용: python scripts/import-contracts.py [엑셀 경로 …]
-      경로를 주지 않으면 저장소 루트에서 `YYYY년_RPS프로젝트_YYYY-MM-DD.xlsx`를 찾아
-      연도별로 파일명 날짜가 가장 늦은 것(같으면 수정 시각이 늦은 것) 하나만 읽는다.
+      경로를 주지 않으면 저장소 루트에서 `YYYY년_RPS프로젝트….xlsx`를 찾아
+      연도별로 파일명 날짜(`_YYYY-MM-DD`)가 가장 늦은 것(같으면 수정 시각이 늦은 것) 하나만 읽는다.
+
+2025년부터의 파일(사업별 시트 이름이 "(A)"~"(Z)"로 끝나고 유입유형 · 상태 칸이 있음)은 원장 그대로 읽는다.
+2022~2024년 파일은 양식이 다르다(파일 이름 · 시트 · 칸). 머리글 이름으로 칸을 찾아 **집계에 필요한 칸만** 가져온다(read_old_rows):
+발전소명 · 주소 · 상담번호 같은 칸은 가져오지 않는다 — 옛 해는 화면에서 흐름(용량 · 건수 · 금액)만 보기 때문이다.
 
 출력: apps-script/v10/contracts-data.json            (빌드 입력, git 제외)
       apps-script/v10/contracts-data.gzip.b64         (GitHub 비밀값 CONTRACT_DATA_GZIP_BASE64 값, git 제외)
@@ -23,7 +27,8 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 OUT_JSON = ROOT / 'apps-script/v10/contracts-data.json'
 OUT_B64 = ROOT / 'apps-script/v10/contracts-data.gzip.b64'
-NAME_RX = re.compile(r'^(\d{4})년_RPS프로젝트_(\d{4}-\d{2}-\d{2})\.xlsx$')
+NAME_RX = re.compile(r'^(\d{4})년_RPS프로젝트.*?(?:_(\d{4}-\d{2}-\d{2}))?\.xlsx$')
+OLD_UNTIL = 2024   # 이 해까지는 옛 양식
 DETAIL_RX = re.compile(r'\(([A-Z])\)\s*$')
 
 
@@ -34,7 +39,7 @@ def pick_files(paths):
         m = NAME_RX.match(p.name)
         if not m:
             continue
-        year, fdate = int(m.group(1)), m.group(2)
+        year, fdate = int(m.group(1)), m.group(2) or ''
         key = (fdate, p.stat().st_mtime)
         if year not in chosen or key > chosen[year][0]:
             chosen[year] = (key, p)
@@ -117,6 +122,112 @@ def read_rows(ws, year, fname, records, issues):
             'inquiryNo': text(col('T')), 'source': text(col('U')) or '미분류', 'status': status,
             'cancelled': bool(re.search(r'취소|해지', status)),
         })
+
+
+SUMMARY_RX = re.compile(r'정리base|보고서차트|업적|통계|지역|상태분류|개인|차트|INDEX')
+
+
+def old_sheet_kind(title, year):
+    """옛 양식(2022~2024) 시트 이름 → (사업, 팀). 사업 이름은 2025년부터의 시트 이름에 맞춘다. None = 읽지 않는 시트.
+    · 건물 · 토지 · 소용량 · 외주영업 → 발전사업 (외주영업 시트는 사업 구분이 없다 — 외주 영업 계약은 대부분 발전사업이라 여기에 둔다)
+    · 입찰 → 「입찰(구분 없음)」 (사업 구분이 없고, 2025년 입찰은 자가소비 · PPA · 환경부가 대부분이라 발전사업으로 넣지 않는다)
+    · 자가 → 자가소비, 임대 · 하이브리드임대 · 일반임대 → 임대사업, 협력사 EPC · 협력 팩토링 → 협력사 EPC
+    · 협력사 하도는 읽지 않는다 — 그 해 정리base 합계에 들어 있지 않다(2023 · 2024 확인).
+    팀: 외주영업 → 외주, 입찰 → 입찰, 협력사 EPC → 외주(2025년부터의 원장이 협력사 EPC 를 외주로 적는다), 나머지 → 직영.
+    2022년은 팀을 나눌 자료가 없다 → 「구분 없음」."""
+    name = re.sub(r'\([A-Z]{1,2}\)\s*$', '', title).strip()
+    if '하도' in name:
+        return None
+    if name in ('건물', '토지', '소용량'):
+        kind = ('발전사업', '직영')
+    elif name == '외주영업':
+        kind = ('발전사업', '외주')
+    elif name == '입찰':
+        kind = ('입찰(구분 없음)', '입찰')
+    elif name == '자가':
+        kind = ('자가소비', '직영')
+    elif '임대' in name:
+        kind = ('임대사업', '직영')
+    elif name == '프로젝트':
+        kind = ('프로젝트', '직영')
+    elif name == '기타':
+        kind = ('기타', '직영')
+    elif re.search(r'협력.*(EPC|팩토링)', name):
+        kind = ('협력사 EPC', '외주')
+    else:
+        return None
+    return (kind[0], kind[1] if year >= 2023 else '구분 없음')
+
+
+def read_old_rows(ws, year, fname, records, issues, kind):
+    """옛 양식 상세 시트 한 장. 머리글(NO. 가 있는 줄)에서 칸을 찾는다. 집계에 쓰는 칸만 담는다(발전소명 · 주소 · 상담번호는 담지 않는다).
+    보고 월 = 월 칸, 없으면 계약일의 달(계약일이 그 해일 때만). 월을 알 수 없는 행은 보고 월 없이 담기고 화면 집계에 들어가지 않는다
+    (2022 임대 시트: 계약일이 2021년이고 월 칸이 빈 행들 — 그 해 정리base 표에도 0 으로 잡혀 있다).
+    옛 양식에는 상태 칸이 없어 취소를 가리지 않는다 — 유입경로 글의 '취소'는 "취소 후 다시 계약" 같은 뜻으로도 쓰여 믿을 수 없고, 정리base 합계도 그 행들을 넣어 더한다."""
+    business, team = kind
+    rows = list(ws.iter_rows(min_row=1, max_col=30, values_only=True))
+    hr = next((i for i, r in enumerate(rows[:6]) if any(re.sub(r'\s+', '', text(c)) in ('NO.', 'NO') for c in r)), None)
+    if hr is None:
+        return 0
+    head = [re.sub(r'\s+', '', text(c)) for c in rows[hr]]
+
+    def ix(*names):
+        for n in names:
+            for i, h in enumerate(head):
+                if h == n:
+                    return i
+        for n in names:
+            for i, h in enumerate(head):
+                if h.startswith(n):
+                    return i
+        return -1
+    c_date, c_month, c_week, c_cap = ix('계약일'), ix('월'), ix('주'), ix('계약용량', '설치용량')
+    c_amount, c_owner, c_plant, c_source, c_note = ix('공사금액(부가세제외)'), ix('담당자', '영업자'), ix('발전소명'), ix('유입'), ix('유입경로자세히', '비고')
+    if c_source >= 0 and head[c_source] != '유입':
+        c_source = -1
+    if c_plant < 0 and c_owner >= 0:
+        c_plant = c_owner + 1   # 머리글 칸에 다른 글이 들어 있는 시트(2023 외주영업): 담당자 바로 다음 칸이 발전소명 자리다
+    count = 0
+    for row_no, row in enumerate(rows[hr + 1:], start=hr + 2):
+        cell = lambda i: row[i] if 0 <= i < len(row) else None
+        cap, month, plant = num(cell(c_cap)), num(cell(c_month)), text(cell(c_plant))
+        if not cap or not (plant or month):
+            continue
+        iso = parse_date(cell(c_date))
+        if not month and iso and iso.startswith(str(year)):
+            month = int(iso[5:7])
+        week = num(cell(c_week))
+        source = text(cell(c_source)) if c_source >= 0 else ''
+        records.append({
+            'id': f'{year}:{ws.title}:{row_no}', 'sheet': ws.title, 'reportYear': year,
+            'reportMonth': int(month) if month and 1 <= month <= 12 else None,
+            'reportWeek': int(week) if week and 1 <= week <= 6 else None,
+            'date': iso, 'business': business, 'category': team,
+            'capacity': cap, 'amount': num(cell(c_amount)) if c_amount >= 0 else None,
+            'source': source or '미분류', 'cancelled': False, 'slim': True,
+        })
+        count += 1
+    return count
+
+
+def read_old_summary(ws):
+    """옛 양식 정리base 의 「NN년 계약상황」 표에서 월별 계약용량 · 건수(대조용)."""
+    rows = list(ws.iter_rows(min_row=1, max_row=40, max_col=30, values_only=True))
+    for i, r in enumerate(rows):
+        for c, v in enumerate(r):
+            if '계약상황' in text(v):
+                def line(label):
+                    for rr in rows[i + 1:i + 7]:
+                        if c < len(rr) and text(rr[c]).startswith(label):
+                            vals = [num(x) for x in rr[c + 1:]]
+                            while vals and vals[0] is None:
+                                vals.pop(0)
+                            return [(v or 0) for v in vals[:12]]
+                    return []
+                cap, cnt = line('계약용량'), line('계약건수')
+                if len(cap) == 12:
+                    return [{'month': m + 1, 'capacity': cap[m], 'count': cnt[m] if len(cnt) == 12 else None} for m in range(12)]
+    return []
 
 
 def find_row(ws, label, col_index=3, max_row=120):
@@ -212,14 +323,35 @@ def import_files(files):
     for year, path in files:
         wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
         before = len(records)
-        for name in wb.sheetnames:
-            if DETAIL_RX.search(name):
-                read_rows(wb[name], year, path.name, records, issues)
-        goals, monthly, control = read_summary(wb, year)
-        weeks, week_warnings = read_week_calendar(wb['정리base'], year) if '정리base' in wb.sheetnames else ([], [])
+        if year <= OLD_UNTIL:
+            # 옛 양식: 시트 이름으로 사업 · 팀을 정하고 집계 칸만 읽는다. 그 해에 있는 사업(시트) 목록도 남긴다 — 화면에서 없는 해는 비워 두려고.
+            businesses, skipped = [], []
+            for name in wb.sheetnames:
+                if SUMMARY_RX.search(name):
+                    continue
+                kind = old_sheet_kind(name, year)
+                if kind is None:
+                    skipped.append(name)
+                    continue
+                read_old_rows(wb[name], year, path.name, records, issues, kind)
+                if kind[0] not in businesses:
+                    businesses.append(kind[0])
+            goals, control, weeks, week_warnings = {}, {'count': None, 'capacity': None, 'amount': None}, [], []
+            monthly = read_old_summary(wb['정리base']) if '정리base' in wb.sheetnames else []
+            teams = year >= 2023
+        else:
+            skipped = []
+            for name in wb.sheetnames:
+                if DETAIL_RX.search(name):
+                    read_rows(wb[name], year, path.name, records, issues)
+            businesses = [DETAIL_RX.sub('', name).strip() for name in wb.sheetnames if DETAIL_RX.search(name)]
+            goals, monthly, control = read_summary(wb, year)
+            weeks, week_warnings = read_week_calendar(wb['정리base'], year) if '정리base' in wb.sheetnames else ([], [])
+            teams = True
         mine = records[before:]
         sources.append({
-            'name': path.name, 'reportYear': year, 'filenameDate': NAME_RX.match(path.name).group(2),
+            'name': path.name, 'reportYear': year, 'filenameDate': NAME_RX.match(path.name).group(2) or '',
+            'businesses': businesses, 'teams': teams, 'slim': year <= OLD_UNTIL, 'skippedSheets': skipped,
             'modifiedAt': datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(),
             'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
             'rows': len(mine), 'control': control,
@@ -235,7 +367,7 @@ def main(argv):
     paths = [Path(a) for a in argv] if argv else list(ROOT.glob('*.xlsx'))
     files = pick_files(paths)
     if not files:
-        sys.exit('RPS 계약 엑셀(YYYY년_RPS프로젝트_YYYY-MM-DD.xlsx)을 찾지 못했습니다.')
+        sys.exit('RPS 계약 엑셀(YYYY년_RPS프로젝트….xlsx)을 찾지 못했습니다.')
     data = import_files(files)
     OUT_JSON.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
     raw = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -247,6 +379,17 @@ def main(argv):
               f"금액 {s['detailAmount']:,.0f} (요약 {c['amount'] or 0:,.0f}) · 요약 건수 {c['count']}")
     for s in data['sources']:
         weeks = s.get('weekControl') or []
+        if s.get('slim'):
+            mine = [r for r in data['records'] if r['reportYear'] == s['reportYear'] and not r['cancelled']]
+            ctl = s.get('monthlyControl') or []
+            diff = [m['month'] for m in ctl if abs(sum(r['capacity'] or 0 for r in mine if r['reportMonth'] == m['month']) - (m['capacity'] or 0)) > 0.5]
+            teams = {}
+            for r in mine:
+                teams[r['category']] = teams.get(r['category'], 0) + (r['capacity'] or 0)
+            print(f"{s['reportYear']}년(옛 양식): 사업 {' · '.join(s['businesses'])} · 팀 {' / '.join(f'{k} {v:,.0f}' for k, v in teams.items())} · "
+                  f"월 없음 {sum(1 for r in mine if not r['reportMonth'])}행 · 취소 {sum(1 for r in data['records'] if r['reportYear'] == s['reportYear'] and r['cancelled'])}행 · "
+                  f"정리base 월별 합계와 다른 달 {len(diff)}개{' (' + ','.join(str(m) for m in diff) + '월)' if diff else ''} · 읽지 않은 시트 {len(s.get('skippedSheets') or [])}장")
+            continue
         if not weeks:
             print(f"{s['name']}: 정리base 주차 표를 찾지 못했습니다 — 주차별 계약은 계약일(금~목)로 셉니다")
             continue
