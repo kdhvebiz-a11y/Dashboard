@@ -225,19 +225,22 @@ function ctTrend(kind){
  const K=CT_KINDS[kind],years=ctYears(),nowY=Number(v10Today().slice(0,4)),groups=ctGroups(kind);
  if(years.length<2||!groups.length)return '';
  const rows=[['전체','var(--ink2)'],...groups].map(([name,color])=>{const vals=years.map(y=>{if(!ctAvail(kind,name,y))return null;const rs=name==='전체'?ctYearRows(y):ctYearRows(y).filter(r=>K.of(r)===name);return {cap:v10Sum(rs,'capacity'),n:rs.length};});
-  return {name,color,vals,max:Math.max(1,...vals.map(v=>v?v.cap:0)),trend:ctTrendOf(vals,years)};});
+  return {name,color,vals,trend:ctTrendOf(vals,years)};});
+ /* 막대 높이는 표 전체에서 같은 기준(가장 큰 칸 = 꽉 참) — 줄마다 따로 맞추면 653kW 도 76MW 만큼 커 보인다.
+    (2026-12-11 사용자: "리스사업 653kW 인데 엄청 작아야지 · 실제로 0.653MW 다") 계약이 있으면 아주 작아도 가는 줄은 남긴다(CSS min-height). */
+ const top=Math.max(1,...rows.flatMap(r=>r.vals.map(v=>v?v.cap:0))),tall=v=>v.cap?Math.max(.5,v.cap/top*100).toFixed(1):'0';
  const avgOf=v=>v&&v.n?v.cap/v.n:null,kw=n=>i(Math.round(n))+'kW';
  const icon={up:'▲',new:'★',mixed:'◆',flat:'―',down:'▼',stop:'○',ended:'·',none:'·'};
  const tag=(list,label)=>list.length?`<span class="ct-trend-sum"><b>${label}</b>${list.map(r=>`<i style="--chip:${r.color}">${esc(r.name)}${r.trend.note&&r.trend.key==='new'?` <small>${esc(r.trend.note)}</small>`:''}</i>`).join('')}</span>`:'';
  const byKey=key=>rows.filter(r=>r.name!=='전체'&&r.trend.key===key);
  const summary=`<div class="ct-trend-summary">${tag(byKey('new'),'★ 새로 올라옴')}${tag(byKey('up'),'▲ 우상향')}${tag(byKey('mixed'),'◆ 늘었다가 올해 줄음')}${tag([...byKey('down'),...byKey('stop')],'▼ 줄었거나 올해 없음')}</div>`;
  const body=rows.map(r=>{const lastK=r.vals.length-1,a=r.vals[lastK-1],b=r.vals[lastK],firstK=r.vals.findIndex(v=>v&&v.cap>0),f=firstK>=0?r.vals[firstK]:null;
-  return `<tr class="${r.name==='전체'?'ct-trend-all':''}"><th><i class="easy-key" style="background:${r.color}"></i>${esc(r.name)}</th>${r.vals.map((v,k)=>!v?'<td class="ct-tr-cell none"><span class="easy-dim ct-wait">·</span></td>':`<td class="ct-tr-cell"><div class="ct-tr-bar"><span style="height:${Math.max(v.cap?4:0,v.cap/r.max*100).toFixed(0)}%;background:${r.color}"></span></div><b>${v.cap?ctMw(v.cap):'—'}</b><small>${v.n?`${i(v.n)}건 · 건당 ${kw(v.cap/v.n)}`:''}</small></td>`).join('')}`
+  return `<tr class="${r.name==='전체'?'ct-trend-all':''}"><th><i class="easy-key" style="background:${r.color}"></i>${esc(r.name)}</th>${r.vals.map((v,k)=>!v?'<td class="ct-tr-cell none"><span class="easy-dim ct-wait">·</span></td>':`<td class="ct-tr-cell"><div class="ct-tr-bar"><span${v.cap?' class="has"':''} style="height:${tall(v)}%;background:${r.color}"></span></div><b>${v.cap?ctMw(v.cap):'—'}</b><small>${v.n?`${i(v.n)}건 · 건당 ${kw(v.cap/v.n)}`:''}</small></td>`).join('')}`
    +`<td class="ct-tr-label"><span class="ct-badge ${r.trend.key}">${icon[r.trend.key]} ${esc(r.trend.text)}</span>${r.trend.note?`<small>${esc(r.trend.note)}</small>`:''}</td>`
    +`<td class="ct-tr-chg">${a&&b&&a.cap&&b.cap?`<b>${ctChange(a.cap,b.cap)}</b><small>용량 · 전년 대비</small>`:'<span class="easy-dim">—</span>'}${f&&b&&b.cap&&firstK<lastK-1&&f.cap?`<small>${years[firstK]}년의 ${b.cap/f.cap>=10?i(Math.round(b.cap/f.cap)):d1(b.cap/f.cap)}배</small>`:''}</td>`
    /* 건당 평균 용량: 처음 계약한 해 → 올해(둘 다 계약이 있을 때), 그리고 전년 대비 */
    +`<td class="ct-tr-chg">${avgOf(b)!==null?`<b>${kw(avgOf(b))}</b>`:'<span class="easy-dim">—</span>'}${avgOf(a)!==null&&avgOf(b)!==null?`<small>전년 ${kw(avgOf(a))} → ${ctChange(avgOf(a),avgOf(b))}</small>`:''}${f&&avgOf(f)!==null&&avgOf(b)!==null&&firstK<lastK-1?`<small>${years[firstK]}년 ${kw(avgOf(f))}</small>`:''}</td></tr>`;}).join('');
- return v10Panel(`${K.noun}별 추세 한눈에`,`해마다의 계약 용량 · 건수 · 건당 평균 용량(막대 높이는 그 줄 안에서의 크기) · 맨 오른쪽 = 올해의 건당 평균 용량과 그 변화 · 점(·) = 그 해에 자료(시트 · 팀 구분)가 없음 · ${nowY}년은 진행 중인 숫자입니다`,
+ return v10Panel(`${K.noun}별 추세 한눈에`,`해마다의 계약 용량 · 건수 · 건당 평균 용량 · 막대 높이는 표 전체에서 같은 기준(가장 큰 칸 = 꽉 참)이라 작은 사업은 막대도 작습니다 · 맨 오른쪽 = 올해의 건당 평균 용량과 그 변화 · 점(·) = 그 해에 자료(시트 · 팀 구분)가 없음 · ${nowY}년은 진행 중인 숫자입니다`,
   summary+`<div class="ct-matrix ct-trend"><div class="tblwrap"><table><thead><tr><th>${esc(K.noun)}</th>${years.map(y=>`<th>${y}년${y===nowY?'<small>진행 중</small>':''}</th>`).join('')}<th class="ct-sum">추세</th><th class="ct-sum">용량 증감</th><th class="ct-sum">건당 평균 용량</th></tr></thead><tbody>${body}</tbody></table></div></div>`);
 }
 /* 요약 카드: 분류마다 고른 기간의 용량(크게) · 건수 · 전체 대비 비중. prev 가 있으면(전년 같은 기간) 증감도 적는다. 계약이 하나도 없는 분류는 카드를 만들지 않는다. */

@@ -485,6 +485,10 @@ assert.equal(run(`(()=>{const years=ctYears(),y=Number(DB.year),C={year:ctCols('
   ctAvail('biz','발전사업',y)&&ctAvail('team','직영',y)&&ctAvail('all','전체',years[0]),
   /* 해 합계 = 그 해 달 합(월을 알 수 없는 행은 어디에도 넣지 않는다) */
   years.every(v=>ctYearRows(v).every(r=>r.reportMonth&&!r.cancelled))].join();})()`),'true,true,true,true,true,true,true','연속 축 · 빈 해 · 해 합계');
+// 2026-12-11: 추세 표의 막대는 표 전체에서 같은 기준(가장 큰 칸 하나만 꽉 참) — 줄마다 따로 맞추면 653kW 도 76MW 만큼 커 보인다(사용자: "리스사업 653kW 인데 엄청 작아야지").
+assert.equal(run(`(()=>{const h=ctTrend('biz'),hs=[...h.matchAll(/class="ct-tr-bar"><span(?: class="has")? style="height:([0-9.]+)%/g)].map(m=>Number(m[1]));if(ctYears().length<2)return 'ok';
+ const top=Math.max(...ctYears().map(y=>v10Sum(ctYearRows(y),'capacity'))),small=ctGroups('biz').flatMap(([b])=>ctYears().map(y=>v10Sum(ctYearRows(y).filter(r=>ctBizName(r)===b),'capacity'))).filter(c=>c>0&&c<top/50);
+ return hs.length>0&&hs.filter(x=>x===100).length===1&&(!small.length||hs.filter(x=>x>0&&x<=2).length>=small.length)&&h.includes('표 전체에서 같은 기준')?'ok':'bad '+hs.join();})()`),'ok','trend bars share one scale');
 assert.equal(run(`(()=>{const Y=[2022,2023,2024,2025,2026],v=list=>list.map(x=>x===null?null:{cap:x,n:x?1:0}),k=list=>{const t=ctTrendOf(v(list),Y);return t.key+(t.note&&/년/.test(t.note)&&t.key==='new'?':'+t.note:'')+(t.key==='ended'?':'+t.text:'');};
  return [k([10,20,20,40,50]),k([.125,.106,1.35,6.5,7.25]),k([null,null,null,9,9]),k([null,null,.02,0,13]),k([null,null,null,7,0]),k([null,3,5,null,null]),k([null,2.4,1,.07,.07]),k([0,2.2,.9,7.5,2.9]),k([10,10,10,10,10]),k([null,null,null,null,null])].join(' ');})()`),
  'up up new:2025년부터 new:2026년부터 stop ended:2024년까지 down mixed flat none','추세 딱지: 우상향 · 새로 올라옴 · 올해 없음 · 끝남 · 하락 · 늘었다가 줄음 · 비슷');
