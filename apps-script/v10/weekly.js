@@ -491,7 +491,7 @@ function cwWideLine(title,sub,weeks,series,opts={}){
     숫자 자리: 칸에 선이 하나면 점 위, 둘 · 셋이면 위 / 옆 / 아래. 넷 이상이거나 opts.spread 면 주마다 겹치지 않는 자리(위 → 아래 → 오른쪽 → 왼쪽)를 찾아 적는다
     (넷 이상일 때 0건은 적지 않고, 같은 주에 같은 숫자가 여럿이면 한 번만 적는다 — 2026-12-10). */
  /* 칸은 주차가 기본이지만 월 · 분기 · 해도 된다(2026-12-10 담당자별 흐름을 네 단위 모두 같은 그래프로): 칸마다 key(누르면 넘길 값 · 기본 week) · label(가로축 글 · 기본 'N주')
-    · title(말풍선 · 고른 칸 줄의 제목 · 기본 'N주차') · dead(누를 수 없는 칸). opts.attr = 누를 때 쓰는 속성(data-cw-week | data-cw-month | data-cw-quarter | data-cw-year),
+    · title(말풍선 · 고른 칸 줄의 제목 · 기본 'N주차') · dead(누를 수 없는 칸 — opts.deadAttr 를 주면 그 속성으로 누를 수 있다: 계약 흐름의 2022~2024년). opts.attr = 누를 때 쓰는 속성(data-cw-week | data-cw-month | data-cw-quarter | data-cw-year),
     opts.selected = 고른 칸 key 목록(기본 [opts.week]), opts.now / opts.nowLabel = 지금 칸과 그 글('이번 주'), opts.step = 칸 너비, opts.stripLast = 고른 칸이 하나가 아닐 때 자료가 있는 마지막 칸을 위 줄에 적는다. */
  const N=weeks.length,STEP=opts.step||CW_WIDE_STEP,PW=Math.max(N,opts.step?1:4)*STEP,X=k=>STEP*(k+.5),unit=opts.unit||'건';
  const keyOf=w=>w.key!==undefined?w.key:w.week,labelOf=w=>w.label!==undefined?w.label:`${w.week}주`,titleOf=w=>w.title!==undefined?w.title:`${w.week}주차`,attr=opts.attr||'data-cw-week',nowLabel=opts.nowLabel||'이번 주';
@@ -547,7 +547,7 @@ function cwWideLine(title,sub,weeks,series,opts={}){
   +ranked(pickK).map(sv=>`<span><i class="easy-key" style="background:${sv.color}"></i>${esc(sv.name)} <strong>${cwKnown(sv.values[pickK])?esc(num(sv.values[pickK])):'—'}</strong>${cwKnown(sv.values[pickK])?esc(unit):''}</span>`).join('')
   +(pickMore?`<span class="chg">${esc(pickMore[0])} ${esc(pickMore[1])}</span>`:'')+`</div>`:'';
  weeks.forEach((w,k)=>{g+=`<text class="cw-wide-x${isSel(w)?' on':''}" x="${X(k).toFixed(1)}" y="${base+38}" text-anchor="middle">${esc(labelOf(w))}</text>`+(isNow(w)?`<text class="cw-wide-x${isSel(w)?' on':''}" x="${X(k).toFixed(1)}" y="${base+55}" text-anchor="middle">${esc(nowLabel)}</text>`:'')
-  +`<rect class="cw-wide-hit${w.dead?' dead':''}" ${w.dead?'data-cw-dead':attr}="${esc(keyOf(w))}" data-cw-wide-id="${wideId}" data-k="${k}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"/>`;});
+  +`<rect class="cw-wide-hit${w.dead&&!opts.deadAttr?' dead':''}" ${w.dead?(opts.deadAttr||'data-cw-dead'):attr}="${esc(keyOf(w))}" data-cw-wide-id="${wideId}" data-k="${k}" x="${STEP*k}" y="${T-16}" width="${STEP}" height="${H-T+16}"/>`;});
  /* 칸 이름(나눈 그래프): 옆으로 넘겨도 왼쪽에 붙어 있는 글자 */
  const names=split?`<div class="cw-wide-names" style="left:${CW_WIDE_AXIS}px">${bands.map((list,b)=>{const one=list.length===1?series[list[0]]:null,name=(opts.bandNames&&opts.bandNames[b])||(one?one.name:'');return name?`<b style="top:${scales[b].top-36}px;color:${one?one.color:'var(--ink)'}">${esc(name)} <small>(${esc(unit)})</small></b>`:'';}).join('')}</div>`:'';
  const legend=series.map(s=>`<span><i class="ln" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');

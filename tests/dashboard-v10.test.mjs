@@ -459,7 +459,7 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JS
   /* 주목할 변화: 전체 · 직영 · 외주 · 입찰 네 칸, 고른 파트의 칸에 테두리, 칸 머리를 누르면 그 파트로 */
   &&bizAll.includes('주목할 변화 · 전체와 팀별 사업')&&bizAll.split('class="ct-watch-col').length===5&&bizOut.includes('class="ct-watch-col on" style="--team:'+V10.colors[1]+'"')&&bizAll.includes('class="ct-watch-head" data-ct-scope="biz|직영"')&&bizAll.indexOf('주목할 변화')<bizAll.indexOf('사업별 추세 한눈에')
   /* 겹치는 표는 접어 두고, 펼친 것은 다시 그려도 펼친 채로 */
-  &&bizShut.includes('<details class="easy-details ct-fold" data-ct-fold="biz-grid"><summary>연도 × 월 표 보기')&&bizOpen.includes('<details class="easy-details ct-fold" data-ct-fold="biz-grid" open>')&&bizShut.includes('data-ct-fold="biz-sheet"><summary>사업 분류별 계약 보기')
+  &&bizShut.includes('<details class="easy-details ct-fold" data-ct-fold="biz-grid"><summary>연도 × 월 표 보기')&&bizOpen.includes('<details class="easy-details ct-fold" data-ct-fold="biz-grid" open>')&&!bizShut.includes('data-ct-fold="biz-sheet"')&&bizShut.includes('<h3>'+y+'년 사업 분류별 계약</h3>')
   &&(!outRows.length||(bizOut.split('외주 · 사업별 추세 한눈에 · 년도 × 사업')[1]||'').split('</table>')[0].includes('<b>'+outCap+'</b>'))&&!bad(bizAll+bizOut));
  out.push(!bad(st+scoped+stYear+team+biz+bizYear+one+teamYear+pickedTeam+allYear+otherTeam));
  Object.assign(state,JSON.parse(keepS));CW.unit=keepU;Object.assign(contractFilter,JSON.parse(keepF));CT.pick=JSON.parse(keepPick);CT.metric=keepMetric;CT.scope=JSON.parse(keepScope);
@@ -596,6 +596,23 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepO=CT
   [bY,bM,bW].every(h=>!h.includes('<h3>사업형태별 계약')&&!h.includes('사업별 상세 시트 기준')),bY.split('class="on" data-ct-scope="biz|전체"').length===2].join();})()`).replace('none','true,true,true,true,true,true'),'true,true,true,true,true,true','flow bundle backdata folded in the year unit · by-business table removed');
 // 2026-12-14 사용자: 목표관리 맨 위 카드 "큰 건 너무 크고 작은 건 너무 작다 · 적정 수준으로" — 달성률 40→31px, 목표 · 설명 · 팀 줄의 작은 글자는 14~15px.
 assert.ok(html.includes('.gb-line-nums b{font-size:31px')&&html.includes('.gb-line-nums small{font-weight:600;color:var(--ink2);font-size:15px}')&&/\.gb-note\{[^}]*font-size:14px/.test(html)&&html.includes('.gb-team small{font-size:14px}')&&html.includes('.gb-card h4{margin:0 0 8px;font-size:20px'),'goal board cards: balanced letter sizes');
+// 2026-12-14 사용자: "사업 분류별 계약은 펼쳐 놓고 2022~2024년도를 클릭해도 그래프로 반영하게" — 사업 분류별 계약은 접지 않고, 대시보드에서 고를 수 없는 해도 년도 흐름 그래프 · 추세 표 · 한눈에 막대에서 누를 수 있다(data-ct-head).
+// 누른 해는 그래프의 고른 칸 · 추세 표의 테두리 · 사업 분류별 계약에 반영된다. 월 단위의 흐름 그래프는 그대로(누를 수 없는 칸).
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepH=CT.head,keepO=CT.open;CT.open={};Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.scope.biz='전체';
+ const y=Number(DB.year),years=ctYears(),dead=years.filter(v=>!v10Years().includes(v)),old=dead[0];CT.head=null;const base=VIEWS.contractBiz();if(!old){CT.head=keepH;CT.open=keepO;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;return 'none';}
+ CT.head={y:old,base:y};const pick=VIEWS.contractBiz(),colsPick=ctColsPicked('year').selected.join();CT.open={'biz-back':true};const pickOpen=VIEWS.contractBiz();CT.open={};state.sect='contractTeam';const pickTeam=VIEWS.contractTeam();
+ CW.unit='month';Object.assign(state,{mode:'month',months:[Number(v10Today().slice(5,7))]});state.sect='contractBiz';const month=VIEWS.contractBiz();CT.head=keepH;CT.open=keepO;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ const sheet=r=>/^기타/.test(r.sheet||'')?'건물지원사업 · '+r.sheet+' 시트':(r.sheet||r.business),oldSheets=[...new Set(ctYearRows(old).map(sheet))],sect=h=>(h.split('년 사업 분류별 계약</h3>')[1]||'').split('</section>')[0];
+ return [base.includes('<h3>'+y+'년 사업 분류별 계약</h3>')&&!base.includes('data-ct-fold="biz-sheet"'),
+  /* 년도 흐름 그래프: 옛 해도 누를 수 있다 */
+  dead.every(v=>base.includes('class="cw-wide-hit" data-ct-head="'+v+'"'))&&!base.includes('data-cw-dead'),
+  /* 누른 해 → 사업 분류별 계약이 그 해의 시트로 */
+  pick.includes('<h3>'+old+'년 사업 분류별 계약</h3>')&&oldSheets.length>0&&oldSheets.every(n=>sect(pick).includes(esc(n)))&&colsPick===String(old),
+  /* 추세 표: 누른 해에 테두리 · 옛 해 머리는 data-ct-head, 요즘 해는 data-ct-go */
+  pickOpen.includes('<th class="cw-wide-hit on" data-ct-head="'+old+'"')&&pickOpen.includes('data-ct-go="'+y+'"')&&!pickOpen.includes('data-ct-go="'+old+'"'),
+  pickTeam.includes('class="cw-wide-hit" data-ct-head="'+old+'"')||pickTeam.includes('data-ct-head="'+old+'"'),
+  /* 월 단위: 흐름 그래프의 옛 달은 그대로 누를 수 없다 */
+  month.includes('data-cw-dead')&&!/<rect class="cw-wide-hit[^"]*" data-ct-head/.test(month),!/NaN|undefined/.test(base+pick+pickOpen)].join();})()`).replace('none','true,true,true,true,true,true,true'),'true,true,true,true,true,true,true','sheet table unfolded · old years can be picked from the flow chart and trend table');
 assert.ok(html.includes('.ct-read h4{margin:0 0 12px;font-size:19px')&&/\.ct-read-list li\{[^}]*font-size:17px/.test(html)&&/\.ct-read-lags>div\{[^}]*font-size:16px/.test(html)&&html.includes('.ct-read-verdict{margin:0 0 8px;font-size:18px')&&/\.ct-read\{[^}]*word-break:keep-all\}/.test(html),'reading panel letters enlarged (2026-12-14)');
 // 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;
