@@ -347,7 +347,10 @@ html[data-theme="dark"] .biz-chips.ct-scope button.on{color:#fff}
 .main .ct-trend .tblwrap table{min-width:1100px!important}
 .main .ct-trend .tblwrap :is(th,td):first-child{width:160px}
 .main .ct-trend .tblwrap td.ct-tr-cell{vertical-align:bottom;padding-top:8px}
-.ct-tr-bar{height:46px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:4px}.ct-tr-bar span{display:block;width:34px;border-radius:4px 4px 0 0;min-height:0}.ct-tr-bar span.has{min-height:2px}
+/* 2026-12-14: 년도 × 표와 합침 — 칸 아래 작은 줄 = [건수 · 비중] [건당 평균]. 넓으면 한 줄, 좁으면 두 줄로 꺾인다(덩어리 안에서는 안 꺾임). */
+.main .ct-trend .tblwrap td.ct-tr-cell{white-space:normal;padding-top:7px;padding-bottom:6px}.main .ct-trend .tblwrap{max-height:none}.main .ct-trend .tblwrap thead th.ct-sum:last-child{width:172px}.ct-trend td.ct-tr-cell b{font-size:16.5px}.ct-trend td.ct-tr-cell small{font-size:12px;line-height:1.35}
+.ct-trend td.ct-tr-cell small span{display:inline-block;white-space:nowrap;margin:0 3px}.ct-trend td.ct-tr-cell small span:first-child{color:var(--ink2);font-weight:600}
+.ct-tr-bar{height:32px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:4px}.ct-tr-bar span{display:block;width:34px;border-radius:4px 4px 0 0;min-height:0}.ct-tr-bar span.has{min-height:2px}
 .main .ct-trend .tblwrap :is(th,td).ct-sum{width:150px}
 .main .ct-trend .tblwrap td.ct-tr-label,.main .ct-trend .tblwrap td.ct-tr-chg{background:color-mix(in srgb,var(--s1) 5%,var(--surface))}
 .ct-badge{display:inline-block;padding:4px 11px;border-radius:999px;font-size:13.5px;font-weight:800;white-space:nowrap;background:color-mix(in srgb,var(--ink2) 10%,var(--surface));color:var(--ink2)}
