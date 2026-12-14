@@ -239,13 +239,13 @@ function ctSourceRead(S){
  const [mkColor,refColor]=CT_SRC.map(x=>x[1]),SERIES=[['마케팅','mk',mkColor],['소개','ref',refColor]];
  /* ① 언제 많고 적었나 */
  const when=SERIES.map(([label,f,color])=>{const hi=keys.reduce((a,b)=>b[f]>a[f]?b:a),lo=keys.reduce((a,b)=>b[f]<a[f]?b:a),r3=avg(keys.slice(-3).map(k=>k[f])),p3=avg(keys.slice(-6,-3).map(k=>k[f]));
-  return `<li><i style="background:${color}"></i><b>${label}</b><span>가장 많은 달 <strong>${name(hi)}</strong> ${fmt(hi[f])} · 가장 적은 달 ${name(lo)} ${fmt(lo[f])}</span><span>최근 석 달 평균 ${fmt(r3)}${p3&&r3?` · 그 앞 석 달(${fmt(p3)})보다 ${ctChange(p3,r3)}`:''}</span></li>`;}).join('');
+  return `<li><i style="background:${color}"></i><b>${label}</b><span>가장 많은 달 <strong>${name(hi)}</strong> ${fmt(hi[f])}</span><span>가장 적은 달 ${name(lo)} ${fmt(lo[f])}</span><span>최근 석 달 평균 <strong>${fmt(r3)}</strong>${p3&&r3?` ${ctChange(p3,r3)}</span><span class="ct-read-sub">그 앞 석 달 평균 ${fmt(p3)} 대비`:''}</span></li>`;}).join('');
  /* ② 계절: 달마다 평균 */
  const byMonth=f=>Array.from({length:12},(_,j)=>avg(keys.filter(k=>k.m===j+1).map(k=>k[f]))),SEASON=[['봄','3~5월',[3,4,5]],['여름','6~8월',[6,7,8]],['가을','9~11월',[9,10,11]],['겨울','12~2월',[12,1,2]]];
  const mm={mk:byMonth('mk'),ref:byMonth('ref')},peak=Math.max(1e-9,...mm.mk,...mm.ref);
  const bars=`<div class="ct-read-bars">${mm.mk.map((v,j)=>`<div title="${j+1}월 평균 · 마케팅 ${fmt(v)} · 소개 ${fmt(mm.ref[j])}"><span><i style="height:${(v/peak*100).toFixed(0)}%;background:${mkColor}"></i><i style="height:${(mm.ref[j]/peak*100).toFixed(0)}%;background:${refColor}"></i></span><small>${j+1}월</small></div>`).join('')}</div>`;
  const season=SERIES.map(([label,f,color])=>{const list=SEASON.map(([nm,span,ms])=>({nm,span,v:avg(keys.filter(k=>ms.includes(k.m)).map(k=>k[f]))})).sort((a,b)=>b.v-a.v),top=mm[f].indexOf(Math.max(...mm[f]))+1;
-  return `<li><i style="background:${color}"></i><b>${label}</b><span><strong>${list[0].nm}(${list[0].span})</strong>에 가장 많고(달 평균 ${fmt(list[0].v)}) ${list[3].nm}에 가장 적습니다(${fmt(list[3].v)}) · 달로는 ${top}월이 가장 많음</span></li>`;}).join('');
+  return `<li><i style="background:${color}"></i><b>${label}</b><span><strong>${list[0].nm}(${list[0].span})</strong>에 가장 많음 · 달 평균 ${fmt(list[0].v)}</span><span>${list[3].nm}(${list[3].span})에 가장 적음 · 달 평균 ${fmt(list[3].v)}</span><span>달로는 <strong>${top}월</strong>이 가장 많음</span></li>`;}).join('');
  /* ③ 마케팅 뒤 소개는 몇 달 뒤 */
  const lags=ctLagCorr(keys.map(k=>k.mk),keys.map(k=>k.ref),6),best=lags.reduce((a,b)=>b.r>a.r?b:a,lags[0]),r2=v=>(Math.round(v*100)/100).toFixed(2),after=k=>k?`${k}개월 뒤`:'같은 달';
  const lagBars=`<div class="ct-read-lags">${lags.map(x=>`<div class="${x===best&&best.r>=.3?'best':''}" title="마케팅이 늘어난 ${after(x.lag)}의 소개와의 상관 ${r2(x.r)}"><span>${after(x.lag)}</span><i><u style="width:${(Math.max(0,x.r)*100).toFixed(0)}%"></u></i><b>${r2(x.r)}</b></div>`).join('')}</div>`;

@@ -240,26 +240,28 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 .main .ct-src-table.ct-src-tight tr.ct-src-row.on th{color:var(--s1)}
 /* 마케팅 / 소개 읽기: 결과 세 칸(언제 · 계절 · 시차) */
 .ct-bundle .ct-bundle-part>.v10-panel.ct-read-panel{margin-top:12px}
-.ct-read{display:grid;grid-template-columns:1.05fr 1.15fr 1fr;gap:14px;align-items:stretch}
-.ct-read article{min-width:0;border:1px solid var(--border);border-radius:12px;padding:13px 15px;background:var(--surface)}
-.ct-read h4{margin:0 0 9px;font-size:15.5px;font-weight:800;color:var(--ink)}
-.ct-read-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}
-.ct-read-list li{display:grid;grid-template-columns:11px minmax(0,1fr);gap:2px 8px;align-items:baseline;font-size:14px;line-height:1.5;color:var(--ink2)}
-.ct-read-list li i{width:10px;height:10px;border-radius:3px;align-self:center}.ct-read-list li b{font-weight:800;color:var(--ink)}
-.ct-read-list li span{grid-column:2}.ct-read-list li strong{color:var(--ink);font-weight:800}.ct-read-list li em{font-style:normal;font-weight:700}
-.ct-read-bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:92px;margin:0 0 10px;padding-bottom:0}
+.ct-read{display:grid;grid-template-columns:1.05fr 1.15fr 1fr;gap:14px;align-items:stretch;word-break:keep-all}
+/* 2026-12-14 사용자: 「마케팅 / 소개 읽기」 "글자 크기 좀 키워 봐" — 제목 15.5→19 · 본문 14→17 · 시차 줄 13→16 · 결론 14.5→18 · 달 이름 10.5→13.5 */
+.ct-read article{min-width:0;border:1px solid var(--border);border-radius:12px;padding:16px 18px;background:var(--surface)}
+.ct-read h4{margin:0 0 12px;font-size:19px;font-weight:800;color:var(--ink)}
+.ct-read-list{list-style:none;margin:0;padding:0;display:grid;gap:13px}
+.ct-read-list li{display:grid;grid-template-columns:13px minmax(0,1fr);gap:3px 9px;align-items:baseline;font-size:17px;line-height:1.5;color:var(--ink2)}
+.ct-read-list li i{width:12px;height:12px;border-radius:3px;align-self:center}.ct-read-list li b{font-size:18px;font-weight:800;color:var(--ink)}
+.ct-read-list li span{grid-column:2}.ct-read-list li strong{color:var(--ink);font-weight:800}.ct-read-list li em{font-style:normal;font-weight:800;white-space:nowrap}.ct-read-list li .ct-read-sub{font-size:14.5px;color:var(--muted)}
+.ct-read-bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:118px;max-width:560px;margin:0 0 14px;padding-bottom:0}
 .ct-read-bars>div{display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}
 .ct-read-bars span{flex:1;display:flex;align-items:flex-end;gap:2px;width:100%;justify-content:center;border-bottom:1px solid color-mix(in srgb,var(--ink2) 35%,var(--surface))}
-.ct-read-bars span i{display:block;width:42%;max-width:11px;min-height:1px;border-radius:2px 2px 0 0}
-.ct-read-bars small{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap}
-.ct-read-lags{display:grid;gap:4px;margin:0 0 10px}
-.ct-read-lags>div{display:grid;grid-template-columns:62px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:13px;color:var(--ink2)}
-.ct-read-lags i{display:block;height:9px;border-radius:5px;background:color-mix(in srgb,var(--ink2) 10%,var(--surface));overflow:hidden}
+.ct-read-bars span i{display:block;width:42%;max-width:13px;min-height:1px;border-radius:2px 2px 0 0}
+.ct-read-bars small{font-size:13.5px;font-weight:600;color:var(--ink2);margin-top:4px;white-space:nowrap}
+.ct-read-lags{display:grid;gap:6px;margin:0 0 13px}
+.ct-read-lags>div{display:grid;grid-template-columns:78px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:16px;color:var(--ink2)}
+.ct-read-lags i{display:block;height:11px;border-radius:6px;background:color-mix(in srgb,var(--ink2) 10%,var(--surface));overflow:hidden}
 .ct-read-lags u{display:block;height:100%;border-radius:5px;background:color-mix(in srgb,var(--ink2) 45%,var(--surface));text-decoration:none}
 .ct-read-lags b{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .ct-read-lags>div.best{color:var(--ink);font-weight:800}.ct-read-lags>div.best u{background:var(--s1)}.ct-read-lags>div.best b{color:var(--s1);font-weight:800}
-.ct-read-verdict{margin:0 0 6px;font-size:14.5px;line-height:1.5;color:var(--ink)}.ct-read-verdict strong{color:var(--s1)}
-.ct-read-note{margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+.ct-read-verdict{margin:0 0 8px;font-size:18px;font-weight:700;line-height:1.5;color:var(--ink)}.ct-read-verdict strong{color:var(--s1)}
+.ct-read-note{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+@media(max-width:1400px){.ct-read-bars small{font-size:12px}}
 @media(max-width:1250px){.ct-read{grid-template-columns:1fr}}
 /* 묶음 표: 위 그래프에서 고른 파트의 줄(파란 줄) · 직영 아래 유입(마케팅 · 소개) 줄 */
 .main .ct-matrix .tblwrap tr.ct-mark:not(.ct-total)>:is(th,td){background:color-mix(in srgb,var(--s1) 10%,var(--surface))}
