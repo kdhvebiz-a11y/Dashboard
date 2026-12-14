@@ -385,7 +385,8 @@ function ctTabView(kind){
        ② "(월 × 팀 표의 팀 아래 사업 줄은) 사업형태별 실적으로 별도로 빼는 게 맞지 않겠나 · 여기서는 마케팅, 소개는 제외하자"
           → 기간 × 팀 표는 팀 줄만(직영 · 외주 · 입찰 · 전체). 팀별 사업은 사업형태별 실적의 「주목할 변화」와 파트 고르기에서 본다. 마케팅 · 소개 줄도 이 표에서 뺐다(바로 아래 유입 묶음에 있다).
      파트 단추(전체 · 직영 · 외주 · 입찰)는 유입 묶음 · 담당자 표 두 군데에 있고 같이 움직인다(ctScope 'team'). 주차 단위에는 묶음 없이 표만. */
-  const flow=ctFlow(kind,C,`${K.noun}별 ${word} 흐름`,week?flowSub:`${ctSpan()} 연속 · 계약 원장 보고 월 기준 · 팀 구분이 없는 해는 비움 · 마케팅 · 소개 칩 = 직영 계약의 유입(누르면 그 선만)`,{extra:ctLeadSeries(),extraLabel:'직영 유입'});
+  /* 마케팅 · 소개 칩은 이 그래프에서 뺐다(2026-12-14 사용자: "팀별 월 흐름 여기서는 마케팅 소개는 없애도 되지 않나 · 아래에 별도로 만들었잖아") — 유입은 아래 「마케팅 / 소개 흐름」 묶음에서 본다. */
+  const flow=ctFlow(kind,C,`${K.noun}별 ${word} 흐름`,week?flowSub:`${ctSpan()} 연속 · 계약 원장 보고 월 기준 · 팀 구분이 없는 해는 비움`);
   const table=ctMatrix(kind,C,tableTitle,tableSub,{noSub:true});
   let mid=flow+table,src='';
   if(!week){
