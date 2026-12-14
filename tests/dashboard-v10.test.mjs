@@ -623,6 +623,16 @@ assert.equal(run(`(()=>{const y=Number(DB.year),rows=ctYearRows(y),h=contractShe
  return [h.includes('<colgroup><col class="c-name"><col class="c-bar"><col class="c-v"><col class="c-p"><col class="c-v"><col class="c-p"><col class="c-money"></colgroup>'),
   h.includes('<th colspan="2" class="g-n gs">건수</th><th colspan="2" class="g-cap gs">계약 용량</th>')&&h.includes('<th class="g-n gs">건수</th><th class="g-n">비중</th><th class="g-cap gs">용량</th><th class="g-cap">비중</th>'),
   !h.includes('<br><small>미기재')&&(h.split('<tr>').length-3)===h.split('<td class="g-n gs v">').length-1].join();})()`).replace('none','true,true,true'),'true,true,true','sheet table: grouped, colored columns with fixed widths');
+// 2026-12-14 사용자: 미팅 현황 아래 두 표 "여기서도 바로 저런 버튼(이전 달 · 이번 달 · 다음 달) 만들어서 위에 올라가서 변경 안 해도" · "월별 미팅 요약 제일 끝에 전체 합산 넣어줘"
+assert.equal(run(`(()=>{const keepK=EASY_MEET_PICK.key,y=Number(DB.year),nowM=Number(v10Today().slice(5,7)),thisYear=y===Number(v10Today().slice(0,4));
+ const axis=[{label:'1월',months:[1]},{label:'2월',months:[2]},{label:'3월',months:[3]}],vals=[{actual:5,actualMk:4,actualRef:1,actualCap:500},{actual:3,actualMk:2,actualRef:1,actualCap:300},{actual:null,actualMk:null,actualRef:null,actualCap:0}];
+ EASY_MEET_PICK.key='2';const h=easyMeetingMonthlyTable(axis,vals);EASY_MEET_PICK.key=keepK;
+ const navs=h.split('class="cw-nav easy-mw-nav"').length-1;
+ return [h.includes('<th class="easy-total">전체 합산</th>')&&h.includes('<td class="easy-total"><b>8건</b></td>')&&h.includes('<td class="easy-total"><b>6건</b></td>')&&h.includes('<td class="easy-total"><b>2건</b></td>'),
+  h.includes('<b>'+capS(800)+'</b>')&&h.includes('<b>100 kW</b>'),
+  navs===2&&h.includes('data-easy-meet-nav="1" >◀ 이전 달</button>')&&h.includes('data-easy-meet-nav="3" >다음 달 ▶</button>'),
+  /* 다른 표(문의 등)에는 합계 칸이 없다 */
+  !easyChartTable(axis,[{name:'x',color:'#000',values:[1,2,3]}],'건','월',-1).includes('easy-total')].join();})()`),'true,true,true,true','month nav in the week / owner tables · total column in the monthly meeting summary');
 // 2026-12-14 사용자: "이번 주차는 50주차다 · 전체 주간 문의 확인 · 주간 현황에는 기본 세팅이 오늘 것과 이번 주 것 12월 합계를 한 번에 · 오늘의 매일 문의 목표도 · 담당자들 월별 미팅 실적도 ·
 // 미팅 현황에서 1, 2, 3, 4주차에 각 담당자별 주차별 마케팅 소개도 같이 보여 주게 추가하고 그것을 주간 현황에 끌고 가라"
 assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(n).padStart(2,'0');

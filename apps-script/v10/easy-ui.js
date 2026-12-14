@@ -99,9 +99,11 @@ function easyChartTable(axis,series,unit,noun,partial,opts={}){
   const max=known.length>1?Math.max(...known.map(x=>x.v)):null,min=known.length>1?Math.min(...known.map(x=>x.v)):null;
   const on=k=>k===opts.pick?' easy-picked':'',at=k=>opts.cell?opts.cell(axis[k],k):'';
   const cells=s.values.map((v,k)=>{const text=fmt(v);if(k===partial||v===null||v===undefined||max===min)return `<td${on(k)?' class="easy-picked"':''}${at(k)}>${text}</td>`;if(v===max)return `<td class="easy-max${on(k)}" title="최고"${at(k)}>${text}</td>`;if(v===min)return `<td class="easy-min${on(k)}" title="최저"${at(k)}>${text}</td>`;return `<td${on(k)?' class="easy-picked"':''}${at(k)}>${text}</td>`;});
-  return `<tr><td><i class="easy-key" style="background:${s.color}"></i>${esc(s.name)}</td>${cells.join('')}</tr>`;
+  /* opts.total = 맨 끝에 합계 칸(머리글 이름) — 칸 값을 더한다(진행 중인 칸 포함). 1위 · 최저 표시는 달 칸끼리만 견준다. */
+  const sum=s.values.reduce((t,v)=>t+(Number(v)||0),0);
+  return `<tr><td><i class="easy-key" style="background:${s.color}"></i>${esc(s.name)}</td>${cells.join('')}${opts.total?`<td class="easy-total"><b>${fmt(sum)}</b></td>`:''}</tr>`;
  });
- return `<div class="easy-chart-table"><div class="easy-chart-table-head"><span>${esc(noun)}별 수치</span><span class="easy-chart-table-legend"><b class="easy-max"><em>1위</em>최고</b><b class="easy-min"><em>최저</em>가장 낮음</b>${partial>=0?'<small>진행 중인 '+esc(axis[partial].label)+'은 제외</small>':''}</span></div><div class="tblwrap"><table><thead><tr><th>구분</th>${axis.map((a,k)=>`<th${k===opts.pick?' class="easy-picked"':''}${opts.cell?opts.cell(a,k):''}>${opts.head?opts.head(a,k):esc(a.label)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
+ return `<div class="easy-chart-table"><div class="easy-chart-table-head"><span>${esc(noun)}별 수치</span><span class="easy-chart-table-legend"><b class="easy-max"><em>1위</em>최고</b><b class="easy-min"><em>최저</em>가장 낮음</b>${partial>=0?'<small>진행 중인 '+esc(axis[partial].label)+'은 제외</small>':''}</span></div><div class="tblwrap"><table><thead><tr><th>구분</th>${axis.map((a,k)=>`<th${k===opts.pick?' class="easy-picked"':''}${opts.cell?opts.cell(a,k):''}>${opts.head?opts.head(a,k):esc(a.label)}</th>`).join('')}${opts.total?`<th class="easy-total">${esc(opts.total)}</th>`:''}</tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
 }
 function easyConversionBody(axis,points,opts){
  const c=V10.colors,noun=opts.noun,src=name=>({name,color:EASY_SRC[name]}),partial=Number.isInteger(opts.partial)?opts.partial:-1;
@@ -295,10 +297,11 @@ function easyMeetingWeekRows(months){
  });
  return out;
 }
-function easyMeetingWeekTable(group){
+/* nav = 표 머리 오른쪽의 「◀ 이전 달 · 이번 달 · 다음 달 ▶」(2026-12-14 — 위로 올라가지 않고 바로 넘기기). */
+function easyMeetingWeekTable(group,nav=''){
  const rows=easyMeetingWeekRows(group.months),today=v10Today(),multi=group.months.length>1,title=`${group.label} 주차별 미팅`;
  const sub=`보고 주차(금~목) 기준 · 위 표에서 ${multi?'분기':'월'}를 누르면 바뀝니다 · 주차를 더하면 위 표의 ${group.label} 숫자가 됩니다`;
- if(!rows.length)return `<div class="easy-mw" id="easyMeetWeeks"><div class="easy-mw-head"><h4>${esc(title)}</h4><p>${esc(sub)}</p></div>${v10Empty('이 달의 미팅 주차 표가 아직 없습니다.')}</div>`;
+ if(!rows.length)return `<div class="easy-mw" id="easyMeetWeeks"><div class="easy-mw-head"><h4>${esc(title)}</h4><p>${esc(sub)}</p>${nav}</div>${v10Empty('이 달의 미팅 주차 표가 아직 없습니다.')}</div>`;
  const max=Math.max(1,...rows.map(r=>r.n)),sum=k=>rows.reduce((t,r)=>t+(Number(r[k])||0),0),tot={n:sum('n'),cap:sum('cap'),mkN:sum('mkN'),mkCap:sum('mkCap'),refN:sum('refN'),refCap:sum('refCap')};
  const md=iso=>`${Number(iso.slice(5,7))}/${Number(iso.slice(8,10))}`,dim='<span class="easy-dim">—</span>';
  const pair=(n,cap,cls)=>`<td class="easy-mw-n ${cls}">${n?`<b>${i(n)}</b><small>건</small>`:dim}</td><td class="easy-mw-c ${cls}">${n?capS(cap):dim}</td>`;
@@ -309,7 +312,7 @@ function easyMeetingWeekTable(group){
    +pair(r.mkN,r.mkCap,'mk')+pair(r.refN,r.refCap,'ref')
    +`<td class="easy-mw-avg">${r.n?d1(r.cap/r.n)+' kW':dim}${r.scheduled?`<small>이 중 예정 ${i(r.scheduled)}건</small>`:''}</td></tr>`;}).join('');
  const foot=`<tr class="easy-mw-total"><th>합계</th><td class="easy-mw-date">${md(rows[0].start)} ~ ${md(rows[rows.length-1].end)}</td><td class="easy-mw-n tot"><b>${i(tot.n)}</b><small>건</small></td><td class="easy-mw-bar tot"><span class="easy-mw-share">마케팅 ${v10Rate(tot.mkN,tot.n)} · 소개 ${v10Rate(tot.refN,tot.n)}</span></td><td class="easy-mw-c tot">${capS(tot.cap)}</td><td class="easy-mw-n mk"><b>${i(tot.mkN)}</b><small>건</small></td><td class="easy-mw-c mk">${capS(tot.mkCap)}</td><td class="easy-mw-n ref"><b>${i(tot.refN)}</b><small>건</small></td><td class="easy-mw-c ref">${capS(tot.refCap)}</td><td class="easy-mw-avg">${tot.n?d1(tot.cap/tot.n)+' kW':dim}</td></tr>`;
- return `<div class="easy-mw" id="easyMeetWeeks"><div class="easy-mw-head"><h4>${esc(title)}</h4><p>${esc(sub)}</p></div><div class="tblwrap"><table><colgroup><col class="c-wk"><col class="c-date"><col class="c-n"><col class="c-bar"><col class="c-cap"><col class="c-n"><col class="c-cap"><col class="c-n"><col class="c-cap"><col class="c-avg"></colgroup>`
+ return `<div class="easy-mw" id="easyMeetWeeks"><div class="easy-mw-head"><h4>${esc(title)}</h4><p>${esc(sub)}</p>${nav}</div><div class="tblwrap"><table><colgroup><col class="c-wk"><col class="c-date"><col class="c-n"><col class="c-bar"><col class="c-cap"><col class="c-n"><col class="c-cap"><col class="c-n"><col class="c-cap"><col class="c-avg"></colgroup>`
   +`<thead><tr><th rowspan="2">주차</th><th rowspan="2">기간 (금~목)</th><th colspan="3" class="g-tot">총 미팅</th><th colspan="2" class="g-mk">마케팅</th><th colspan="2" class="g-ref">소개</th><th rowspan="2">건당 평균</th></tr><tr><th class="g-tot" colspan="2">건수</th><th class="g-tot">용량</th><th class="g-mk">건수</th><th class="g-mk">용량</th><th class="g-ref">건수</th><th class="g-ref">용량</th></tr></thead><tbody>${body}${foot}</tbody></table></div></div>`;
 }
 function easyMeetingMonthlyTable(axis,vals){
@@ -322,16 +325,27 @@ function easyMeetingMonthlyTable(axis,vals){
  if(pick<0)pick=thisYear?axis.findIndex(g=>g.months.includes(nowM)):-1;
  if(pick<0)pick=axis.length-1;
  const cls=k=>k===pick?' class="easy-picked"':'';
+ /* 2026-12-14 사용자: "여기서도 바로 저런 버튼 만들어서 위에 올라가서 변경 안 해도 이전 달 다음 달 넘어가게" — 아래 두 표(주차별 · 담당자별) 머리에 같은 단추. 위 표에서 달을 누른 것과 같다. */
+ const multiPick=axis[pick]&&axis[pick].months.length>1,word=multiPick?'분기':'달',nowK=thisYear?axis.findIndex(g=>g.months.includes(nowM)):axis.length-1,keyAt=k=>axis[k]?easyMeetPickKey(axis[k]):'';
+ const nav=axis.length?`<div class="cw-nav easy-mw-nav" role="group" aria-label="${word} 이동"><button type="button" class="btn cw-step" data-easy-meet-nav="${esc(keyAt(pick-1))}" ${pick>0?'':'disabled'}>◀ 이전 ${word}</button><button type="button" class="btn cw-now${pick===nowK?' on':''}" data-easy-meet-nav="${esc(keyAt(nowK))}">${thisYear?'이번':'마지막'} ${word}</button><button type="button" class="btn cw-step" data-easy-meet-nav="${esc(keyAt(pick+1))}" ${pick<axis.length-1?'':'disabled'}>다음 ${word} ▶</button></div>`:'';
+ /* 맨 끝 「전체 합산」 칸(2026-12-14 사용자: "월별 미팅 요약 제일 끝에 전체 합산 넣어줘") — 건수는 달 칸을 더하고, 용량도 더하고, 건당 평균 = 전체 용량 ÷ 전체 건수. */
+ const allN=vals.reduce((t,x)=>t+(Number(x.actual)||0),0),allCap=vals.reduce((t,x)=>t+(Number(x.actualCap)||0),0),totalLabel='전체 합산';
  const caps=[{name:'미팅 용량',color:c[3],cells:vals.map(x=>x.actual?`<b>${capS(x.actualCap)}</b>`:'<span class="easy-dim">—</span>')},{name:'건당 평균',color:c[4],cells:vals.map(x=>x.actual?`<b>${d1(x.actualCap/x.actual)} kW</b>`:'<span class="easy-dim">—</span>')}];
  const head=(a,k)=>`<button type="button" class="easy-pick-btn${k===pick?' on':''}" data-easy-meet-pick="${esc(easyMeetPickKey(a))}" aria-pressed="${k===pick}" title="${esc(a.label)} 주차별 보기">${esc(a.label)}</button>`;
  /* 그 달 칸은 머리글뿐 아니라 숫자 칸 어디를 눌러도 바뀐다(2026-12-10 사용자: "11월 클릭하면 11월 걸로 변경되게" — 머리글 글자만 눌러야 해서 숫자 칸을 누르면 안 바뀌었다). */
  const cell=(a,k)=>` data-easy-meet-pick="${esc(easyMeetPickKey(a))}"`;
  /* 용량 표(머리글 없는 아래 표)도 같은 칸을 누를 수 있고, 고른 칸에 같은 색을 입힌다: 줄마다 k 번째 칸(첫 칸 = 이름). */
- const capTable=easyPlainTable(axis,caps).replace('class="easy-chart-table','class="easy-chart-table easy-wide easy-tight').replace(/<tr>([\s\S]*?)<\/tr>/g,(row,inner)=>{let n=-1;return '<tr>'+inner.replace(/<td>/g,m=>{n++;return n<1||!axis[n-1]?m:`<td${n===pick+1?' class="easy-picked"':''}${cell(axis[n-1],n-1)}>`;})+'</tr>';});
+ caps[0].cells.push(allN?`<b>${capS(allCap)}</b>`:'<span class="easy-dim">—</span>');caps[1].cells.push(allN?`<b>${d1(allCap/allN)} kW</b>`:'<span class="easy-dim">—</span>');
+ const capTable=easyPlainTable([...axis,{label:totalLabel,months:[]}],caps).replace('class="easy-chart-table','class="easy-chart-table easy-wide easy-tight').replace(/<tr>([\s\S]*?)<\/tr>/g,(row,inner)=>{let n=-1;return '<tr>'+inner.replace(/<td>/g,m=>{n++;return n<1||!axis[n-1]?m:`<td${n===pick+1?' class="easy-picked"':''}${cell(axis[n-1],n-1)}>`;})+'</tr>';});
  return v10Panel('월별 미팅 요약','보고 주차 기준 · 건수(전체·마케팅·소개)와 용량·건당 평균을 한 표에 · 건수 줄은 가장 많은 달 1위, 가장 적은 달 최저 표시 · 월 칸(머리글이나 숫자)을 누르면 그 달의 주차별 표가 아래에 나옵니다',
-  `<div class="easy-meet-month">`+easyChartTable(axis,counts,'건','월',partial,{head,pick,cell}).replace('class="easy-chart-table"','class="easy-chart-table easy-wide"')+capTable+`</div>`+(axis[pick]?easyMeetingWeekTable(axis[pick])+(typeof cwOwnerGroup==='function'?cwOwnerGroup(axis[pick]):''):''));
+  `<div class="easy-meet-month">`+easyChartTable(axis,counts,'건','월',partial,{head,pick,cell,total:totalLabel}).replace('class="easy-chart-table"','class="easy-chart-table easy-wide easy-has-total"')+capTable.replace('class="easy-chart-table easy-wide easy-tight','class="easy-chart-table easy-wide easy-tight easy-has-total')+`</div>`+(axis[pick]?easyMeetingWeekTable(axis[pick],nav)+(typeof cwOwnerGroup==='function'?cwOwnerGroup(axis[pick],nav):''):''));
 }
 /* 월 머리글을 누르면 그 달로 바꾼다. 화면이 위로 튀지 않게 그 자리 그대로 다시 그린다. */
+/* 아래 표 머리의 「이전 달 · 이번 달 · 다음 달」: 그 달로 바꾸고, 누른 표가 화면 같은 자리에 오게(주차 수가 달라 위 표 높이가 바뀌어도 튀지 않게). */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-easy-meet-nav]');if(!b||b.disabled||!b.dataset.easyMeetNav)return;
+ const block=b.closest('.easy-mw'),owner=!!block&&block.classList.contains('cw-ow-block'),before=block?block.getBoundingClientRect().top:null;
+ EASY_MEET_PICK.key=b.dataset.easyMeetNav;if(typeof cwKeepScroll==='function')cwKeepScroll(render);else render();
+ const again=document.querySelector(owner?'#view .cw-ow-block':'#easyMeetWeeks');if(again&&before!==null)window.scrollBy(0,again.getBoundingClientRect().top-before);});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-easy-meet-pick]');if(!b)return;EASY_MEET_PICK.key=b.dataset.easyMeetPick;if(typeof cwRenderKeep==='function')cwRenderKeep();else render();});
 // 담당자별 실적 맨 아래: 마케팅·소개 미팅 추이(전체 인원 또는 담당자 한 명). 칩을 누르면 이 칸만 바꿔 그린다(화면 위로 튀지 않게).
 const easyPeopleSrcState={who:'전체'};

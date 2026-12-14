@@ -342,10 +342,10 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e
  const again=document.querySelector('#view .cw-ow');if(again&&before!==null){window.scrollBy(0,again.getBoundingClientRect().top-before);const t=again.querySelector('.tblwrap');if(t)t.scrollLeft=left;}
 });
 /* 미팅 현황 · 월별(분기별): 「N월 주차별 미팅」 표 바로 아래 — 위 조건(담당자 · 사업형태 …)을 따른다. */
-function cwOwnerGroup(group){
+function cwOwnerGroup(group,nav=''){
  const cols=cwMonthWeekCols(group.months);if(!cols.length)return '';
  const multi=group.months.length>1;
- return `<div class="easy-mw cw-ow-block"><div class="easy-mw-head"><h4>${esc(group.label)} 담당자별 ${multi?'월별':'주차별'} 미팅 · 마케팅 / 소개</h4><p>줄 = ${multi?'달':'보고 주차(금~목)'}, 칸 = 담당자마다 마케팅 | 소개(용량, 건수) · 아래 = 합계 · 총 합계 · 전체 합산 · 미팅 원장 미팅날짜 기준(담당자 = 미팅 담당) · 주간 현황에도 같은 표가 있습니다</p></div>${cwOwnerWeeks(cols,(DB.ledger||[]).filter(x=>v10Match(x)),`${group.label} 합계`)}</div>`;
+ return `<div class="easy-mw cw-ow-block"><div class="easy-mw-head"><h4>${esc(group.label)} 담당자별 ${multi?'월별':'주차별'} 미팅 · 마케팅 / 소개</h4><p>줄 = ${multi?'달':'보고 주차(금~목)'}, 칸 = 담당자마다 마케팅 | 소개(용량, 건수) · 아래 = 합계 · 총 합계 · 전체 합산 · 미팅 원장 미팅날짜 기준(담당자 = 미팅 담당) · 주간 현황에도 같은 표가 있습니다</p>${nav}</div>${cwOwnerWeeks(cols,(DB.ledger||[]).filter(x=>v10Match(x)),`${group.label} 합계`)}</div>`;
 }
 /* 주간 현황으로 들어올 때(메뉴): 언제나 올해 · 이번 주 · 주차별에서 시작한다(2026-12-14 사용자: "주간 현황에는 기본 세팅이 오늘 것과 이번 주 것 12월 합계를 한 번에").
    다른 화면에서 지난 해를 골라 두었어도(해는 화면끼리 같이 쓴다) 주간 현황은 오늘부터 보인다. 들어온 뒤 조회 바로 다른 해 · 주를 고르는 것은 그대로 된다. */
