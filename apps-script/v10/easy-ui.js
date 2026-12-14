@@ -329,7 +329,7 @@ function easyMeetingMonthlyTable(axis,vals){
  /* 용량 표(머리글 없는 아래 표)도 같은 칸을 누를 수 있고, 고른 칸에 같은 색을 입힌다: 줄마다 k 번째 칸(첫 칸 = 이름). */
  const capTable=easyPlainTable(axis,caps).replace('class="easy-chart-table','class="easy-chart-table easy-wide easy-tight').replace(/<tr>([\s\S]*?)<\/tr>/g,(row,inner)=>{let n=-1;return '<tr>'+inner.replace(/<td>/g,m=>{n++;return n<1||!axis[n-1]?m:`<td${n===pick+1?' class="easy-picked"':''}${cell(axis[n-1],n-1)}>`;})+'</tr>';});
  return v10Panel('월별 미팅 요약','보고 주차 기준 · 건수(전체·마케팅·소개)와 용량·건당 평균을 한 표에 · 건수 줄은 가장 많은 달 1위, 가장 적은 달 최저 표시 · 월 칸(머리글이나 숫자)을 누르면 그 달의 주차별 표가 아래에 나옵니다',
-  `<div class="easy-meet-month">`+easyChartTable(axis,counts,'건','월',partial,{head,pick,cell}).replace('class="easy-chart-table"','class="easy-chart-table easy-wide"')+capTable+`</div>`+(axis[pick]?easyMeetingWeekTable(axis[pick]):''));
+  `<div class="easy-meet-month">`+easyChartTable(axis,counts,'건','월',partial,{head,pick,cell}).replace('class="easy-chart-table"','class="easy-chart-table easy-wide"')+capTable+`</div>`+(axis[pick]?easyMeetingWeekTable(axis[pick])+(typeof cwOwnerGroup==='function'?cwOwnerGroup(axis[pick]):''):''));
 }
 /* 월 머리글을 누르면 그 달로 바꾼다. 화면이 위로 튀지 않게 그 자리 그대로 다시 그린다. */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-easy-meet-pick]');if(!b)return;EASY_MEET_PICK.key=b.dataset.easyMeetPick;if(typeof cwRenderKeep==='function')cwRenderKeep();else render();});
@@ -407,14 +407,15 @@ const EASY_INQUIRY_TARGETS={daily:50,weekly:350,monthly:1516};
 const easyGoalState={mode:store.get('v10_goalMode','week'),weeks:store.get('v10_goalWeeks',{}),goals:store.get('v10_weekGoals',{})};
 const easyPad=n=>String(n).padStart(2,'0');
 function easyIsoWeek(dateText=v10Today()){
+ /* 연간 주차는 weekly.js cwWeekOne 과 같은 기준(1월 5일이 든 주 = 1주차 · 그 주 수요일의 해가 그 주의 해) — 2026-12-14 "이번 주차는 50주차다". 이름은 예전 그대로 둔다. */
  const d=new Date(dateText+'T00:00:00Z'),day=(d.getUTCDay()+6)%7;
- d.setUTCDate(d.getUTCDate()-day+3);
- const first=new Date(Date.UTC(d.getUTCFullYear(),0,4)),firstDay=(first.getUTCDay()+6)%7;
- first.setUTCDate(first.getUTCDate()-firstDay+3);
+ d.setUTCDate(d.getUTCDate()-day+2);
+ const first=new Date(Date.UTC(d.getUTCFullYear(),0,5)),firstDay=(first.getUTCDay()+6)%7;
+ first.setUTCDate(first.getUTCDate()-firstDay+2);
  return Math.max(1,Math.min(52,1+Math.round((d-first)/604800000)));
 }
 function easyWeekRange(year,week){
- const jan4=new Date(Date.UTC(Number(year),0,4)),day=(jan4.getUTCDay()+6)%7;
+ const jan4=new Date(Date.UTC(Number(year),0,5)),day=(jan4.getUTCDay()+6)%7;
  const monday=new Date(jan4);monday.setUTCDate(jan4.getUTCDate()-day+(Number(week)-1)*7);
  const friday=new Date(monday);friday.setUTCDate(monday.getUTCDate()+4);
  const iso=d=>`${d.getUTCFullYear()}-${easyPad(d.getUTCMonth()+1)}-${easyPad(d.getUTCDate())}`;
@@ -915,7 +916,9 @@ function easyInstall(){
  // The main team menu opens on field activity. The consultant subtab opens on
  // inquiry-cohort performance; users can still change the basis afterwards.
  $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-sect]');if(!b)return;if(!DB){e.stopPropagation();e.preventDefault();return;} // menu is drawn before the data arrives
-  if(b.dataset.sect==='owner')state.basis='exec';if(b.dataset.sect==='cons')state.basis='cohort';},true);
+  if(b.dataset.sect==='owner')state.basis='exec';if(b.dataset.sect==='cons')state.basis='cohort';
+  /* 주간 현황 = 언제나 올해 · 이번 주부터(2026-12-14 — weekly.js cwWeeklyDefault) */
+  if(b.dataset.sect==='weekly'&&state.sect!=='weekly'&&typeof cwWeeklyDefault==='function')cwWeeklyDefault();},true);
  document.addEventListener('click',e=>{const b=e.target.closest('[data-easy-preset]');if(b)easyPreset(b.dataset.easyPreset);});
  document.addEventListener('change',e=>{if(e.target.id==='easyQuarter')easyPickQuarter(e.target.value);if(e.target.id==='easyYtd')easyPickYtd(e.target.value);});
  document.addEventListener('change',e=>{if(e.target.id==='easyTeamBasis'){state.basis=e.target.value;render();}});

@@ -373,3 +373,41 @@ html[data-theme="dark"] .ct-badge.up{background:#12543d;color:#d6f0e2}html[data-
 .ct-list-fold>summary{font-weight:700}
 html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{color:#ff9a8f}
 @media print{.ct-flow-head{display:none}.main .ct-matrix .tblwrap table{min-width:0!important}}
+/* 주간 현황 맨 위: 오늘 · 이번 주 · 이번 달 한눈에(2026-12-14 사용자: "오늘 것과 이번 주 것 12월 합계를 한 번에 · 오늘의 매일 문의 목표도 같이") */
+.cw-today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.cw-today-card{min-width:0;background:var(--surface);border:1px solid var(--border);border-top:5px solid var(--metric);border-radius:14px;padding:14px 18px 12px;box-shadow:0 3px 8px #17294803}
+.cw-today-card>header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 4px}
+.cw-today-card>header b{font-size:19px;font-weight:800;color:var(--ink)}.cw-today-card>header span{font-size:13px;color:var(--ink2);white-space:nowrap}
+.cw-today-row{padding:10px 0 9px;border-top:1px solid var(--border)}.cw-today-card>header+.cw-today-row{border-top:0}
+.cw-today-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;font-weight:700;color:var(--ink2)}
+.cw-today-goalnum{font-style:normal;font-size:13.5px;font-weight:700;color:var(--ink2);padding:1px 9px;border-radius:999px;background:var(--plane);border:1px solid var(--border);white-space:nowrap}
+.cw-today-num{display:flex;align-items:baseline;gap:10px;margin-top:3px}
+.cw-today-num b{font-size:27px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}.cw-today-num b small{font-size:15px;font-weight:700;color:var(--ink2);margin-left:2px}
+.cw-today-rate{margin-left:auto;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}.cw-today-rate.live{color:#2364d2}.cw-today-rate.ok{color:#0e6c4c}
+.v10-track.cw-today-track{height:9px;margin-top:6px}.cw-today-track span.live{background:#2364d2}.cw-today-track span.ok{background:#1c9c6b}
+.cw-today-sub{display:block;margin-top:5px;font-size:13.5px;color:var(--ink2);line-height:1.45}.cw-today-sub b{color:var(--ink)}
+.cw-today-foot{margin-top:6px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--metric) 9%,var(--surface));font-size:14px;line-height:1.5;color:var(--ink)}.cw-today-foot b{font-weight:800}
+@media(max-width:1300px){.cw-today{grid-template-columns:1fr}}
+/* 담당자별 주차별 미팅 · 마케팅 / 소개(주간 현황 · 미팅 현황 월별) */
+.main .cw-ow .tblwrap{max-height:none}
+.cw-ow table{width:100%;border-collapse:collapse;table-layout:fixed}
+.main .cw-ow .tblwrap :is(th,td){padding:9px 8px;text-align:center;vertical-align:middle;border-bottom:1px solid color-mix(in srgb,var(--ink2) 14%,var(--surface));white-space:normal}
+.main .cw-ow .tblwrap thead th{background:color-mix(in srgb,var(--ink2) 6%,var(--surface));font-size:15px;font-weight:800;color:var(--ink)}
+.cw-ow thead th small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.cw-ow col.c-name{width:118px}.cw-ow col.c-sum{width:23%}
+.main .cw-ow .tblwrap :is(th,td):first-child{text-align:left;padding-left:16px;font-size:15px;font-weight:800;color:var(--ink)}
+.cw-ow td b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}.cw-ow td>small{font-size:12.5px;color:var(--ink2);margin-left:1px}
+.cw-ow-split{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.cw-ow-split em{font-style:normal;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.cw-ow-split em.mk{background:#e6effc;color:#1849a9}.cw-ow-split em.ref{background:#fbe7f0;color:#a3285f}
+.cw-ow small.cw-ow-sch,.cw-ow small.cw-ow-cap{display:block;margin-top:3px;font-size:12px;color:var(--ink2)}
+.main .cw-ow .tblwrap :is(th,td).on{background:color-mix(in srgb,var(--s1) 8%,var(--surface));box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1)}
+.main .cw-ow .tblwrap thead th.on{color:var(--s1);box-shadow:inset 2px 0 0 var(--s1),inset -2px 0 0 var(--s1),inset 0 2px 0 var(--s1)}
+.main .cw-ow .tblwrap td.future b{color:var(--ink2)}
+.main .cw-ow .tblwrap :is(th,td).cw-ow-sum{background:color-mix(in srgb,var(--s1) 6%,var(--surface));border-left:2px solid color-mix(in srgb,var(--s1) 30%,var(--surface))}
+.main .cw-ow .tblwrap tr.cw-ow-total :is(th,td){background:#1f3f6e!important;color:#fff;border-bottom:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.cw-ow tr.cw-ow-total td b,.cw-ow tr.cw-ow-total th{color:#fff}.cw-ow tr.cw-ow-total td>small,.cw-ow tr.cw-ow-total small.cw-ow-cap,.cw-ow tr.cw-ow-total small.cw-ow-sch{color:#cfe0f8}
+.cw-ow tr.cw-ow-total .cw-ow-split em.mk{background:#2b5aa8;color:#fff}.cw-ow tr.cw-ow-total .cw-ow-split em.ref{background:#9c3a68;color:#fff}
+.easy-mw.cw-ow-block .cw-ow .tblwrap{border:0;border-radius:0;margin:0}
+html[data-theme="dark"] .cw-ow-split em.mk{background:#1d3f7a;color:#dbe7ff}html[data-theme="dark"] .cw-ow-split em.ref{background:#6b2447;color:#ffd9e8}
+.main .cw-ow .tblwrap tr.cw-ow-total td.future b{color:#cfe0f8}

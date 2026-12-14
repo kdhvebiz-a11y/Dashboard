@@ -194,11 +194,12 @@ const goalCls=(rate,live)=>rate===null?'':rate>=100?'ok':live?'live':rate>=70?'w
 const goalBadge=(rate,live)=>rate===null?'':rate>=100?'<span class="gb-badge ok">달성</span>':live?'<span class="gb-badge live">진행 중</span>':'<span class="gb-badge low">미달성</span>';
 function goalBoard(){
  if(v10Scoped())return v10Panel('목표관리','상세 조건이 걸려 있으면 목표를 비교할 수 없습니다.',v10Empty('상단 상세 조건을 초기화하면 부서 전체 목표 달성을 볼 수 있습니다.'));
+ if(typeof cwDailyLoad==='function')cwDailyLoad(); /* 이번 주 전체 문의 = 상담문의 일별 표(받아 오면 다시 그린다) */
  const D=goalBoardData(),ms=[...new Set(selMonths())].sort((a,b)=>a-b).filter(m=>m<=D.nowM);
  const sel=ms.length?ms:[D.nowM],live=D.thisYear&&sel.includes(D.nowM),label=sel.length===1?sel[0]+'월':`${sel[0]}~${sel[sel.length-1]}월`;
  const ytd=D.months.filter(m=>m<=D.nowM),sum=(arr,ix)=>ix.reduce((t,m)=>arr[m-1]===null?t:t+arr[m-1],0);
  // 이번 주: 문의는 월~금, 미팅은 보고 주차 금~목(2026-12-10 — 월별 보고 주차와 같은 기간)
- let wk=null;try{if(D.thisYear&&typeof cwData==='function'){const w=cwThisWeek(D.year),d=cwData(D.year,w);wk={w,range:d.range,inq:d.totals?d.totals.total:null,meet:d.meeting?d.meeting.n:null};}}catch(e){wk=null;}
+ let wk=null;try{if(D.thisYear&&typeof cwData==='function'){const w=cwThisWeek(D.year),d=cwData(D.year,w);wk={w,range:d.range,inq:d.totals?d.totals.total:null,inqSrc:d.totals&&d.totals.src==='daily'?'상담문의 일별 표':'말 시트 주차 표',meet:d.meeting?d.meeting.n:null};}}catch(e){wk=null;}
  const line=(title,act,goal,unit,isLive,note)=>{const rate=goal&&act!==null&&act!==undefined?act/goal*100:null;return `<div class="gb-line"><div class="gb-line-head"><span>${title}</span>${goalBadge(rate,isLive)}</div><div class="gb-line-nums"><b class="${goalCls(rate,isLive)}">${rate===null?'—':d1(rate)+'%'}</b><span><strong>${goalFmt(act,unit)}</strong><small>목표 ${goalFmt(goal,unit)}</small></span></div><div class="v10-track gb-track"><span class="${goalCls(rate,isLive)}" style="width:${rate===null?0:Math.min(rate,100)}%"></span></div>${note?`<small class="gb-note">${note}</small>`:''}</div>`;};
  // 카드 머리: 팀 이름 크게, 그 아래 목표 기준을 한 줄 칩으로(주 350건 · 월 1,516건).
  const card=(team,sub,color,body)=>{const chips=String(sub).split(' · ');return `<article class="gb-card" style="--team:${color}"><header class="gb-head"><h4><i></i>${team}</h4><div class="gb-chips">${chips.map((c,ix)=>`<span class="${ix===0?'gb-chip-what':'gb-chip'}">${esc(c)}</span>`).join('')}</div></header>${body}</article>`;};
@@ -207,7 +208,7 @@ function goalBoard(){
  const annualNote=(r)=>{const g=sum(r.goals,D.months),a=sum(r.acts,ytd);return `연간 목표 ${goalFmt(g,r.unit)} 중 ${g?d1(a/g*100):'—'}%`;};
  const wkLabel=wk?`이번 주 (${wk.w}주)`:'이번 주';
  const cards=`<div class="gb-cards">`
-  +card('마케팅',`전체 문의 · 주 ${i(D.board.marketing.week)}건 · 월 ${i(D.board.marketing.month)}건`,V10.colors[0],(wk?line(wkLabel,wk.inq,D.board.marketing.week,'건',true,`${cwLabel(wk.range.start,wk.range.end)} 월~금 · 말 시트 주차 표`):'')+line(label,sum(mk.acts,sel),sum(mk.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(mk.acts,ytd),sum(mk.goals,ytd),'건',false,annualNote(mk)))
+  +card('마케팅',`전체 문의 · 주 ${i(D.board.marketing.week)}건 · 월 ${i(D.board.marketing.month)}건`,V10.colors[0],(wk?line(wkLabel,wk.inq,D.board.marketing.week,'건',true,`${cwLabel(wk.range.start,wk.range.end)} 월~금 · ${wk.inqSrc}`):'')+line(label,sum(mk.acts,sel),sum(mk.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(mk.acts,ytd),sum(mk.goals,ytd),'건',false,annualNote(mk)))
   +card('컨설팅',`사업주 미팅 · 주 ${i(D.board.consulting.week)}건 · 월 ${i(D.board.consulting.month)}건`,V10.colors[3],(wk?line(wkLabel,wk.meet,D.board.consulting.week,'건',true,`${cwLabel(wk.range.meetStart,wk.range.meetEnd)} 금~목 · 미팅 원장 미팅날짜`):'')+line(label,sum(cs.acts,sel),sum(cs.goals,sel),'건',live)+line(`${D.year}년 누적 (1~${D.nowM}월)`,sum(cs.acts,ytd),sum(cs.goals,ytd),'건',false,annualNote(cs)))
   +card('계약','계약 용량 · 직영·외주·입찰 월 목표',V10.colors[4],line(`${label} 계약 전체`,sum(fa.acts,sel),sum(fa.goals,sel),'kW',live)
     +`<div class="gb-teams">${['직영','외주','입찰'].map(cat=>{const r=R('field-'+cat),g=sum(r.goals,sel),a=sum(r.acts,sel),rate=g?a/g*100:null,yg=sum(r.goals,ytd),ya=sum(r.acts,ytd),yr=yg?ya/yg*100:null;return `<div class="gb-team"><b>${cat}</b><span>${label} <em class="${goalCls(rate,live)}">${rate===null?'—':d1(rate)+'%'}</em><small>${goalFmt(a,'kW')} / ${goalFmt(g,'kW')}</small></span><span>누적 <em class="${goalCls(yr,false)}">${yr===null?'—':d1(yr)+'%'}</em><small>${goalFmt(ya,'kW')} / ${goalFmt(yg,'kW')}</small></span></div>`;}).join('')}</div>`

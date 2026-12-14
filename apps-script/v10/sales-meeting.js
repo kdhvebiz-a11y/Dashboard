@@ -204,10 +204,12 @@ function smParseMeetingReport(rows){
  }
  return {year,week,period,current,count:stated||entries.length,entries,summary:{source:smCountMap(entries,e=>smEntrySource(e.text)),branch:smCountMap(entries,e=>smEntryBranch(e.text)),site:smCountMap(entries,e=>smEntrySite(e.text)),relation:smCountMap(entries,e=>smEntryRelation(e.text)),status:smCountMap(entries,e=>smEntryStatus(e.text))},ready:entries.length>0};
 }
+/* 연간 주차: weekly.js cwWeekOne 과 같은 기준(1월 5일이 든 주 = 1주차 · 그 주 수요일의 해가 그 주의 해).
+   2026-12-14 사용자 "이번 주차는 50주차다"(상담문의 26담당 탭) — 전에는 ISO 주차라 2026년이 한 주 앞서 있었다. 이름은 예전 그대로 둔다. */
 function smIsoWeek(value){
- const date=new Date(`${value}T00:00:00Z`);date.setUTCDate(date.getUTCDate()+4-(date.getUTCDay()||7));
- const yearStart=new Date(Date.UTC(date.getUTCFullYear(),0,1));
- return Math.ceil((((date-yearStart)/86400000)+1)/7);
+ const wed=new Date(`${value}T00:00:00Z`);wed.setUTCDate(wed.getUTCDate()-((wed.getUTCDay()+6)%7)+2);
+ const first=new Date(Date.UTC(wed.getUTCFullYear(),0,5));first.setUTCDate(first.getUTCDate()-((first.getUTCDay()+6)%7)+2);
+ return 1+Math.round((wed-first)/604800000);
 }
 function smMeetingBranch(region){
  const group=regionOf(region);
@@ -238,11 +240,15 @@ function smParseMeetingRows(rows,detail){
  const bounds=detail?.start&&detail?.end?{start:detail.start,end:detail.end}:smPeriodBounds(detail?.period,detail?.year,detail?.month);
  if(!bounds||!rows.length)return {ready:false,entries:[]};
  const week=smIsoWeek(bounds.start),years=new Set([bounds.start.slice(0,4),bounds.end.slice(0,4)]),entries=[];
+ /* 시트 A열 주차가 어느 기준으로 적혔는지(예전 ISO 주차면 2026년은 한 주 앞선다) 시트에서 직접 잰다: 날짜(C열)가 있는 행의 「A열 주차 − 그 날짜의 주차」 중 가장 많은 값.
+    2026-12-14 연간 주차를 시트 기준(1월 5일이 든 주 = 1주차)으로 바꾸면서 — 어느 쪽으로 적혀 있어도 같은 주의 행을 고른다. */
+ const gaps=new Map();rows.forEach(row=>{const d=v10Date(txt(row?.[2])),w=num(txt(row?.[0]));if(d&&w&&years.has(d.slice(0,4))){const g=w-smIsoWeek(d);if(Math.abs(g)<=2)gaps.set(g,(gaps.get(g)||0)+1);}});
+ const shift=[...gaps].sort((a,b)=>b[1]-a[1]||Math.abs(a[0])-Math.abs(b[0]))[0]?.[0]||0;
  rows.forEach(row=>{
   const cell=k=>txt(row?.[k]),date=v10Date(cell(2)),sheetWeek=num(cell(0));
   if(!cell(3))return;
   if(date&&!years.has(date.slice(0,4)))return;
-  const inWeek=sheetWeek?sheetWeek===week:(date&&date>=bounds.start&&date<=bounds.end);
+  const inWeek=sheetWeek?sheetWeek-shift===week:(date&&date>=bounds.start&&date<=bounds.end);
   if(!inWeek)return;
   const text=[3,4,5,6,7,8,9,10,11,12].map(cell).filter(Boolean).join('_');
   // 요약(유입별·지역·설치장소·문의·가망/확정)은 글자 조각이 아니라 열 값으로 센다 — 시트 요약표와 같은 기준(L 유입분류, E 지역, G 사업장, H 문의온 사람, J 미팅가망/미팅일).
