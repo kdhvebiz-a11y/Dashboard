@@ -170,7 +170,8 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 /* 팀별 목표 달성 카드(팀별 실적): 팀 색으로 상자 전체를 두른다 · 달성률 색의 근거를 꼬리표로 적는다(테두리 색 = 팀, 달성률 색 = 달성 정도) */
 .ct-teams-framed{gap:14px}
 .ct-teams-framed .ct-team{border:2px solid var(--team);border-top-width:7px;padding:13px 15px 12px}
-.ct-teams-framed .ct-team.all{background:color-mix(in srgb,var(--team) 6%,var(--surface))}
+/* 부서 전체 칸도 바탕은 다른 팀과 같은 흰색(2026-12-14 사용자: "부서 전체 색상이 왜 녹색이냐 · 나머지와 같이 흰 바탕") — 구분은 테두리 색으로만 */
+.ct-teams-framed .ct-team.all{background:var(--surface)}
 .ct-teams-framed .ct-team h4{font-size:17.5px;margin-bottom:6px;color:var(--ink)}.ct-teams-framed .ct-team h4 i{width:12px;height:12px}
 .ct-teams-framed .ct-team-row+.ct-team-row{border-top:1px solid color-mix(in srgb,var(--team) 35%,var(--border))}
 .ct-teams-framed .ct-team-scope{font-size:13.5px;font-weight:800;color:var(--ink2)}
