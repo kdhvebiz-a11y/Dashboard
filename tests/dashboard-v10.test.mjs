@@ -633,6 +633,9 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
  const cols=[{label:'1주차',sub:'',start:'2026-11-27',end:'2026-12-03'},{label:'2주차',sub:'',start:'2026-12-04',end:'2026-12-10',pick:true}];
  const L=[{date:'2026-11-27',own:'가',src:'마케팅',cap:100},{date:'2026-12-04',own:'가',src:'소개',cap:50},{date:'2026-12-05',own:'나',src:'마케팅',cap:30},{date:'2026-12-03',own:'',src:'마케팅',cap:20},{date:'2026-12-11',own:'가',src:'마케팅',cap:999}];
  const ow=cwOwnerWeeks(cols,L,'12월 합계'),body=ow.split('<tbody>')[1]||'',trs=body.split('<tr').slice(1);
+ const go=cwOwnerWeeks(cols.map((c,k)=>({...c,week:48+k})),L,'12월 합계',{go:true});
+ /* 고르지 않은 달: 가 = 마케팅 5건, 나 = 1건, 다 = 이번 달 0건(그 앞 두 달 안에 미팅이 있던 사람도 줄로 나온다) */
+ const M=k=>({date:'2026-12-0'+(1+k%3),own:'가',src:'마케팅',cap:10}),uneven=cwOwnerWeeks(cols,[...[0,1,2,3,4].map(M),{date:'2026-12-05',own:'나',src:'마케팅',cap:10},{date:'2026-10-20',own:'다',src:'마케팅',cap:10}],'12월 합계');
  /* ⑤ 화면: 주간 현황 = 한눈에 판 + 담당자 표, 미팅 현황 월별 = 주차별 표 아래 담당자 표 */
  state.sect='weekly';CW.unit=null;CW.weeks={};const wk=VIEWS.weekly();
  state.sect='meetExe';CW.unit='month';Object.assign(state,{mode:'month',months:[Number(t.slice(5,7))],quarters:[]});EASY_MEET_PICK.key=null;const me=VIEWS.meetExe();
@@ -640,11 +643,17 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
  return [cwThisWeek(2026)===50||y!==2026,r.start+'~'+r.end,
   daily&&daily.src==='daily'&&daily.total===50&&daily.gs===48&&daily.sp===2,none===null&&future===null,viaMal===null,
   nowPast===0&&nowThis===cwThisWeek(y),afterW===cwThisWeek(y)&&afterU===null,
-  trs.length===3&&trs[0].includes('<th>가</th>')&&trs[1].includes('<th>나</th>')||trs.length===4&&trs[0].includes('<th>가</th>'),
-  ow.includes('<th class="on">2주차')&&body.includes('<em class="mk">마케팅 1</em><em class="ref">소개 1</em>')&&body.includes('class="cw-ow-total"')&&body.includes('미지정')&&!body.includes('999'),
+  /* 스프레드시트 모양: 줄 = 주차 + 합계 · 총 합계 · 전체 합산, 칸 = 담당자마다 마케팅 | 소개, 글 = "100.00 kW, 1건" */
+  trs.length===5&&ow.indexOf('>가</th>')<ow.indexOf('>나</th>')&&ow.indexOf('>나</th>')<ow.indexOf('>미지정</th>')&&ow.split('<th class="cw-ow-sub mk">마케팅</th><th class="cw-ow-sub ref">소개</th>').length===4,
+  trs[0].includes('<td class="mk"><span class="cw-ow-v"><span>100.00 kW,</span> <b>1건</b></span></td>')&&trs[1].startsWith(' class="on"')&&trs[1].includes('<td class="ref"><span class="cw-ow-v"><span>50.00 kW,</span> <b>1건</b>')
+   &&body.includes('<b>150.00 kW, 2건</b>')&&body.includes('<tr class="cw-ow-total"><th colspan="2">전체 합산</th><td colspan="6"><b>200.00 kW, 4건</b>')&&!body.includes('999'),
   wk.includes('class="cw-today"')&&wk.includes('매일 목표 '+i(easyInquiryTargets(y).daily)+'건')&&wk.includes('주 목표 '+i(easyInquiryTargets(y).weekly)+'건')&&wk.includes('월 목표 '+i(easyInquiryTargets(y).monthly)+'건')&&wk.includes('담당자별 미팅 · 주차별 마케팅 / 소개')&&!wk.includes('class="cw-tiles"'),
-  me.includes('담당자별 주차별 미팅 · 마케팅 / 소개')&&me.indexOf('주차별 미팅</h4>')<me.indexOf('담당자별 주차별 미팅'),!/NaN|undefined/.test(wk+me+ow)].join();})()`),
- 'true,2026-12-14~2026-12-18,true,true,true,true,true,true,true,true,true,true','this week = 50 · weekly inquiry from the daily table · today board · owner × week table');
+  me.includes('담당자별 주차별 미팅 · 마케팅 / 소개')&&me.indexOf('주차별 미팅</h4>')<me.indexOf('담당자별 주차별 미팅'),!/NaN|undefined/.test(wk+me+ow),
+  /* 2026-12-14 사용자: "연간 주차별 비교 포함 그 아래 내용은 모두 삭제" · "여기서도 각 주차를 누르면 그 주로" · "담당자별로 마케팅 미팅이 균등하게 진행되는지 보기 위함" */
+  !wk.includes('연간 주차별 비교')&&!wk.includes('참고용 주간 업무 진행사항 시트 갱신')&&wk.indexOf('담당자별 미팅 · 주차별')<wk.indexOf('유입별 주간 문의')&&(!wk.includes('<div class="cw-ow">')||wk.includes('data-cw-ow-week="'))&&!me.includes('data-cw-ow-week'),
+  go.includes('<tr class="on cw-ow-go" data-cw-ow-week="49"')&&go.includes('<tr class="cw-ow-go" data-cw-ow-week="48"')&&go.split('data-cw-ow-week=').length===3,
+  ow.includes('마케팅 미팅 균등 확인')&&ow.includes('담당자 2명')&&ow.includes('마케팅 평균 수준')&&uneven.includes('class="cw-ow-even warn"')&&uneven.includes('▼ 마케팅 평균보다')&&uneven.includes('>다</th>')&&uneven.includes('<b>0건</b>')].join();})()`),
+ 'true,2026-12-14~2026-12-18,true,true,true,true,true,true,true,true,true,true,true,true,true','this week = 50 · weekly inquiry from the daily table · today board · owner × week table');
 assert.ok(html.includes('.ct-read h4{margin:0 0 12px;font-size:19px')&&/\.ct-read-list li\{[^}]*font-size:17px/.test(html)&&/\.ct-read-lags>div\{[^}]*font-size:16px/.test(html)&&html.includes('.ct-read-verdict{margin:0 0 8px;font-size:18px')&&/\.ct-read\{[^}]*word-break:keep-all\}/.test(html),'reading panel letters enlarged (2026-12-14)');
 // 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;
