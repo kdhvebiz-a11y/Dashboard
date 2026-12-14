@@ -442,3 +442,6 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .main .easy-has-total .tblwrap :is(th,td):last-child{background:color-mix(in srgb,#1f3f6e 9%,var(--surface));border-left:2px solid color-mix(in srgb,#1f3f6e 35%,var(--surface));font-weight:800;color:var(--ink)}
 .main .easy-has-total .tblwrap thead th:last-child{background:#1f3f6e;color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .easy-has-total td.easy-total b{font-weight:800}
+
+/* 담당자 표 위 주 넘기기 단추(2026-12-14) — 숫자 줄 맨 앞, 조회 바와 같은 모양 · 조금 작게 */
+.cw-ow-pick{align-items:center}.cw-ow-pick .cw-ow-nav .btn{font-size:13.5px;padding:6px 12px}

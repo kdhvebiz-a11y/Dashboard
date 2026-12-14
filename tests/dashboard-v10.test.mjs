@@ -671,6 +671,11 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
   go.includes('<tr class="on cw-ow-go" data-cw-ow-week="49"')&&go.includes('<tr class="cw-ow-go" data-cw-ow-week="48"')&&go.split('data-cw-ow-week=').length===3,
   ow.includes('마케팅 미팅 균등 확인')&&ow.includes('담당자 2명')&&ow.includes('마케팅 평균 수준')&&uneven.includes('class="cw-ow-even warn"')&&uneven.includes('▼ 마케팅 평균보다')&&uneven.includes('>다</th>')&&uneven.includes('<b>0건</b>')].join();})()`),
  'true,2026-12-14~2026-12-18,true,true,true,true,true,true,true,true,true,true,true,true,true','this week = 50 · weekly inquiry from the daily table · today board · owner × week table');
+// 2026-12-14 사용자: "이쯤에도 이전 주 · 다음 주 버튼" — 담당자 표 바로 위 숫자 줄 맨 앞에 조회 바와 같은 세 단추(따로 이름을 써서 조회 바 처리와 겹치지 않는다).
+assert.equal(run(`(()=>{const y=Number(v10Today().slice(0,4)),w=cwNowWeek(y)||2,h=cwOwnerMonth(y,w,{}),one=cwOwnerMonth(y,1,{}),last=cwOwnerMonth(y,cwWeekCount(y),{});
+ return [h.includes('class="cw-nav cw-ow-nav"')&&h.includes('data-cw-ow-step="-1"')&&h.includes('data-cw-ow-step="1"')&&h.includes('data-cw-ow-now')&&!h.includes('data-cw-step=')&&!h.includes('data-cw-today'),
+  h.indexOf('cw-ow-nav')<h.indexOf('주차 · ')&&(!h.includes('<div class="cw-ow">')||h.indexOf('cw-ow-nav')<h.indexOf('<div class="cw-ow">')),
+  one.includes('data-cw-ow-step="-1" disabled')&&!one.includes('data-cw-ow-step="1" disabled')&&last.includes('data-cw-ow-step="1" disabled'),!/NaN|undefined/.test(h+one+last)].join();})()`),'true,true,true,true','week nav buttons above the owner table');
 assert.ok(html.includes('.ct-read h4{margin:0 0 12px;font-size:19px')&&/\.ct-read-list li\{[^}]*font-size:17px/.test(html)&&/\.ct-read-lags>div\{[^}]*font-size:16px/.test(html)&&html.includes('.ct-read-verdict{margin:0 0 8px;font-size:18px')&&/\.ct-read\{[^}]*word-break:keep-all\}/.test(html),'reading panel letters enlarged (2026-12-14)');
 // 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;

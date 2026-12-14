@@ -332,17 +332,23 @@ function cwOwnerMonth(year,week,info={}){
  const rm=cwReportMonths(year)[week-1];if(!rm)return '';
  const m=rm.month,r=cwRange(year,week),cols=cwMonthWeekCols([m],r.meetStart);if(!cols.length)return '';
  const mt=info.meeting,tot=info.totals,biz=info.biz,link=info.link,now=week===cwNowWeek(year);
- const strip=mt?`<div class="cw-day-pick cw-wide-pick cw-ow-pick" role="status"><b>${week}주차 · ${cwLabel(r.meetStart,r.meetEnd)} (금~목) · ${m}월 ${rm.nth}주차${now?' · 이번 주':''}</b>`
-  +`<span>미팅 <strong>${i(mt.n)}</strong>건</span><span><i class="easy-key" style="background:${EASY_SRC.마케팅}"></i>마케팅 <strong>${cwShow(mt.marketing.n,'')}</strong>건</span><span><i class="easy-key" style="background:${EASY_SRC.소개}"></i>소개 <strong>${cwShow(mt.referral.n,'')}</strong>건</span>`
-  +`<span class="chg">미팅 용량 ${esc(cwShow(mt.cap,' kW'))}${mt.n&&mt.cap?` · 건당 ${d1(mt.cap/mt.n)} kW`:''}${mt.scheduled?` · 예정 ${i(mt.scheduled)}건 포함`:''} · 문의(${cwLabel(r.start,r.end)}) 전체 ${cwShow(tot?tot.total:null)} · 발전사업 ${cwShow(biz?biz.all.total:null)}${link&&cwKnown(link.link)?` · 이어진 미팅 ${i(link.link)}건`:''}</span></div>`:'';
+ /* 표 바로 위에서도 주를 넘긴다(2026-12-14 사용자: "이쯤에도 이전 주 · 다음 주 버튼") — 위 조회 바까지 올라가지 않게. 누른 뒤에도 이 줄이 화면의 같은 자리에 온다. */
+ const count=cwWeekCount(year),nav=`<span class="cw-nav cw-ow-nav" role="group" aria-label="주차 이동"><button class="btn cw-step" type="button" data-cw-ow-step="-1" ${week===1?'disabled':''}>◀ 이전 주</button><button class="btn cw-now${now?' on':''}" type="button" data-cw-ow-now ${now?'aria-current="true"':''}>이번 주</button><button class="btn cw-step" type="button" data-cw-ow-step="1" ${week===count?'disabled':''}>다음 주 ▶</button></span>`;
+ const strip=`<div class="cw-day-pick cw-wide-pick cw-ow-pick" role="status">${nav}<b>${week}주차 · ${cwLabel(r.meetStart,r.meetEnd)} (금~목) · ${m}월 ${rm.nth}주차${now?' · 이번 주':''}</b>`
+  +(mt?`<span>미팅 <strong>${i(mt.n)}</strong>건</span><span><i class="easy-key" style="background:${EASY_SRC.마케팅}"></i>마케팅 <strong>${cwShow(mt.marketing.n,'')}</strong>건</span><span><i class="easy-key" style="background:${EASY_SRC.소개}"></i>소개 <strong>${cwShow(mt.referral.n,'')}</strong>건</span>`
+  +`<span class="chg">미팅 용량 ${esc(cwShow(mt.cap,' kW'))}${mt.n&&mt.cap?` · 건당 ${d1(mt.cap/mt.n)} kW`:''}${mt.scheduled?` · 예정 ${i(mt.scheduled)}건 포함`:''} · 문의(${cwLabel(r.start,r.end)}) 전체 ${cwShow(tot?tot.total:null)} · 발전사업 ${cwShow(biz?biz.all.total:null)}${link&&cwKnown(link.link)?` · 이어진 미팅 ${i(link.link)}건`:''}</span>`:'')+`</div>`;
  return v10Panel(`${m}월 담당자별 미팅 · 주차별 마케팅 / 소개`,`${year}년 ${m}월 보고 주차(금~목) · 미팅 원장 미팅날짜 · 담당자 = 미팅 담당 · 줄 = 주차, 칸 = 담당자마다 마케팅 | 소개(용량, 건수) · 아래 = 합계 · 총 합계(담당자 월별 실적) · 전체 합산 · 주차 줄을 누르면 주간 현황이 그 주로 바뀝니다 · 파란 줄 = 고른 주`,strip+cwOwnerWeeks(cols,DB.ledger,`${m}월 합계`,{go:true}));
 }
 /* 담당자 표의 주차 칸 누르기: 그 주로 바꾸고, 다시 그린 뒤에도 이 표가 화면의 같은 자리에 오게 스크롤을 맞춘다(위에 숫자 칸이 생기거나 없어져도 튀지 않게). */
-if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-ow-week]');if(!b)return;
- const year=Number(DB.year),w=Number(b.getAttribute('data-cw-ow-week'));if(!(w>=1&&w<=cwWeekCount(year)))return;
- const box=b.closest('.cw-ow'),before=box?box.getBoundingClientRect().top:null,left=box?.querySelector('.tblwrap')?.scrollLeft||0;
- CW.weeks[year]=w;render();
- const again=document.querySelector('#view .cw-ow');if(again&&before!==null){window.scrollBy(0,again.getBoundingClientRect().top-before);const t=again.querySelector('.tblwrap');if(t)t.scrollLeft=left;}
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-ow-week],[data-cw-ow-step],[data-cw-ow-now]');if(!b||b.disabled)return;
+ const year=Number(DB.year),now=b.hasAttribute('data-cw-ow-now'),w=now?0:b.hasAttribute('data-cw-ow-step')?cwSelected(year)+Number(b.getAttribute('data-cw-ow-step')):Number(b.getAttribute('data-cw-ow-week'));
+ if(!now&&!(w>=1&&w<=cwWeekCount(year)))return;
+ /* 이전 · 이번 · 다음 주 단추는 그 단추 줄을, 표의 주차 줄은 표를 같은 자리에 둔다. */
+ const sel=b.closest('.cw-ow-pick')?'.cw-ow-pick':'.cw-ow',box=b.closest(sel),before=box?box.getBoundingClientRect().top:null,left=document.querySelector('#view .cw-ow .tblwrap')?.scrollLeft||0;
+ if(now){const cy=Number(v10Today().slice(0,4));if(year!==cy&&v10Years().includes(cy))cwGoYear(cy);delete CW.weeks[year];delete CW.weeks[cy];}else CW.weeks[year]=w;
+ render();
+ const again=document.querySelector('#view '+sel);if(again&&before!==null)window.scrollBy(0,again.getBoundingClientRect().top-before);
+ const tw=document.querySelector('#view .cw-ow .tblwrap');if(tw)tw.scrollLeft=left;
 });
 /* 미팅 현황 · 월별(분기별): 「N월 주차별 미팅」 표 바로 아래 — 위 조건(담당자 · 사업형태 …)을 따른다. */
 function cwOwnerGroup(group,nav=''){
