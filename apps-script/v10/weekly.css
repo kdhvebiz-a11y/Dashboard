@@ -172,17 +172,25 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 @media(max-width:1780px){.ct-watch{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* 팀별 목표 달성 카드(팀별 실적): 팀 색으로 상자 전체를 두른다 · 달성률 색의 근거를 꼬리표로 적는다(테두리 색 = 팀, 달성률 색 = 달성 정도) */
 .ct-teams-framed{gap:14px}
-.ct-teams-framed .ct-team{border:2px solid var(--team);border-top-width:7px;padding:13px 15px 12px}
+.ct-teams-framed .ct-team{border:2px solid var(--team);border-top-width:7px;padding:16px 18px 15px}
 /* 부서 전체 칸도 바탕은 다른 팀과 같은 흰색(2026-12-14 사용자: "부서 전체 색상이 왜 녹색이냐 · 나머지와 같이 흰 바탕") — 구분은 테두리 색으로만 */
 .ct-teams-framed .ct-team.all{background:var(--surface)}
-.ct-teams-framed .ct-team h4{font-size:17.5px;margin-bottom:6px;color:var(--ink)}.ct-teams-framed .ct-team h4 i{width:12px;height:12px}
+/* 2026-12-14 사용자(목표 카드에 빨간 상자): "여기 박스 안에 글자 좀 크게 해라" — 팀 이름 17.5→22 · 기간 13.5→16.5 · 칸 이름 11.5→14.5 · 목표 · 달성 19→26 · 달성률 22→30 · 꼬리표 11.5→14.
+   숫자 크기는 카드 너비에 맞춘다(cqw — 좁은 화면에서 109.5MW 가 칸을 넘지 않게). 1500px 아래에서는 카드를 두 줄(2 × 2)로 놓아 카드가 좁아지지 않게 한다. */
+.ct-teams-framed .ct-team{container-type:inline-size}
+.ct-teams-framed .ct-team h4{font-size:22px;margin-bottom:10px;color:var(--ink)}.ct-teams-framed .ct-team h4 i{width:14px;height:14px}
+.ct-teams-framed .ct-team-row{padding:10px 0}.ct-teams-framed .ct-team-nums{gap:8px}
+.ct-teams-framed .ct-team-nums small{font-size:clamp(11.5px,4.3cqw,14.5px);color:var(--ink2);white-space:nowrap}.ct-teams-framed .ct-team-nums b{font-size:clamp(16px,6.5cqw,22px);white-space:nowrap;letter-spacing:-.3px}
+.ct-teams-framed .ct-team-row.big .ct-team-nums b{font-size:clamp(18px,7.7cqw,26px)}.ct-teams-framed .ct-team-row.big .ct-rate b{font-size:clamp(21px,8.9cqw,30px)}
+.ct-teams-framed .ct-rate-tag{font-size:clamp(11.5px,4.1cqw,14px);padding:2px 11px;margin-top:6px}.ct-teams-framed .ct-team-track{height:10px;margin-top:10px}
+@media(max-width:1500px){.ct-teams-framed{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.ct-teams-framed{grid-template-columns:1fr}}
 .ct-teams-framed .ct-team-row+.ct-team-row{border-top:1px solid color-mix(in srgb,var(--team) 35%,var(--border))}
-.ct-teams-framed .ct-team-scope{font-size:13.5px;font-weight:800;color:var(--ink2)}
+.ct-teams-framed .ct-team-scope{font-size:16.5px;font-weight:800;color:var(--ink2);margin-bottom:6px}
 .ct-teams-framed .ct-team-nums{align-items:start}
 .ct-rate-tag{display:inline-block;margin-top:4px;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:800;line-height:1.6;white-space:nowrap;font-style:normal}
 .ct-rate-tag.ok{background:#dcf3e8;color:#0e6c4c}.ct-rate-tag.warm{background:#fdefc9;color:#8a5a00}.ct-rate-tag.low{background:#fbe0dc;color:#b03325}
-.ct-rate-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;font-size:13.5px;color:var(--ink2)}
-.ct-rate-legend b{font-weight:800;color:var(--ink)}.ct-rate-legend .ct-rate-tag{margin-top:0;font-size:12.5px;padding:2px 11px}
+.ct-rate-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;font-size:15px;color:var(--ink2)}
+.ct-rate-legend b{font-weight:800;color:var(--ink)}.ct-rate-legend .ct-rate-tag{margin-top:0;font-size:14px;padding:2px 11px}
 .ct-rate-legend em{font-style:normal;color:var(--muted);margin-left:8px;padding-left:12px;border-left:1px solid var(--border)}
 /* 한눈에(맨 위): 결론 한 줄 + 해마다 쌓은 막대 + 고른 해의 구성 표 */
 .ct-head{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:8px 34px;align-items:end}
@@ -194,7 +202,8 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 .ct-head-notes{margin:0;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15.5px;color:var(--ink2)}.ct-head-notes b{color:var(--ink);font-weight:800}
 .ct-stack{display:flex;align-items:flex-end;justify-content:space-around;gap:12px;padding:6px 6px 0}
 .ct-stack-col{flex:1 1 0;max-width:170px;min-width:0;display:flex;flex-direction:column;text-align:center;border-radius:10px;padding:8px 10px 8px}
-.ct-stack-col[data-ct-go]{cursor:pointer}.ct-stack-col[data-ct-go]:hover{background:color-mix(in srgb,var(--s1) 6%,transparent)}
+.ct-stack-col:is([data-ct-go],[data-ct-head]){cursor:pointer}.ct-stack-col:is([data-ct-go],[data-ct-head]):hover{background:color-mix(in srgb,var(--s1) 6%,transparent)}
+.ct-stack-legend-head b{color:var(--s1);font-size:1.12em}
 .ct-stack-col.on{background:color-mix(in srgb,var(--s1) 10%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--s1) 45%,var(--surface))}
 .ct-stack-top b{display:block;font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.ct-stack-top small{display:block;font-size:12.5px;color:var(--muted);margin:1px 0 7px}.ct-stack-top small em{font-style:normal;font-weight:700}
 .ct-stack-bar{display:flex;flex-direction:column-reverse;border-radius:6px 6px 0 0;overflow:hidden;border-bottom:2px solid color-mix(in srgb,var(--ink2) 45%,var(--surface))}
