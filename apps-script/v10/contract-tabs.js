@@ -37,7 +37,7 @@ const ctLeadAvail=y=>{const rows=ctYearRows(y),map=CT.cache.lead||(CT.cache.lead
 const ctLeadSeries=()=>CT_LEAD.map(([name,color])=>({name,color,test:r=>ctLead(r)===name,avail:ctLeadAvail}));
 const CT_KINDS={
  all:{sect:'contract',noun:'전체',title:'전체 수주',of:()=>'전체',sub:null},
- team:{sect:'contractTeam',noun:'팀',title:'팀별 계약 실적',lead:'직영 · 외주 · 입찰 파트별 계약입니다. 큰 흐름 → 팀별 사업 → 유입(마케팅 · 소개) → 담당자 차례로 봅니다. 2022년은 팀을 나눈 자료가 없습니다.',of:ctTeamName,sub:ctBizName},
+ team:{sect:'contractTeam',noun:'팀',title:'팀별 계약 실적',lead:'직영 · 외주 · 입찰 파트별 계약입니다. 큰 흐름 → 팀별 흐름 → 유입(마케팅 · 소개) → 담당자 차례로 봅니다. 팀별 사업은 「사업형태별 실적」에서 파트를 골라 봅니다. 2022년은 팀을 나눈 자료가 없습니다.',of:ctTeamName,sub:ctBizName},
  src:{sect:'contractTeam',noun:'유입',title:'유입별 계약',of:ctSrcName,sub:null},
  biz:{sect:'contractBiz',noun:'사업',title:'사업형태별 계약 실적',lead:'계약 파일의 시트(사업)별 계약입니다. 큰 흐름 → 사업별 추세 → 팀별로 골라 보기 차례로 봅니다. 건물지원사업 = 기타(Z) 시트.',of:ctBizName,sub:null}
 };
@@ -310,16 +310,16 @@ function ctTabView(kind){
  const grid=unit==='month'||unit==='quarter'?ctFold(`${kind}-grid`,`연도 × ${unit==='quarter'?'분기':'월'} 표 보기 · 해마다 같은 ${unit==='quarter'?'분기를':'달을'} 위아래로 견줍니다`,ctGrid(kind,unit)):'';
  const none=name=>`${name==='전체'?'':name+' '}계약 없음`,small='작은 사업은 칩으로 골라 보면 크게 보입니다';
  if(kind==='team'){
-  /* 팀별 실적: 큰 흐름(팀별 추세 · 팀별 흐름) → 각 팀은 어떤 사업을 했나(묶음 ①) → 어디서 들어온 계약인가(묶음 ② 마케팅 · 소개) → 누가 했나(담당자).
-     파트 단추는 세 군데에 있지만 같이 움직인다(ctScope 'team'). 주차 단위에는 묶음 없이 표만.
-     2026-12-11 사용자: "딱 이 제목처럼 이 목적에 맞으면 · 큰 틀에서 사업의 변화 · 추이 · 각 팀별로는 어떻게 되지? 이런 걸 보여주면 됨" */
+  /* 팀별 실적: 큰 흐름(한눈에 · 팀별 추세) → 묶음 ① 팀별 흐름(위) + 기간 × 팀 표(아래 — 그 백데이터) → 묶음 ② 어디서 들어온 계약인가(마케팅 · 소개) → 누가 했나(담당자).
+     2026-12-11 사용자: "딱 이 제목처럼 이 목적에 맞으면 · 큰 틀에서 사업의 변화 · 추이 · 각 팀별로는 어떻게 되지?"
+     2026-12-14 사용자: "팀별 실적에서 전체 · 사업별 월 흐름은 필요한가 · 사업형태별 실적에도 같은 게 있고 카테고리도 없애는 게 맞지 않나"
+     → 사업별 흐름 그래프와 그 파트 단추(전체 · 직영 · 외주 · 입찰 · 마케팅 · 소개)는 이 탭에서 뺐다. 같은 그래프가 사업형태별 실적에 있고 거기서 파트를 골라 본다.
+       기간 × 팀 표는 팀별 흐름 그래프의 백데이터로 붙인다(팀 아래 사업 줄 · 직영 아래 마케팅 · 소개 줄은 그대로).
+     파트 단추(전체 · 직영 · 외주 · 입찰)는 유입 묶음 · 담당자 표 두 군데에 있고 같이 움직인다(ctScope 'team'). 주차 단위에는 묶음 없이 표만. */
   const flow=ctFlow(kind,C,`${K.noun}별 ${word} 흐름`,week?flowSub:`${ctSpan()} 연속 · 계약 원장 보고 월 기준 · 팀 구분이 없는 해는 비움 · 마케팅 · 소개 칩 = 직영 계약의 유입(누르면 그 선만)`,{extra:ctLeadSeries(),extraLabel:'직영 유입'});
-  let mid=ctMatrix(kind,C,tableTitle,tableSub),src='';
+  let mid=flow+ctMatrix(kind,C,tableTitle,tableSub),src='';
   if(!week){
-   const F=ctScope('team',true),S=F.S;
-   const chart=ctFlow('biz',C,`${S.name} · 사업별 ${word} 흐름`,`${S.what} 사업(시트)별로 · ${ctSpan()} 연속 · ${small} · 흐린 칩 = 계약이 없는 사업${S.gap?' · '+S.gap:''}`,
-    {filter:S.filter,total:S.total,pickKey:`biz@${S.name}`,every:ctGroups('biz'),noneTitle:none(S.name),height:300,need:S.need});
-   mid=ctBundle('','파트별 × 사업별 계약',F.bar,chart,ctMatrix(kind,C,tableTitle,tableSub+' · 직영 아래 마케팅 · 소개 = 유입으로 나눈 것 · 파란 줄 = 위에서 고른 파트',{mark:S.name,lead:true}));
+   mid=ctBundle('','팀별 계약 흐름','',flow,ctMatrix(kind,C,tableTitle,tableSub+' · 직영 아래 마케팅 · 소개 = 유입으로 나눈 것',{lead:true}))+grid;
    const R=ctScope('team',false),T=R.S;
    const srcChart=ctFlow('src',C,`${T.name} 계약 유입 ${word} 흐름 · 마케팅 / 소개`,`${T.what} 유입(마케팅 · 소개 · 외주영업)으로 · ${ctSpan()} 연속 · 마케팅에는 2025년까지 파일의 「그 외」가 들어 있습니다 · 유입 칸이 없던 해는 비움`,
     {filter:T.filter,total:T.total,pickKey:`src@${T.name}`,height:300,need:T.need});
@@ -327,7 +327,7 @@ function ctTabView(kind){
   }
   const O=ctScope('team',false),mine=O.S.filter?a.rows.filter(O.S.filter):a.rows;
   const owner=v10Panel(`미팅 담당자별 계약${O.all?'':' · '+O.S.name}`,`${P.label} · 원본 N열 담당자(미팅) · 용량 큰 순`,O.bar+(mine.length?v10Table(['담당자','용량','건수','공사금액'],contractGroup(mine,'owner',{by:'capacity'})):v10Empty(`${P.label}에 ${O.S.name} 계약이 없습니다.`)));
-  return lead+flow+grid+mid+src+owner;
+  return lead+mid+src+owner;
  }
  /* 사업형태별 실적: 큰 흐름(사업별 추세) → 묶음(사업별 흐름 + 기간 × 사업 표 — 파트를 고르면 그 팀의 것만) → 사업형태별 계약(같은 파트 · 용량 큰 순). 겹치는 표는 접어 둔다. */
  const L=ctScope('biz',false),listed=L.S.filter?a.rows.filter(L.S.filter):a.rows;
