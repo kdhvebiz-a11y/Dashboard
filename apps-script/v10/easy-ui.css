@@ -292,26 +292,28 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 .gb-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 20px}
 .gb-card{background:var(--surface);border:1px solid var(--border);border-top:6px solid var(--team);border-radius:16px;padding:16px 18px 10px}
 .gb-head{margin:0 0 4px}
-.gb-card h4{margin:0 0 8px;font-size:22px;display:flex;align-items:center;gap:9px}.gb-card h4 i{width:13px;height:13px;border-radius:4px;background:var(--team)}
+/* 2026-12-14 사용자: 목표관리 맨 위 카드 "글자가 너무 커서 보기가 별로 · 큰 건 너무 크고 작은 건 너무 작다 · 전반적으로 적정 수준으로"
+   → 큰 글자는 줄이고(달성률 40→31 · 팀 이름 22→20) 작은 글자는 키웠다(목표 13.5→15 · 설명 12.5→14 · 팀 줄의 작은 글자 12→14). 가장 큰 것 : 가장 작은 것 = 3.2배 → 2.2배. */
+.gb-card h4{margin:0 0 8px;font-size:20px;display:flex;align-items:center;gap:9px}.gb-card h4 i{width:13px;height:13px;border-radius:4px;background:var(--team)}
 .gb-chips{display:flex;flex-wrap:wrap;gap:6px}
-.gb-chip,.gb-chip-what{display:inline-block;padding:4px 11px;border-radius:999px;font-size:13.5px;font-weight:700;line-height:1.2}
+.gb-chip,.gb-chip-what{display:inline-block;padding:4px 11px;border-radius:999px;font-size:14px;font-weight:700;line-height:1.2}
 .gb-chip-what{background:var(--team);color:#fff}
 .gb-chip{background:var(--plane);color:var(--ink2);border:1px solid var(--border)}
 .gb-line{padding:14px 0 12px}.gb-line+.gb-line,.gb-teams+.gb-line{border-top:1px solid var(--border)}
-.gb-line-head{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:800;color:var(--ink2)}
-.gb-line-nums{display:flex;align-items:center;gap:14px;margin-top:6px}
-.gb-line-nums b{font-size:40px;line-height:1;letter-spacing:-.01em;min-width:3.2ch}
+.gb-line-head{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:800;color:var(--ink2)}
+.gb-line-nums{display:flex;align-items:center;gap:16px;margin-top:8px}
+.gb-line-nums b{font-size:31px;line-height:1.05;letter-spacing:-.01em;min-width:3.4ch}
 .gb-line-nums span{display:flex;flex-direction:column;gap:2px}
-.gb-line-nums strong{font-size:20px;font-weight:800;line-height:1.1}
-.gb-line-nums small{font-weight:600;color:var(--muted);font-size:13.5px}
-.gb-track{margin-top:10px;height:12px;border-radius:7px}.gb-note{display:block;margin-top:5px;color:var(--muted);font-size:12.5px;font-weight:500}
+.gb-line-nums strong{font-size:20px;font-weight:800;line-height:1.15}
+.gb-line-nums small{font-weight:600;color:var(--ink2);font-size:15px}
+.gb-track{margin-top:10px;height:10px;border-radius:6px}.gb-note{display:block;margin-top:6px;color:var(--ink2);font-size:14px;font-weight:500}
 .gb-line-nums b.ok,.gb-team em.ok{color:#0e6c4c}.gb-line-nums b.warm,.gb-team em.warm{color:#a86b00}.gb-line-nums b.low,.gb-team em.low{color:#c0392b}.gb-line-nums b.live,.gb-team em.live{color:#2364d2}
 .gb-track span.ok{background:#1c9c6b}.gb-track span.warm{background:#e0a21b}.gb-track span.low{background:#e0584a}.gb-track span.live{background:#2364d2}
-.gb-badge{font-size:13px;font-weight:800;padding:4px 12px;border-radius:999px}
+.gb-badge{font-size:14px;font-weight:800;padding:4px 12px;border-radius:999px}
 .gb-badge.ok{background:#e3f5ec;color:#0e6c4c}.gb-badge.low{background:#fdecea;color:#b3261e}.gb-badge.live{background:#e8f0fe;color:#1849a9}
 .gb-teams{display:grid;gap:6px;padding:8px 0 10px}
-.gb-team{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center;font-size:13.5px;padding:8px 10px;border-radius:10px;background:var(--plane)}
-.gb-team b{font-size:16px}.gb-team span{display:flex;flex-direction:column;color:var(--muted)}.gb-team em{font-style:normal;font-weight:800;font-size:20px;color:var(--ink)}.gb-team small{font-size:12px}
+.gb-team{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center;font-size:14.5px;padding:9px 12px;border-radius:10px;background:var(--plane)}
+.gb-team b{font-size:17px}.gb-team span{display:flex;flex-direction:column;gap:1px;color:var(--ink2)}.gb-team em{font-style:normal;font-weight:800;font-size:20px;color:var(--ink)}.gb-team small{font-size:14px}
 .gb-table td.ct-cell.live{background:#e8f0fe}.gb-table td.ct-cell.live em{color:#1849a9}
 .gb-table td.ct-cell.future b{color:var(--muted)}
 .main .gb-table .tblwrap th:nth-child(2),.main .gb-table .tblwrap td:nth-child(2){width:72px;text-align:center;white-space:nowrap;font-weight:700}
@@ -321,7 +323,8 @@ html[data-theme="dark"] .easy-max,html[data-theme="dark"] .main .easy-chart-tabl
 .gb-table th.gb-now{color:#2364d2}
 .gb-basis{margin:-6px 0 14px}
 @media(max-width:1100px){.gb-cards{grid-template-columns:1fr}}
-.gb-table td.ct-cell .gb-hit{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.gb-table td.ct-cell .gb-hit{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.gb-table td.ct-cell small{font-size:12.5px}.gb-table td.ct-cell em{font-size:13.5px}
 .main .gb-table .tblwrap th:last-child,.main .gb-table .tblwrap td:last-child{width:104px}
 
 /* 실적발표 — 막대 위 달성률 */

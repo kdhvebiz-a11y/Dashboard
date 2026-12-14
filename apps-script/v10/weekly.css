@@ -225,6 +225,9 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 @media(max-width:1180px){.ct-head{grid-template-columns:1fr}}
 @media print{.ct-stack-col.on{box-shadow:none}}
 /* 접어 둔 표(겹치는 표): 누를 수 있는 한 줄로 */
+/* 묶음 안의 접어 둔 백데이터: 묶음 테두리 색을 따르고, 펼치면 표가 상자 안에 그대로 */
+.easy-details.ct-fold.ct-bundle-fold{margin:12px 0 0;border-color:color-mix(in srgb,var(--s1) 38%,var(--surface))}.easy-details.ct-bundle-fold>summary{font-size:16px;color:var(--s1)}
+.ct-bundle .ct-bundle-fold .ct-bundle-part>.v10-panel{border:0;padding:0}.ct-bundle-fold .ct-bundle-tag{display:none}
 .easy-details.ct-fold{padding:12px 18px}.easy-details.ct-fold>summary{font-size:15px;font-weight:700;color:var(--ink)}.easy-details.ct-fold>summary::marker{color:var(--s1)}
 /* 한 묶음: 사업별 흐름 그래프(위) + 그 백데이터 표(아래). 파란 틀 · 옅은 바탕 · 머리글 · 꼬리표로 누가 봐도 한 덩어리로 보이게 한다 */
 .ct-bundle{position:relative;margin:28px 0 26px;padding:18px 16px 16px;border:2px solid color-mix(in srgb,var(--s1) 60%,var(--surface));border-radius:20px;background:color-mix(in srgb,var(--s1) 8%,var(--plane));box-shadow:0 2px 14px color-mix(in srgb,var(--s1) 10%,transparent)}
