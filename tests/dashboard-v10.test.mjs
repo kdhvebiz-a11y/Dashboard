@@ -618,6 +618,11 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepH=CT
   pickTeam.includes('class="cw-wide-hit" data-ct-head="'+old+'"')||pickTeam.includes('data-ct-head="'+old+'"'),
   /* 월 단위: 흐름 그래프의 옛 달은 그대로 누를 수 없다 */
   month.includes('data-cw-dead')&&!/<rect class="cw-wide-hit[^"]*" data-ct-head/.test(month),!/NaN|undefined/.test(base+pick+pickOpen)].join();})()`).replace('none','true,true,true,true,true,true,true'),'true,true,true,true,true,true,true','sheet table unfolded · old years can be picked from the flow chart and trend table');
+// 2026-12-14 사용자: 사업 분류별 계약 "칸 간격 맞추고 · 건수 · 건수 비중 / 계약 용량 · 용량 비중을 색으로 구분" — 두 줄 머리글(건수 | 계약 용량 묶음) · 칸 너비 고정 · 미기재는 금액 옆 한 줄.
+assert.equal(run(`(()=>{const y=Number(DB.year),rows=ctYearRows(y),h=contractSheetTable(rows);if(!h)return 'none';
+ return [h.includes('<colgroup><col class="c-name"><col class="c-bar"><col class="c-v"><col class="c-p"><col class="c-v"><col class="c-p"><col class="c-money"></colgroup>'),
+  h.includes('<th colspan="2" class="g-n gs">건수</th><th colspan="2" class="g-cap gs">계약 용량</th>')&&h.includes('<th class="g-n gs">건수</th><th class="g-n">비중</th><th class="g-cap gs">용량</th><th class="g-cap">비중</th>'),
+  !h.includes('<br><small>미기재')&&(h.split('<tr>').length-3)===h.split('<td class="g-n gs v">').length-1].join();})()`).replace('none','true,true,true'),'true,true,true','sheet table: grouped, colored columns with fixed widths');
 // 2026-12-14 사용자: "이번 주차는 50주차다 · 전체 주간 문의 확인 · 주간 현황에는 기본 세팅이 오늘 것과 이번 주 것 12월 합계를 한 번에 · 오늘의 매일 문의 목표도 · 담당자들 월별 미팅 실적도 ·
 // 미팅 현황에서 1, 2, 3, 4주차에 각 담당자별 주차별 마케팅 소개도 같이 보여 주게 추가하고 그것을 주간 현황에 끌고 가라"
 assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(n).padStart(2,'0');

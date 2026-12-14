@@ -421,3 +421,18 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .cw-ow-even>em{margin-left:auto;font-style:normal;font-weight:800;font-size:14px;padding:2px 11px;border-radius:999px;background:#dcf3e8;color:#0e6c4c}.cw-ow-even.warn>em{background:#fdefc9;color:#8a5a00}
 .cw-ow small.cw-ow-bal{display:table;margin:4px auto 0;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,255,255,.92)}
 .cw-ow small.cw-ow-bal.even{color:#3d4a59}.cw-ow small.cw-ow-bal.more{color:#1849a9}.cw-ow small.cw-ow-bal.less{color:#b35c00}
+/* 사업 분류별 계약 표(2026-12-14 사용자: "칸 간격 맞추고 · 건수 · 비중 / 계약 용량 · 비중을 색으로 구분") */
+.ct-sheet table{width:100%;table-layout:fixed;border-collapse:collapse}
+.ct-sheet col.c-name{width:25%}.ct-sheet col.c-bar{width:21%}.ct-sheet col.c-v{width:10%}.ct-sheet col.c-p{width:8%}.ct-sheet col.c-money{width:18%}
+.main .ct-sheet :is(th,td){padding:10px 10px;line-height:1.35;vertical-align:middle;text-align:center;white-space:nowrap}
+.main .ct-sheet td.ct-sh-name{text-align:left;overflow:hidden;text-overflow:ellipsis}
+.main .ct-sheet thead th{font-size:14px;font-weight:800;color:var(--ink)}
+.main .ct-sheet thead tr+tr th{font-size:13px;font-weight:700;color:var(--ink2);padding:6px 10px}
+.main .ct-sheet :is(th,td).g-n{background:color-mix(in srgb,#2f6fde 7%,var(--surface))}.main .ct-sheet thead th.g-n{background:#e3edfc;color:#1849a9}
+.main .ct-sheet :is(th,td).g-cap{background:color-mix(in srgb,#1c9c6b 7%,var(--surface))}.main .ct-sheet thead th.g-cap{background:#dcf3e8;color:#0e6c4c}
+.main .ct-sheet :is(th,td).g-n.gs{border-left:2px solid color-mix(in srgb,#2f6fde 35%,var(--surface))}.main .ct-sheet :is(th,td).g-cap.gs{border-left:2px solid color-mix(in srgb,#1c9c6b 40%,var(--surface))}
+.main .ct-sheet :is(th,td).ct-sh-money{border-left:2px solid color-mix(in srgb,var(--ink2) 25%,var(--surface))}
+.main .ct-sheet td.v b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}.main .ct-sheet td.p{font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.main .ct-sheet td.ct-sh-money{font-variant-numeric:tabular-nums}.ct-sheet td.ct-sh-money small{margin-left:8px;font-size:12px;color:var(--muted)}
+.main .ct-sheet thead tr+tr th:first-child{text-align:center!important}.main .ct-sheet td.ct-sh-money{font-size:15px}
+@media(max-width:1500px){.ct-sheet col.c-name{width:31%}.ct-sheet col.c-bar{width:13%}.ct-sheet col.c-money{width:16%}}

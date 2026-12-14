@@ -86,8 +86,13 @@ function contractSheetTable(rows){
  const groups=[...map].map(([name,rs])=>({name,n:rs.length,cap:v10Sum(rs,'capacity'),amount:rs.some(r=>r.amount!==null)?v10Sum(rs,'amount'):null,missing:rs.filter(r=>r.amount===null).length})).sort((a,b)=>b.n-a.n||b.cap-a.cap);
  if(!groups.length)return '';
  const total=rows.length,totalCap=v10Sum(rows,'capacity'),max=groups[0].n;
- const body=groups.map((g,j)=>`<tr><td>${j<2?`<span class="easy-rank easy-rank-${j+1}">${j+1}위</span>`:''}${esc(g.name)}</td><td class="easy-bar-cell"><div class="easy-bar"><span style="width:${(g.n/max*100).toFixed(1)}%;background:${V10.colors[4]}"></span></div></td><td><b>${i(g.n)}건</b></td><td>${v10Rate(g.n,total)}</td><td>${contractCap(g.cap)}</td><td>${v10Rate(g.cap,totalCap)}</td><td>${contractMoney(g.amount)}${g.missing?`<br><small>미기재 ${g.missing}건</small>`:''}</td></tr>`).join('');
- return v10Panel('사업 분류별 계약',`${periodLabel()} · 원본 상세 시트(발전사업(A) ~ 기타(Z)) 기준 · 건수 많은 순`,`<div class="v10-table easy-types"><table><thead><tr><th>분류 (시트)</th><th></th><th>건수</th><th>건수 비중</th><th>계약 용량</th><th>용량 비중</th><th>공사금액 (VAT 제외)</th></tr></thead><tbody>${body}</tbody></table></div>`);
+ /* 2026-12-14 사용자: "칸 간격 맞추고 · 건수 · 건수 비중 / 계약 용량 · 용량 비중을 열을 줄이거나 색으로 구분" — 머리글을 두 줄로(건수 | 계약 용량 묶음), 묶음마다 바탕색,
+    칸 너비를 정해 두고(colgroup) 「미기재 n건」을 금액 옆 한 줄에 적어 줄 높이를 같게. */
+ const body=groups.map((g,j)=>`<tr><td class="ct-sh-name">${j<2?`<span class="easy-rank easy-rank-${j+1}">${j+1}위</span>`:''}${esc(g.name)}</td><td class="easy-bar-cell"><div class="easy-bar"><span style="width:${(g.n/max*100).toFixed(1)}%;background:${V10.colors[4]}"></span></div></td>`
+  +`<td class="g-n gs v"><b>${i(g.n)}건</b></td><td class="g-n p">${v10Rate(g.n,total)}</td><td class="g-cap gs v"><b>${contractCap(g.cap)}</b></td><td class="g-cap p">${v10Rate(g.cap,totalCap)}</td>`
+  +`<td class="ct-sh-money">${contractMoney(g.amount)}${g.missing?`<small>미기재 ${g.missing}건</small>`:''}</td></tr>`).join('');
+ return v10Panel('사업 분류별 계약',`${periodLabel()} · 원본 상세 시트(발전사업(A) ~ 기타(Z)) 기준 · 건수 많은 순`,`<div class="v10-table easy-types ct-sheet"><table><colgroup><col class="c-name"><col class="c-bar"><col class="c-v"><col class="c-p"><col class="c-v"><col class="c-p"><col class="c-money"></colgroup>`
+  +`<thead><tr><th rowspan="2">분류 (시트)</th><th rowspan="2"></th><th colspan="2" class="g-n gs">건수</th><th colspan="2" class="g-cap gs">계약 용량</th><th rowspan="2" class="ct-sh-money">공사금액 (VAT 제외)</th></tr><tr><th class="g-n gs">건수</th><th class="g-n">비중</th><th class="g-cap gs">용량</th><th class="g-cap">비중</th></tr></thead><tbody>${body}</tbody></table></div>`);
 }
 const contractMap=r=>r.address?'https://map.kakao.com/link/search/'+encodeURIComponent(r.address):'';
 function contractMatch(r,ignore){
