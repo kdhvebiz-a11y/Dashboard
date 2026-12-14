@@ -163,6 +163,7 @@ function ctHeadline(kind){
 /* 주목할 변화(사업형태별 실적): 전체 · 직영 · 외주 · 입찰 네 칸에 사업을 용량 큰 순으로 적고, 앞 해 같은 기간과 견줘 무엇이 늘고 줄었는지 딱지로 보인다.
    (2026-12-14 사용자: "전체적으로, 그리고 직영 외주 입찰 각 팀별로 발전사업이 늘었는지 건물지원사업이 늘었는지 임대사업이 갑자기 늘었는지 · 주목해야 하는 건 어떤 건지에 대한 백데이터와 흐름을 직관적으로")
    ★ 새로 = 앞 해 같은 기간에 없던 사업, 급증 = 2배 이상, 급감 = 절반 이하, 없음 = 앞 해에는 있었는데 올해 없음 — 이 넷은 노란 바탕. 칸 머리를 누르면 아래 추세 표 · 그래프 · 표가 그 팀으로 바뀐다. */
+/* 2026-12-14 사용자: "상승분 옆에 전체 용량 대비 발전사업 등 각각 비율 몇 % 적어 줘" → 용량 옆에 비중(그 칸 합계 대비) 칸. 증감 % 와 헷갈리지 않게 칸 이름 줄(사업 · 용량 · 비중 · 전년 대비)을 둔다. */
 function ctWatch(S){
  const years=ctYears(),focus=Number(DB.year),prevY=focus-1,today=v10Today(),nowY=Number(today.slice(0,4)),nowM=Number(today.slice(5,7));
  if(!years.includes(focus)||!years.includes(prevY))return '';
@@ -171,9 +172,9 @@ function ctWatch(S){
  const col=x=>{const pass=x.filter||(()=>true),a=cur.filter(pass),b=prev.filter(pass),known=!x.need||x.need(prevY),capA=v10Sum(a,'capacity'),capB=v10Sum(b,'capacity');
   const items=biz.map(([name,color])=>{const n=a.filter(r=>ctBizName(r)===name),w=b.filter(r=>ctBizName(r)===name);return {name,color,now:v10Sum(n,'capacity'),count:n.length,was:v10Sum(w,'capacity')};}).filter(v=>v.now>0||(known&&v.was>0)).sort((p,q)=>q.now-p.now);
   const list=items.map(v=>{const t=known?tag(v.was,v.now):null;
-   return `<li class="${t?'hot':''}" title="${prevY}년 같은 기간 ${v.was?ctMw(v.was):'없음'} → ${focus}년 ${v.now?ctMw(v.now)+' · '+i(v.count)+'건':'없음'}"><i style="background:${v.color}"></i><b>${esc(v.name)}</b><span>${v.now?ctMw(v.now):'—'}</span>${t?`<em class="ct-watch-tag ${t[0]}">${t[1]}</em>`:known&&v.was&&v.now?`<small>${ctChange(v.was,v.now)}</small>`:'<small></small>'}</li>`;}).join('');
-  return `<article class="ct-watch-col${S&&x.name===S.name?' on':''}" style="--team:${x.color}"><button type="button" class="ct-watch-head" data-ct-scope="biz|${esc(x.name)}" title="아래 추세 표 · 그래프 · 표를 ${esc(x.name)}(으)로 바꾸기"><b>${esc(x.name)}</b><strong>${capA?ctMw(capA):'—'}</strong>${known&&capA&&capB?`<span>${ctChange(capB,capA)}</span>`:''}</button>${list?`<ul>${list}</ul>`:`<p class="ct-watch-none">${focus}년 계약 없음</p>`}</article>`;};
- return v10Panel(`주목할 변화 · 전체와 팀별 사업`,`${focus}년 1~${lastM}월을 ${prevY}년 같은 기간과 견줌${focus===nowY?' · 진행 중':''} · 노란 줄 = 주목(★ 새로 · 2배 이상 · 절반 이하 · 없음) · 칸 머리를 누르면 아래가 그 팀으로 바뀝니다`,
+   return `<li class="${t?'hot':''}" title="${prevY}년 같은 기간 ${v.was?ctMw(v.was):'없음'} → ${focus}년 ${v.now?ctMw(v.now)+' · '+i(v.count)+'건 · '+esc(x.name)+' 합계의 '+v10Rate(v.now,capA):'없음'}"><i style="background:${v.color}"></i><b>${esc(v.name)}</b><span>${v.now?ctMw(v.now):'—'}</span><u class="ct-watch-share">${v.now&&capA?v10Rate(v.now,capA):''}</u>${t?`<em class="ct-watch-tag ${t[0]}">${t[1]}</em>`:known&&v.was&&v.now?`<small>${ctChange(v.was,v.now)}</small>`:'<small></small>'}</li>`;}).join('');
+  return `<article class="ct-watch-col${S&&x.name===S.name?' on':''}" style="--team:${x.color}"><button type="button" class="ct-watch-head" data-ct-scope="biz|${esc(x.name)}" title="아래 추세 표 · 그래프 · 표를 ${esc(x.name)}(으)로 바꾸기"><b>${esc(x.name)}</b><strong>${capA?ctMw(capA):'—'}</strong>${known&&capA&&capB?`<span>${ctChange(capB,capA)}</span>`:''}</button>${list?`<ul><li class="ct-watch-labels" aria-hidden="true"><i></i><b>사업</b><span>용량</span><u class="ct-watch-share">비중</u><small>${known?prevY+'년 대비':''}</small></li>${list}</ul>`:`<p class="ct-watch-none">${focus}년 계약 없음</p>`}</article>`;};
+ return v10Panel(`주목할 변화 · 전체와 팀별 사업`,`${focus}년 1~${lastM}월을 ${prevY}년 같은 기간과 견줌${focus===nowY?' · 진행 중':''} · 비중 = 그 칸(전체 · 팀) 합계에서 그 사업이 차지하는 비율 · 노란 줄 = 주목(★ 새로 · 2배 이상 · 절반 이하 · 없음) · 칸 머리를 누르면 아래가 그 팀으로 바뀝니다`,
   `<div class="ct-watch">${ctScopes().filter(x=>!x.lead).map(col).join('')}</div>`);
 }
 /* 「파트」 고르기 한 줄. key = 어느 탭의 것인지(team = 팀별 실적, biz = 사업형태별 실적). 한 탭 안의 파트 단추는 여러 군데 있어도 같이 움직인다 —

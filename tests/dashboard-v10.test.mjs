@@ -532,6 +532,13 @@ assert.equal(run(`(()=>{const h=ctSourceRead(ctScopes()[0]);if(!h)return 'short'
  return [when.split('<span>가장 많은 달 ').length-1===2&&when.split('<span>가장 적은 달 ').length-1===2&&when.split('<span>최근 석 달 평균 <strong>').length-1===2,
   !when.includes(' · 가장 적은 달')&&(when.split('class="ct-read-sub">그 앞 석 달 평균 ').length-1)===(when.split('<em class="ct-').length-1),
   season.split('에 가장 많음 · 달 평균 ').length-1===2&&season.split('에 가장 적음 · 달 평균 ').length-1===2&&season.split('<span>달로는 <strong>').length-1===2].join();})()`).replace('short','true,true,true'),'true,true,true','reading panel: one fact per line');
+// 2026-12-14 사용자: 주목할 변화 "상승분 옆에 전체 용량 대비 발전사업 등 각각 비율 몇 %" — 줄마다 비중(그 칸 합계 대비) 칸, 칸 이름 줄(사업 · 용량 · 비중 · 전년 대비).
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';const h=ctWatch(ctScopes()[0]);Object.assign(state,JSON.parse(keepS));CW.unit=keepU;if(!h)return 'none';
+ const cols=h.split('<article class="ct-watch-col').slice(1),num=t=>Number(t.replace(/[^0-9.]/g,''));
+ const ok=cols.every(c=>{const rows=c.split('<li class="').slice(1).filter(r=>!r.startsWith('ct-watch-labels')),shares=rows.map(r=>(r.match(/<u class="ct-watch-share">([^<]*)<\\/u>/)||['',null])[1]);
+  const live=rows.filter(r=>!/<span>—<\\/span>/.test(r)).length,sum=shares.reduce((t,v)=>t+(v?num(v):0),0);
+  return shares.every(v=>v!==null)&&shares.filter(Boolean).length===live&&shares.filter(Boolean).every(v=>/^[0-9.]+%$/.test(v))&&(!live||Math.abs(sum-100)<0.6)&&c.split('class="ct-watch-labels"').length===2&&c.includes('<u class="ct-watch-share">비중</u>');});
+ return [cols.length===4,ok,h.includes('비중 = 그 칸(전체 · 팀) 합계에서 그 사업이 차지하는 비율'),!/NaN|undefined/.test(h)].join();})()`).replace('none','true,true,true,true'),'true,true,true,true','watch panel: share of the column total beside each change');
 assert.ok(html.includes('.ct-read h4{margin:0 0 12px;font-size:19px')&&/\.ct-read-list li\{[^}]*font-size:17px/.test(html)&&/\.ct-read-lags>div\{[^}]*font-size:16px/.test(html)&&html.includes('.ct-read-verdict{margin:0 0 8px;font-size:18px')&&/\.ct-read\{[^}]*word-break:keep-all\}/.test(html),'reading panel letters enlarged (2026-12-14)');
 // 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;
