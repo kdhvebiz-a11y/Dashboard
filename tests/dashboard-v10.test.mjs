@@ -647,10 +647,12 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
  /* ④ 담당자 × 주차 표 */
  const cols=[{label:'1주차',sub:'',start:'2026-11-27',end:'2026-12-03'},{label:'2주차',sub:'',start:'2026-12-04',end:'2026-12-10',pick:true}];
  const L=[{date:'2026-11-27',own:'가',src:'마케팅',cap:100},{date:'2026-12-04',own:'가',src:'소개',cap:50},{date:'2026-12-05',own:'나',src:'마케팅',cap:30},{date:'2026-12-03',own:'',src:'마케팅',cap:20},{date:'2026-12-11',own:'가',src:'마케팅',cap:999}];
- const ow=cwOwnerWeeks(cols,L,'12월 합계'),body=ow.split('<tbody>')[1]||'',trs=body.split('<tr').slice(1);
- const go=cwOwnerWeeks(cols.map((c,k)=>({...c,week:48+k})),L,'12월 합계',{go:true});
+ const OP={people:['가','나']},ow=cwOwnerWeeks(cols,L,'12월 합계',OP),body=ow.split('<tbody>')[1]||'',trs=body.split('<tr').slice(1);
+ const go=cwOwnerWeeks(cols.map((c,k)=>({...c,week:48+k})),L,'12월 합계',{...OP,go:true});
+ /* 기본 = 실적발표 현장 담당자 네 사람 · 그 차례 그대로(미팅이 없어도 칸이 있다) */
+ const def=cwOwnerWeeks(cols,[],'12월 합계'),defOk=EASY_PRESENTATION_STAFF_DEFAULT.length===4&&EASY_PRESENTATION_STAFF_DEFAULT.every((n,k)=>def.split('class="cw-ow-name"')[k+1].includes('>'+n+'</th>'))&&def.split('class="cw-ow-name"').length===5;
  /* 고르지 않은 달: 가 = 마케팅 5건, 나 = 1건, 다 = 이번 달 0건(그 앞 두 달 안에 미팅이 있던 사람도 줄로 나온다) */
- const M=k=>({date:'2026-12-0'+(1+k%3),own:'가',src:'마케팅',cap:10}),uneven=cwOwnerWeeks(cols,[...[0,1,2,3,4].map(M),{date:'2026-12-05',own:'나',src:'마케팅',cap:10},{date:'2026-10-20',own:'다',src:'마케팅',cap:10}],'12월 합계');
+ const M=k=>({date:'2026-12-0'+(1+k%3),own:'가',src:'마케팅',cap:10}),uneven=cwOwnerWeeks(cols,[...[0,1,2,3,4].map(M),{date:'2026-12-05',own:'나',src:'마케팅',cap:10},{date:'2026-10-20',own:'다',src:'마케팅',cap:10}],'12월 합계',{people:['가','나','다']});
  /* ⑤ 화면: 주간 현황 = 한눈에 판 + 담당자 표, 미팅 현황 월별 = 주차별 표 아래 담당자 표 */
  state.sect='weekly';CW.unit=null;CW.weeks={};const wk=VIEWS.weekly();
  state.sect='meetExe';CW.unit='month';Object.assign(state,{mode:'month',months:[Number(t.slice(5,7))],quarters:[]});EASY_MEET_PICK.key=null;const me=VIEWS.meetExe();
@@ -659,9 +661,9 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
   daily&&daily.src==='daily'&&daily.total===50&&daily.gs===48&&daily.sp===2,none===null&&future===null,viaMal===null,
   nowPast===0&&nowThis===cwThisWeek(y),afterW===cwThisWeek(y)&&afterU===null,
   /* 스프레드시트 모양: 줄 = 주차 + 합계 · 총 합계 · 전체 합산, 칸 = 담당자마다 마케팅 | 소개, 글 = "100.00 kW, 1건" */
-  trs.length===5&&ow.indexOf('>가</th>')<ow.indexOf('>나</th>')&&ow.indexOf('>나</th>')<ow.indexOf('>미지정</th>')&&ow.split('<th class="cw-ow-sub mk">마케팅</th><th class="cw-ow-sub ref">소개</th>').length===4,
+  defOk&&trs.length===5&&ow.indexOf('>가</th>')<ow.indexOf('>나</th>')&&!ow.includes('>미지정</th>')&&ow.split('<th class="cw-ow-sub mk">마케팅</th><th class="cw-ow-sub ref">소개</th>').length===3,
   trs[0].includes('<td class="mk"><span class="cw-ow-v"><span>100.00 kW,</span> <b>1건</b></span></td>')&&trs[1].startsWith(' class="on"')&&trs[1].includes('<td class="ref"><span class="cw-ow-v"><span>50.00 kW,</span> <b>1건</b>')
-   &&body.includes('<b>150.00 kW, 2건</b>')&&body.includes('<tr class="cw-ow-total"><th colspan="2">전체 합산</th><td colspan="6"><b>200.00 kW, 4건</b>')&&!body.includes('999'),
+   &&body.includes('<b>150.00 kW, 2건</b>')&&body.includes('<tr class="cw-ow-total"><th colspan="2">전체 합산</th><td colspan="4"><b>200.00 kW, 4건</b>')&&body.includes('표에 없는 담당자 1건 포함')&&!body.includes('999'),
   wk.includes('class="cw-today"')&&wk.includes('매일 목표 '+i(easyInquiryTargets(y).daily)+'건')&&wk.includes('주 목표 '+i(easyInquiryTargets(y).weekly)+'건')&&wk.includes('월 목표 '+i(easyInquiryTargets(y).monthly)+'건')&&wk.includes('담당자별 미팅 · 주차별 마케팅 / 소개')&&!wk.includes('class="cw-tiles"'),
   me.includes('담당자별 주차별 미팅 · 마케팅 / 소개')&&me.indexOf('주차별 미팅</h4>')<me.indexOf('담당자별 주차별 미팅'),!/NaN|undefined/.test(wk+me+ow),
   /* 2026-12-14 사용자: "연간 주차별 비교 포함 그 아래 내용은 모두 삭제" · "여기서도 각 주차를 누르면 그 주로" · "담당자별로 마케팅 미팅이 균등하게 진행되는지 보기 위함" */

@@ -289,19 +289,22 @@ function cwMonthWeekCols(months,pickStart){
    자료 = 미팅 원장 미팅날짜(ledger 로 넘긴 행 — 미팅 현황은 위 조건을 따른다). 파란 칸 = 고른 주(주간 현황) · 진행 중인 주(미팅 현황). */
 /* 담당자 × 주차 표 — 스프레드시트 모양(2026-12-14 사용자: "이 부분도 스프레드시트처럼 시안성 좋게 · 용량 건수 같이 적고").
    줄 = 주차(날짜 · 주차), 칸 = 담당자마다 마케팅 | 소개, 칸 글 = "405.71 kW, 2건". 아래 = 합계(마케팅 · 소개) · 총 합계(담당자) · 전체 합산.
-   담당자 차례 = 최근 넉 달 미팅이 많은 순(달마다 자리가 바뀌지 않게) · 이번 달에 미팅이 없어도 그 앞 두 달 안에 미팅이 있던 담당자는 빈 칸으로 넣는다.
-   opts.go = 주차 줄을 누르면 그 주로 바뀐다(주간 현황 — data-cw-ow-week). opts.recent=false = 0건 담당자를 넣지 않는다. */
+   담당자 = 주간 업무 진행사항 시트와 같은 네 사람 · 같은 차례(2026-12-14 사용자: "해당 스프레드 표현 순서는 이름 순서대로 조성현 최창민 임준길 진으뜸까지만 표현해라")
+   — 실적발표의 현장 담당자 목록(EASY_PRESENTATION_STAFF_DEFAULT)을 그대로 쓴다. 미팅이 없는 주 · 달도 칸은 그대로(0건). 그 밖의 담당자(미지정 포함) 미팅은 전체 합산에만 들어간다.
+   opts.people = 담당자 목록을 따로 줄 때(테스트). 목록이 없으면 그 기간에 미팅이 있는 담당자(많은 순).
+   opts.go = 주차 줄을 누르면 그 주로 바뀐다(주간 현황 — data-cw-ow-week). */
 function cwOwnerWeeks(cols,ledger,totalLabel,opts={}){
  const today=v10Today(),first=cols[0].start,last=cols[cols.length-1].end,own=x=>txt(x.own)||'미지정',all=(ledger||[]).filter(x=>x.date);
  const rows=all.filter(x=>x.date>=first&&x.date<=last);
- const recent=opts.recent===false?[]:all.filter(x=>x.date<first&&x.date>=cwShift(first,-60)).map(own).filter(n=>n!=='미지정');
+ const fixed=opts.people||(typeof EASY_PRESENTATION_STAFF_DEFAULT!=='undefined'?EASY_PRESENTATION_STAFF_DEFAULT:null);
  const tally=list=>{const mk=list.filter(x=>x.src==='마케팅'),ref=list.filter(x=>x.src==='소개'),cap=l=>l.reduce((s,x)=>s+(Number(x.cap)||0),0),sch=l=>l.filter(x=>x.date>today).length;
   return {n:list.length,cap:cap(list),sch:sch(list),mk:mk.length,mkCap:cap(mk),mkSch:sch(mk),ref:ref.length,refCap:cap(ref),refSch:sch(ref)};};
  const inCol=(list,c)=>list.filter(x=>x.date>=c.start&&x.date<=c.end);
- const weight=new Map();all.filter(x=>x.date<=last&&x.date>=cwShift(last,-120)).forEach(x=>weight.set(own(x),(weight.get(own(x))||0)+1));
- const people=[...new Set([...rows.map(own),...recent])].sort((a,b)=>(a==='미지정')-(b==='미지정')||(weight.get(b)||0)-(weight.get(a)||0)||a.localeCompare(b))
+ const count=new Map();rows.forEach(x=>count.set(own(x),(count.get(own(x))||0)+1));
+ const people=(fixed&&fixed.length?fixed.slice():[...count.keys()].sort((a,b)=>(a==='미지정')-(b==='미지정')||count.get(b)-count.get(a)||a.localeCompare(b)))
   .map(name=>{const mine=rows.filter(x=>own(x)===name);return {name,cells:cols.map(c=>tally(inCol(mine,c))),all:tally(mine)};});
- if(!people.length)return v10Empty('이 기간에 미팅 원장에 적힌 미팅이 없습니다.');
+ if(!people.length||!rows.length&&!fixed)return v10Empty('이 기간에 미팅 원장에 적힌 미팅이 없습니다.');
+ const others=rows.filter(x=>!people.some(p=>p.name===own(x))).length;
  const total=tally(rows),PAL=['#2f6fde','#e09a12','#1c9c6b','#e36535','#1aa6b7','#8b5ac4','#cf5185','#5c6b7a'],color=(p,k)=>p.name==='미지정'?'#9aa5b1':PAL[k%PAL.length];
  /* 마케팅 미팅이 담당자마다 고르게 나뉘는지(2026-12-14 사용자: "담당자별로 마케팅 미팅이 균등하게 진행되고 있는지를 보기 위함"):
     1인 평균(미지정 제외) 대비 — 평균의 25%(최소 1건) 안이면 「평균 수준」. */
@@ -311,7 +314,7 @@ function cwOwnerWeeks(cols,ledger,totalLabel,opts={}){
  const val=(n,cap,sch)=>n?`<span class="cw-ow-v"><span>${kw(cap)},</span> <b>${i(n)}건</b>${sch?`<small>예정 ${i(sch)}</small>`:''}</span>`:'';
  const md=iso=>`${Number(iso.slice(5,7))}/${Number(iso.slice(8,10))}`;
  const hi=named.slice().sort((a,b)=>b.all.mk-a.all.mk)[0],lo=named.slice().sort((a,b)=>a.all.mk-b.all.mk)[0],gap=hi&&lo?hi.all.mk-lo.all.mk:0,even=gap<=Math.max(2,Math.round(avg*.5));
- const verdict=named.length>1?`<div class="cw-ow-even ${even?'ok':'warn'}"><b>마케팅 미팅 균등 확인</b><span>${esc(totalLabel.replace(' 합계',''))} 마케팅 <strong>${i(total.mk)}</strong>건 · 담당자 ${i(named.length)}명 · 1인 평균 <strong>${d1(avg)}</strong>건</span><span>가장 많은 ${esc(hi.name)} ${i(hi.all.mk)}건 · 가장 적은 ${esc(lo.name)} ${i(lo.all.mk)}건 · 차이 ${i(gap)}건</span><em>${even?'고르게 나뉜 편':'차이가 큼 — 적은 담당자 확인'}</em></div>`:'';
+ const verdict=named.length>1?`<div class="cw-ow-even ${even?'ok':'warn'}"><b>마케팅 미팅 균등 확인</b><span>${esc(totalLabel.replace(' 합계',''))} 마케팅 <strong>${i(named.reduce((t,p)=>t+p.all.mk,0))}</strong>건 · 담당자 ${i(named.length)}명 · 1인 평균 <strong>${d1(avg)}</strong>건</span><span>가장 많은 ${esc(hi.name)} ${i(hi.all.mk)}건 · 가장 적은 ${esc(lo.name)} ${i(lo.all.mk)}건 · 차이 ${i(gap)}건</span><em>${even?'고르게 나뉜 편':'차이가 큼 — 적은 담당자 확인'}</em></div>`:'';
  const head=`<tr><th class="cw-ow-corner" colspan="2">담당자</th>${people.map((p,k)=>`<th class="cw-ow-name" colspan="2" style="--own:${color(p,k)}">${esc(p.name)}</th>`).join('')}</tr>`
   +`<tr><th class="cw-ow-sub">날짜</th><th class="cw-ow-sub">주차</th>${people.map(()=>'<th class="cw-ow-sub mk">마케팅</th><th class="cw-ow-sub ref">소개</th>').join('')}</tr>`;
  const body=cols.map((c,k)=>{const live=today>=c.start&&today<=c.end,go=opts.go&&c.week;
@@ -320,7 +323,7 @@ function cwOwnerWeeks(cols,ledger,totalLabel,opts={}){
    +people.map(p=>{const t=p.cells[k];return `<td class="mk">${val(t.mk,t.mkCap,t.mkSch)}</td><td class="ref">${val(t.ref,t.refCap,t.refSch)}</td>`;}).join('')+`</tr>`;}).join('')
   +`<tr class="cw-ow-sum"><th colspan="2">합계</th>${people.map(p=>`<td class="mk">${val(p.all.mk,p.all.mkCap)}</td><td class="ref">${val(p.all.ref,p.all.refCap)}</td>`).join('')}</tr>`
   +`<tr class="cw-ow-grand"><th colspan="2">총 합계</th>${people.map((p,k)=>`<td colspan="2" style="--own:${color(p,k)}"><b>${p.all.n?`${kw(p.all.cap)}, ${i(p.all.n)}건`:'0건'}</b>${bal(p)}</td>`).join('')}</tr>`
-  +`<tr class="cw-ow-total"><th colspan="2">전체 합산</th><td colspan="${people.length*2}"><b>${kw(total.cap)}, ${i(total.n)}건</b><span>마케팅 ${kw(total.mkCap)}, ${i(total.mk)}건 · 소개 ${kw(total.refCap)}, ${i(total.ref)}건${total.n-total.mk-total.ref?` · 유입 미분류 ${i(total.n-total.mk-total.ref)}건`:''}${total.sch?` · 예정 ${i(total.sch)}건 포함`:''}</span></td></tr>`;
+  +`<tr class="cw-ow-total"><th colspan="2">전체 합산</th><td colspan="${people.length*2}"><b>${kw(total.cap)}, ${i(total.n)}건</b><span>마케팅 ${kw(total.mkCap)}, ${i(total.mk)}건 · 소개 ${kw(total.refCap)}, ${i(total.ref)}건${total.n-total.mk-total.ref?` · 유입 미분류 ${i(total.n-total.mk-total.ref)}건`:''}${others?` · 표에 없는 담당자 ${i(others)}건 포함`:''}${total.sch?` · 예정 ${i(total.sch)}건 포함`:''}</span></td></tr>`;
  return verdict+`<div class="cw-ow"><div class="tblwrap"><table><colgroup><col class="c-date"><col class="c-wk">${people.map(()=>'<col><col>').join('')}</colgroup><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
 }
 /* 2026-12-14 사용자: "여기서도 각 주차를 누르면 해당하는 값의 내용으로 변경되게" — 주차 칸을 누르면 주간 현황 전체가 그 주로 바뀌고(위 숫자 칸 · 두 패널),
