@@ -40,4 +40,46 @@ assert.ok(source.includes("clone.querySelectorAll('.minutes-special-copy')")&&so
  assert.equal(run("smSpecialCopyHtml('none')"),'<div class="minutes-special">&nbsp;-&nbsp;</div>','empty note keeps the lone dash line');
  run("smSetSpecial('2026-12-1-2026-11-30','  ')");assert.deepEqual(Object.keys(saved.v10_salesMeetingSpecial),[],'clearing the box removes the stored note');
 }
+// 4. 특이사항 자동 저장(2026-12-14): 브라우저 저장만으로는 껐다 켜면 사라진다 → 서버(팀 공용 저장소)에 주차별로 저장하고, 열 때 가져온다.
+assert.ok(server.includes("var SALES_SPECIAL_PREFIX = 'sales_meeting_special_v1_'")&&/\nfunction getSalesMeetingSpecial_\(/.test(server)&&/\nfunction saveSalesMeetingSpecial_\(/.test(server),'server keeps the special notes, reachable only through api()');
+assert.ok(server.includes('getSalesMeetingSpecial: getSalesMeetingSpecial_')&&server.includes('saveSalesMeetingSpecial: saveSalesMeetingSpecial_'),'both calls are listed in the api table');
+assert.ok(source.includes("dashApi('saveSalesMeetingSpecial'")&&source.includes("dashApi('getSalesMeetingSpecial'")&&source.includes('id="salesMeetingSpecialState"')&&source.includes("smSpecialLoad(smDetailKey(detail))"),'the page loads and auto-saves the notes');
+assert.ok(html.includes('minutes-special-state')&&html.includes("addEventListener('pagehide',smSpecialFlush)"),'status line and flush-on-leave are in the built page');
+{
+ const vm=await import('node:vm');const saved={},calls=[],timers=[];let serverText={},fail=false;
+ const settle=async()=>{for(let k=0;k<12;k++)await Promise.resolve();};
+ const ctx=vm.createContext({store:{get:(k,d)=>saved[k]??d,set:(k,v)=>{saved[k]=JSON.parse(JSON.stringify(v));}},esc:t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'),salesMeetingState:{},RUN_MODE:true,Date,Promise,Object,String,Math,
+  setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout:id=>{if(timers[id-1])timers[id-1].fn=null;},
+  dashApi:(name,args)=>{calls.push([name,JSON.parse(JSON.stringify(args))]);if(fail)return Promise.reject(Error('끊김'));
+   if(name==='getSalesMeetingSpecial')return Promise.resolve({key:args[0],text:serverText[args[0]]||'',updatedAt:''});
+   serverText[args[0].key]=args[0].text;return Promise.resolve({key:args[0].key,text:args[0].text,updatedAt:'x'});}});
+ const from=source.indexOf("salesMeetingState.special=store.get"),to=source.indexOf('// 미팅가망 목록에서 뺄 번호');
+ vm.runInContext(source.slice(from,to),ctx);
+ const run=code=>vm.runInContext(code,ctx),fire=()=>{const list=timers.splice(0);list.forEach(x=>x.fn&&x.fn());};
+ // ① 열 때: 서버에 글이 있으면 그 글을 쓴다(다른 PC · 껐다 켠 뒤에도 보인다)
+ serverText={'2026-12-2-2026-12-07':'계통포화지역 토지문의 증가\nPEB구조 문의'};
+ run("smSpecialLoad('2026-12-2-2026-12-07')");await settle();
+ assert.equal(run("smSpecialText('2026-12-2-2026-12-07')"),'계통포화지역 토지문의 증가\nPEB구조 문의','saved text comes back from the server');
+ assert.equal(run("smSpecialStateText('2026-12-2-2026-12-07')").startsWith('자동 저장됨'),true);
+ run("smSpecialLoad('2026-12-2-2026-12-07')");await settle();assert.equal(calls.filter(c=>c[0]==='getSalesMeetingSpecial').length,1,'a week is fetched once');
+ // ② 적으면 잠깐 뒤 자동 저장(0.8초), 적는 동안에는 한 번만 보낸다
+ calls.length=0;run("smSetSpecial('2026-12-2-2026-12-07','새 글');smSpecialQueue('2026-12-2-2026-12-07');smSetSpecial('2026-12-2-2026-12-07','새 글 더');smSpecialQueue('2026-12-2-2026-12-07')");
+ assert.equal(calls.length,0,'nothing is sent while typing');assert.equal(timers.filter(x=>x.fn).length,1);assert.equal(timers.filter(x=>x.fn)[0].ms,800);
+ assert.equal(run("smSpecialStateText('2026-12-2-2026-12-07')"),'저장 중…');
+ fire();await settle();
+ assert.deepEqual(calls,[['saveSalesMeetingSpecial',[{key:'2026-12-2-2026-12-07',text:'새 글 더'}]]],'the latest text is saved once');
+ assert.equal(serverText['2026-12-2-2026-12-07'],'새 글 더');assert.equal(run("salesMeetingState.specialSynced['2026-12-2-2026-12-07']"),true);
+ // ③ 서버에는 없고 이 브라우저에만 아직 못 올린 글 → 열 때 올린다. 서버와 맞춰 본 뒤 서버에서 지워진 글은 되살리지 않는다
+ calls.length=0;run("smSetSpecial('2026-11-4-2026-11-23','옛 글')");run("smSpecialLoad('2026-11-4-2026-11-23')");await settle();
+ assert.equal(serverText['2026-11-4-2026-11-23'],'옛 글','a note left only in this browser is uploaded');
+ serverText['2026-12-2-2026-12-07']='';run("smSpecialSync.loaded={}");run("smSpecialLoad('2026-12-2-2026-12-07')");await settle();
+ assert.equal(run("smSpecialText('2026-12-2-2026-12-07')"),'','a note cleared elsewhere is not resurrected from this browser');
+ // ④ 저장이 안 되면 글은 그대로 두고 다시 시도한다
+ fail=true;calls.length=0;timers.length=0;run("smSetSpecial('2026-12-3-2026-12-14','끊긴 동안 적은 글');smSpecialQueue('2026-12-3-2026-12-14',true)");await settle();
+ assert.equal(run("smSpecialSync.state['2026-12-3-2026-12-14']"),'error');assert.equal(run("smSpecialText('2026-12-3-2026-12-14')"),'끊긴 동안 적은 글');assert.equal(timers.filter(x=>x.fn)[0].ms,15000,'retry is scheduled');
+ fail=false;fire();await settle();assert.equal(serverText['2026-12-3-2026-12-14'],'끊긴 동안 적은 글','the retry saves it');assert.equal(run("smSpecialSync.state['2026-12-3-2026-12-14']"),'saved');
+ // ⑤ 미리보기(서버 없음)에서는 조용히 브라우저 저장만
+ run("RUN_MODE=false");calls.length=0;run("smSpecialQueue('x');smSpecialLoad('x')");assert.equal(calls.length,0);assert.equal(run("smSpecialStateText('x')"),'');
+ assert.equal(run("smSpecialServerKey('2026-12-2-12/07~12/11 주')"),'2026-12-2-12_07_12_11__','server key keeps only safe characters');
+}
 console.log('PASS: sales meeting data source, navigation and Hangul copy UI');

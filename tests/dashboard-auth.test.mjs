@@ -42,14 +42,14 @@ const denied=(fn,pattern=/AUTH_REQUIRED/)=>assert.throws(fn,pattern);
  const pub=[...server.matchAll(/(?:^|\n)function\s+([^\s(]+)\s*\(/g)].map(m=>m[1]).filter(n=>!n.endsWith('_')).sort();
  assert.deepEqual(pub,['api','dashAuthChange','dashAuthLogin','dashAuthSetup','dashAuthStatus','doGet','forgetFollowupAccess','fuInstallWarmTrigger','fuWarmCache','getFollowupDetail','getFollowupWorkspace','issueFollowupAccess','rememberFollowupAccess','saveFollowupRecord','설치','속도점검','캐시비우기','캐시채우기'].sort());
  const t=boot();
- for(const name of ['getDashboardData','getPayloadJson','collectData','readCache','writeCache','collectWeeklyMeetingDataV10','collectDailyInquiryV10','getPresentationComment','savePresentationComment','restorePresentationComment','listPresentationCommentMonths','collectYearDataV10','collectFunnelV10'])assert.equal(t.run('typeof '+name),'undefined',name+' must not be callable from the page');
+ for(const name of ['getDashboardData','getPayloadJson','collectData','readCache','writeCache','collectWeeklyMeetingDataV10','collectDailyInquiryV10','getPresentationComment','savePresentationComment','restorePresentationComment','listPresentationCommentMonths','collectYearDataV10','collectFunnelV10','getSalesMeetingSpecial','saveSalesMeetingSpecial'])assert.equal(t.run('typeof '+name),'undefined',name+' must not be callable from the page');
  assert.equal(t.run('typeof getDashboardData_'),'function');
  assert.equal(t.run('캐시채우기()'),undefined,'the trigger function returns no data');
  assert.equal(t.run('캐시비우기()'),undefined);
 }
 
 // 1) 비밀번호를 정하기 전에도 열리지 않는다: 자료는 하나도 안 나오고, 화면은 「비밀번호 정하기」부터 띄운다(AUTH_SETUP)
-const DATA_CALLS=[['getDashboardData',[false]],['getContractData',[]],['collectWeeklyMeetingDataV10',[]],['getPresentationComment',[2026,9]],['listPresentationCommentMonths',[2026]],['savePresentationComment',[{year:2026,month:8,text:'몰래 쓰기'}]],['restorePresentationComment',[2026,9]]];
+const DATA_CALLS=[['getDashboardData',[false]],['getContractData',[]],['collectWeeklyMeetingDataV10',[]],['getPresentationComment',[2026,9]],['listPresentationCommentMonths',[2026]],['savePresentationComment',[{year:2026,month:8,text:'몰래 쓰기'}]],['restorePresentationComment',[2026,9]],['getSalesMeetingSpecial',['2026-12-2-2026-12-07']],['saveSalesMeetingSpecial',[{key:'2026-12-2-2026-12-07',text:'몰래 쓰기'}]]];
 {
  const t=boot();
  assert.deepEqual(t.call('dashAuthStatus',''),{set:false,ok:false});
@@ -82,6 +82,23 @@ for(const [name,args] of DATA_CALLS){
 }
 assert.equal(t.call('api',first,'getPresentationComment',[2026,8]).text,'','the denied save wrote nothing');
 assert.ok(t.call('api',first,'getDashboardData',[false]).includes('원장 한 줄'));
+// 영업회의 자료 「4. 특이사항」(2026-12-14): 로그인 뒤에만 읽고 쓴다. 주차별로 따로, 지우면 기록도 지운다. 막힌 쓰기는 아무것도 남기지 않는다.
+{
+ const K='2026-12-2-2026-12-07';
+ assert.equal(t.call('api',first,'getSalesMeetingSpecial',[K]).text,'','the denied save wrote nothing');
+ assert.equal(t.call('api',first,'saveSalesMeetingSpecial',[{key:K,text:'계통포화지역 토지문의 증가\r\nPEB구조 문의'}]).text,'계통포화지역 토지문의 증가\nPEB구조 문의');
+ assert.equal(t.call('api',first,'getSalesMeetingSpecial',[K]).text,'계통포화지역 토지문의 증가\nPEB구조 문의','the note survives a reload');
+ assert.equal(t.call('api',first,'getSalesMeetingSpecial',['2026-12-3-2026-12-14']).text,'','another week is separate');
+ assert.throws(()=>t.call('api',first,'saveSalesMeetingSpecial',[{key:K,text:'가'.repeat(2001)}]),/2000자/);
+ assert.throws(()=>t.call('api',first,'saveSalesMeetingSpecial',[{key:'../x y',text:'a'}]),/주차 값/);
+ assert.equal(t.call('api',first,'getSalesMeetingSpecial',[K]).text,'계통포화지역 토지문의 증가\nPEB구조 문의','a rejected save keeps the old note');
+ assert.equal(t.call('api',first,'saveSalesMeetingSpecial',[{key:K,text:'  \n'}]).text,'');
+ assert.ok(![...t.props.keys()].some(k=>k.startsWith('sales_meeting_special_v1_')),'clearing removes the stored record');
+ for(let n=0;n<65;n++){t.clock.now+=1000;t.call('api',first,'saveSalesMeetingSpecial',[{key:'w'+n,text:'글'+n}]);}
+ const kept=[...t.props.keys()].filter(k=>k.startsWith('sales_meeting_special_v1_'));
+ assert.equal(kept.length,60,'old weeks are trimmed');assert.ok(!kept.includes('sales_meeting_special_v1_w0')&&kept.includes('sales_meeting_special_v1_w64'),'the oldest go first');
+ kept.forEach(k=>t.props.delete(k));
+}
 assert.throws(()=>t.call('api',first,'toString',[]),/알 수 없는 요청/);
 assert.throws(()=>t.call('api',first,'dashAuthSecret_',[]),/알 수 없는 요청/,'only listed data functions can be reached');
 assert.equal(JSON.parse(t.call('api',first,'getContractData',[])).schema,1);

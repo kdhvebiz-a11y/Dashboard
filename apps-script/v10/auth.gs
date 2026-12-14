@@ -164,7 +164,9 @@ function dashApiTable_() {
     getPresentationComment: getPresentationComment_,
     listPresentationCommentMonths: listPresentationCommentMonths_,
     savePresentationComment: savePresentationComment_,
-    restorePresentationComment: restorePresentationComment_
+    restorePresentationComment: restorePresentationComment_,
+    getSalesMeetingSpecial: getSalesMeetingSpecial_,
+    saveSalesMeetingSpecial: saveSalesMeetingSpecial_
   };
 }
 

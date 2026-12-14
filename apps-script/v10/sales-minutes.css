@@ -237,4 +237,9 @@ body.sm-mode #periodbar,body.sm-mode #basisNote{display:none!important}
 .sales-minutes-report .minutes-special-edit textarea{display:block;width:100%;min-height:84px;padding:10px 12px;border:2px dashed #adc9ee;border-radius:10px;background:#f6f9ff;color:var(--ink);font-family:inherit;font-size:15px;font-weight:500;line-height:1.7;resize:vertical;box-sizing:border-box}
 .sales-minutes-report .minutes-special-edit textarea:focus{outline:none;border-style:solid;border-color:#2364d2;background:#fff}
 .sales-minutes-report .minutes-special-edit textarea::placeholder{color:#8a97a8;font-weight:500}
+/* 자동 저장 상태 한 줄(복사 · 인쇄 · 한글 파일에는 안 들어간다 — label 안) */
+.sales-minutes-report .minutes-special-state{display:block;margin:5px 2px 0;font-size:12.5px;font-weight:600;color:#6b7a8d;text-align:right}
+.sales-minutes-report .minutes-special-state:empty{display:none}
+.sales-minutes-report .minutes-special-state[data-state="saved"]{color:#0e7a55}.sales-minutes-report .minutes-special-state[data-state="saved"]::before{content:"✓ "}
+.sales-minutes-report .minutes-special-state[data-state="error"]{color:#c0392b}
 @media print{.sales-minutes-report .minutes-special-edit{display:none}.sales-minutes-report .minutes-special-copy[hidden]{display:block!important}}
