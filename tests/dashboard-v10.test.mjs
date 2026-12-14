@@ -507,6 +507,12 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.a
  return [rows===8&&big===8,h.includes('class="ct-teams ct-teams-framed"'),h.includes('<span class="ct-rate-tag ok">100% 이상 · 달성</span><span class="ct-rate-tag warm">70% 이상</span><span class="ct-rate-tag low">70% 미만</span>')&&h.includes('상자 테두리 색 = 팀'),
   tags.length>0&&tags.every(m=>{const r=Number(m[1].replace(/,/g,''));return r>=100?m[2]==='ok'&&m[3]==='달성':r>=70?m[2]==='warm'&&m[3]==='70% 이상':m[2]==='low'&&m[3]==='70% 미만';}),
   !plain.includes('ct-rate-tag')&&!plain.includes('ct-teams-framed')].join();})()`).replace('no goals','true,true,true,true,true'),'true,true,true,true,true','goal cards: framed, both rows big, labelled rate colours');
+// 2026-12-14 사용자: 한눈에 오른쪽 구성 표 "글자 크기 좀 크게" — 줄이 4개 이하(팀별)면 더 크게(.few), 많으면(사업별) 한 단계만 키우고 줄 간격을 줄여 첫 화면에 다 들어오게.
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';
+ state.sect='contractTeam';const hT=ctHeadline('team');state.sect='contractBiz';const hB=ctHeadline('biz');Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ const ul=h=>h.match(/<ul class="ct-stack-legend([^"]*)">([\\s\\S]*?)<\\/ul>/)||['','',''],n=h=>ul(h)[2].split('<li>').length-1,few=h=>ul(h)[1]===' few';
+ return ctYears().length<2?'true':[n(hT)>0&&n(hB)>0,(n(hT)<=4)===few(hT),(n(hB)<=4)===few(hB),n(hT),n(hB)].slice(0,3).join();})()`).replace(/^true$/,'true,true,true'),'true,true,true','headline legend: few rows get the larger letters');
+assert.ok(html.includes('.ct-stack-legend.few li{font-size:21px')&&/\.ct-stack-legend li\{[^}]*font-size:17\.5px\}/.test(html)&&html.includes('.ct-stack-legend-head{margin:0 0 8px;font-size:16px'),'headline legend letters enlarged (2026-12-14)');
 // 2026-12-14: 유입 비율 표는 유입 칸이 있는 모든 해를 위에서 아래로 이어 적는다(줄 = 고른 단위 · 해마다 합계 줄 · 고른 기간은 테두리 · 줄을 누르면 그 기간으로).
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.assign(state,{mode:'month',months:[3],quarters:[]});CW.unit='month';const y=Number(DB.year),S=ctScopes()[0],C=ctCols('month'),h=ctSourceTable(C,S);Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  const years=ctYears().filter(v=>ctSrcAvail(v)),months=C.cols.filter(c=>c.rows&&years.includes(c.year)).length,n=k=>k.toLocaleString('ko-KR'),all=years.flatMap(v=>ctYearRows(v));

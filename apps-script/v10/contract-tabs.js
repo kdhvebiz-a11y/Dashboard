@@ -156,7 +156,7 @@ function ctHeadline(kind){
   return `<div class="ct-stack-col${sel?' on':''}"${go?` data-ct-go="${d.y}" title="${d.y}년으로 바꾸기"`:''}><div class="ct-stack-top"><b>${d.cap?ctMw(d.cap):'—'}</b><small>${i(d.n)}건${prev&&prev.cap&&d.cap?` · ${ctChange(prev.cap,d.cap)}`:''}</small></div><div class="ct-stack-bar" style="height:${h.toFixed(0)}px">${segs}</div><div class="ct-stack-x">${d.y}년${d.y===nowY?'<small>진행 중</small>':''}</div></div>`;};
  const rows=live.filter(x=>x.now.cap>0||(x.was&&x.was.cap>0)).map(x=>{const p=x.now,w=x.was;
   return `<li><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${p.cap?ctMw(p.cap):'—'}</span><small>${p.cap?`${i(p.n)}건 · ${share(p.cap,F.cap)}`:''}</small><span class="chg">${!P?'':p.cap&&w&&w.cap?ctChange(w.cap,p.cap):p.cap?(p.name==='구분 없음'?'':'<em class="ct-up">새로</em>'):'<em class="ct-down">없음</em>'}</span></li>`;}).join('');
- const legend=`<div class="ct-stack-side"><p class="ct-stack-legend-head">${focus}년 ${esc(K.noun)}별 구성${P?` · ${focus-1}년 대비`:''}</p><ul class="ct-stack-legend">${rows}</ul></div>`;
+ const legend=`<div class="ct-stack-side"><p class="ct-stack-legend-head">${focus}년 ${esc(K.noun)}별 구성${P?` · ${focus-1}년 대비`:''}</p><ul class="ct-stack-legend${rows.split('<li>').length-1<=4?' few':''}">${rows}</ul></div>`;
  return v10Panel(`한눈에 · 해마다 ${K.noun}별 계약`,`막대 높이 = 그 해 계약 용량 · 색 = ${K.noun}${groups.some(g=>g[0]==='구분 없음')?' · 회색 = 팀을 나누지 않던 해':''}${v10Years().length>1?' · 막대를 누르면 그 해로 바뀝니다':''}`,
   `<div class="ct-head">${text}<div class="ct-stack-wrap"><div class="ct-stack">${data.map(col).join('')}</div></div>${legend}</div>`).replace('<section class="v10-panel">','<section class="v10-panel ct-head-panel">');
 }
