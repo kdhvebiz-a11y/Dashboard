@@ -149,6 +149,19 @@ html[data-theme="dark"] .cw-wide-plot .cw-wide-mark{fill:#9cc2ff}
 .gb-week-span span{display:block;white-space:nowrap}.gb-week-span small{display:inline-block;min-width:62px;margin-right:6px;font-size:11.5px;color:var(--muted)}
 /* 계약실적 하위 탭(계약 현황 · 팀별 실적 · 사업형태별 실적 — 2026-12-10). */
 .ct-flow-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 10px}.ct-flow-head .biz-chips{margin:0}
+/* 팀별 목표 달성 카드(팀별 실적): 팀 색으로 상자 전체를 두른다 · 달성률 색의 근거를 꼬리표로 적는다(테두리 색 = 팀, 달성률 색 = 달성 정도) */
+.ct-teams-framed{gap:14px}
+.ct-teams-framed .ct-team{border:2px solid var(--team);border-top-width:7px;padding:13px 15px 12px}
+.ct-teams-framed .ct-team.all{background:color-mix(in srgb,var(--team) 6%,var(--surface))}
+.ct-teams-framed .ct-team h4{font-size:17.5px;margin-bottom:6px;color:var(--ink)}.ct-teams-framed .ct-team h4 i{width:12px;height:12px}
+.ct-teams-framed .ct-team-row+.ct-team-row{border-top:1px solid color-mix(in srgb,var(--team) 35%,var(--border))}
+.ct-teams-framed .ct-team-scope{font-size:13.5px;font-weight:800;color:var(--ink2)}
+.ct-teams-framed .ct-team-nums{align-items:start}
+.ct-rate-tag{display:inline-block;margin-top:4px;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:800;line-height:1.6;white-space:nowrap;font-style:normal}
+.ct-rate-tag.ok{background:#dcf3e8;color:#0e6c4c}.ct-rate-tag.warm{background:#fdefc9;color:#8a5a00}.ct-rate-tag.low{background:#fbe0dc;color:#b03325}
+.ct-rate-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;font-size:13.5px;color:var(--ink2)}
+.ct-rate-legend b{font-weight:800;color:var(--ink)}.ct-rate-legend .ct-rate-tag{margin-top:0;font-size:12.5px;padding:2px 11px}
+.ct-rate-legend em{font-style:normal;color:var(--muted);margin-left:8px;padding-left:12px;border-left:1px solid var(--border)}
 /* 한눈에(맨 위): 결론 한 줄 + 해마다 쌓은 막대 + 고른 해의 구성 표 */
 .ct-head{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:8px 34px;align-items:end}
 .ct-head-text{grid-column:1/-1;padding:0 0 8px;border-bottom:1px solid var(--border);margin-bottom:2px}

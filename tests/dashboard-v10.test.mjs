@@ -500,6 +500,12 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.a
   !wk.includes('ct-head-panel'),
   /* 한 해 전체를 고르면 목표 카드의 숫자는 한 번만(1~12월 = 연간) */
   !team.includes('팀별 목표 달성')||team.split('class="ct-team-row').length-1===4].join();})()`),'true,true,true,true,true','한눈에 패널 · 같은 숫자를 두 번 적지 않기');
+// 2026-12-14: 팀별 목표 달성 카드 — 기간 · 연간 두 줄 모두 큰 글자, 팀 색으로 상자 전체를 두르고, 달성률 색의 기준(100% 이상 · 70% 이상 · 70% 미만)을 위에 적고 숫자마다 꼬리표를 단다. 실적발표 슬라이드의 카드는 그대로.
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.assign(state,{mode:'month',months:[6],quarters:[]});CW.unit='month';const h=contractTeamGoals(),plain=contractTeamCards([6],'6월',[1,2,3,4,5,6,7,8,9,10,11,12],'연간');Object.assign(state,JSON.parse(keepS));CW.unit=keepU;if(!h)return 'no goals';
+ const rows=h.split('class="ct-team-row').length-1,big=h.split('class="ct-team-row big"').length-1,tags=[...h.matchAll(/<b>([0-9.,]+)%<\\/b><span class="ct-rate-tag (ok|warm|low)">([^<]+)</g)];
+ return [rows===8&&big===8,h.includes('class="ct-teams ct-teams-framed"'),h.includes('<span class="ct-rate-tag ok">100% 이상 · 달성</span><span class="ct-rate-tag warm">70% 이상</span><span class="ct-rate-tag low">70% 미만</span>')&&h.includes('상자 테두리 색 = 팀'),
+  tags.length>0&&tags.every(m=>{const r=Number(m[1].replace(/,/g,''));return r>=100?m[2]==='ok'&&m[3]==='달성':r>=70?m[2]==='warm'&&m[3]==='70% 이상':m[2]==='low'&&m[3]==='70% 미만';}),
+  !plain.includes('ct-rate-tag')&&!plain.includes('ct-teams-framed')].join();})()`).replace('no goals','true,true,true,true,true'),'true,true,true,true,true','goal cards: framed, both rows big, labelled rate colours');
 // 2026-12-11: 계약 흐름 그래프의 말풍선 · 고른 칸 줄은 그 칸의 값이 큰 차례(합계가 맨 앞) — 사용자: "마우스 올릴 때 용량 많은 순서대로". 다른 그래프(문의 · 미팅)는 그대로 선 차례.
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepM=CT.metric;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';CT.metric='capacity';const before=CW.wideSeq||0,html=VIEWS.contractBiz(),tips=CW.wideTips[before+1];Object.assign(state,JSON.parse(keepS));CW.unit=keepU;CT.metric=keepM;
  const nums=h=>[...h.matchAll(/class="nv">([0-9.,]+)MW/g)].map(m=>Number(m[1].replace(/,/g,''))),down=v=>v.every((x,k)=>!k||v[k-1]>=x),strip=(html.split('cw-wide-pick')[1]||'').split('</div>')[0],sv=[...strip.matchAll(/<strong>([0-9.,]+)<\\/strong>MW/g)].map(m=>Number(m[1].replace(/,/g,'')));
