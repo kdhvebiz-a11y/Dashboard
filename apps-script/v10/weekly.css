@@ -484,6 +484,9 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .ct-ib-col.top .ct-ib-label{color:#9a5b00}
 html[data-theme="dark"] .ct-ib-col.top{background:#3a2f12;border-color:#8a6b22}html[data-theme="dark"] .ct-ib-col.top :is(.ct-ib-total strong,.ct-ib-label){color:#ffd98a}
 .ct-inq-lead .ct-ib-bars{height:170px}
+/* 문의 · 계약 구분 딱지(문의 = 파랑, 계약 = 초록 — 막대 색과 같음) */
+.ct-ib-kind{display:inline-block;margin-right:8px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;color:#fff;vertical-align:2px}
+.ct-ib-kind.q{background:#2364d2}.ct-ib-kind.c{background:#1f9d63}
 /* 달별로 보기 — ① 문의 들어온 달 · ② 계약한 달 두 칸(2026-12-15) */
 .ct-inq-sec+.ct-inq-sec{margin-top:26px;padding-top:22px;border-top:1px dashed var(--border)}
 .ct-inq-sec h4{margin:0 0 4px;font-size:17px;font-weight:800;color:var(--ink)}.ct-inq-sec h4 small{margin-left:8px;font-size:13px;font-weight:600;color:var(--muted)}
