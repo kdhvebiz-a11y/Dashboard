@@ -418,7 +418,9 @@ assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepP=V10.payload,keepF=JSON.st
   v.includes('문의 해 × 문의 달')&&v.includes('<th>그 전')&&v.includes('문의 2 · 50%')&&v.includes('문의 → 계약 걸린 기간')&&v.includes('data-ct-inq="src|소개"')&&v.includes('16-2410'),
   out.includes('외주 · 마케팅 1건')&&!out.includes('문의 2 · 50%'),cap.includes('MW')&&!/NaN|undefined/.test(v+out+cap)].join(' # ');})()`),
  'ok/2026/7/일지/상담일지/23 | ok/2025/11/일지/상담일지/97 | ok/2026/2/추정/G(외주)/10 | bad | none | ok/2024/12/번호/상담일지/410 | ok/2026/3/일지/SP/31 # true # true # true # true','inquiry month from the consult number · ledger year · analysis tab');
-assert.ok((()=>{const v=run('VIEWS.contractInq()');return v.includes('문의 해 × 문의 달')&&v.includes('몇 월에 들어온 문의가 계약이 됐나')&&!/NaN|undefined/.test(v);})(),'inquiry analysis tab renders with the real contract data');
+assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "2024~2026년 그래프 겹치니까 보기 힘들다" → 해마다 막대를 나란히(쌓지 않음) · 달마다 합계 · 많은 세 달 순위 */
+ const season=v.split('몇 월에 들어온 문의가 계약이 됐나')[1]||'';
+ return v.includes('문의 해 × 문의 달')&&season.includes('class="ct-ib"')&&(season.match(/class="ct-ib-col/g)||[]).length>=24&&season.includes('1위')&&season.includes('② 몇 월에 계약했나')&&v.includes('계약이 많은 달 <strong>')&&!season.includes('stacked')&&!/NaN|undefined/.test(v);})(),'inquiry analysis tab renders with the real contract data · side-by-side year bars');
 assert.equal(run("['contract','contractTeam','contractBiz'].map(easyMenuGroup).join()"),'contracts,contracts,contracts');
 assert.equal(run("['contractTeam','contractBiz'].every(k=>SECTIONS.some(s=>s.k===k)&&CW_UNIT.includes(k)&&cwContractSect(k)&&typeof VIEWS[k]==='function')"),true,'new tabs are real sections with the unit buttons and the Fri~Thu week bar');
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JSON.stringify(contractFilter),keepPick=JSON.stringify(CT.pick),keepMetric=CT.metric,keepScope=JSON.stringify(CT.scope),y=Number(DB.year),nowM=Number(v10Today().slice(5,7));

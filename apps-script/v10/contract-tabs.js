@@ -533,6 +533,15 @@ function ctInqOf(r){
 }
 /* 쌓는 막대 색: 해가 몇 개든 옅은 → 진한 파랑으로 또렷이 나뉘게. */
 const ctInqPal=n=>({1:['#2364d2'],2:['#8fb3ea','#1f4fae'],3:['#b5cdf3','#4f86e0','#173f8f'],4:['#cfddf7','#8fb3ea','#3f78d8','#173f8f']}[n]||['#dbe6f9','#b5cdf3','#8fb3ea','#4f86e0','#1f4fae','#0b2763'].slice(-n));
+/* 해마다 나란히 세운 막대(2026-12-15 사용자: "2024~2026년 그래프 겹치니까 보기 힘들다 · 디자인도 너무 구리다 · 보기 좋게") —
+   칸(달 · 걸린 기간)마다 위에 합계 · 비중, 아래에 해마다 막대 하나씩(겹쳐 쌓지 않는다) · 막대 위에 숫자 · 많은 세 칸은 노란 바탕과 순위 딱지 · 진행 중인 해는 빗금. */
+function ctInqBars(cols,series,fmt,note='',same=0){
+ const max=same||Math.max(1,...series.flatMap(s=>s.values.map(v=>v||0)));
+ const legend=`<div class="ct-ib-legend">${series.map(s=>`<span class="${s.live?'live':''}"><i style="--c:${s.color}"></i>${esc(s.name)}</span>`).join('')}${note?`<em>${esc(note)}</em>`:''}</div>`;
+ const body=cols.map((c,k)=>`<div class="ct-ib-col${c.rank?' top':''}">${c.rank?`<span class="ct-ib-rank">${c.rank}위</span>`:''}<div class="ct-ib-total">${c.total?`<strong>${esc(c.total)}</strong><small>${esc(c.share||'')}</small>`:'<strong class="easy-dim">—</strong><small></small>'}</div>`
+  +`<div class="ct-ib-bars">${series.map(s=>{const v=s.values[k]||0;return `<div class="ct-ib-bar${s.live?' live':''}${v?'':' zero'}" style="--h:${(v/max*100).toFixed(1)}%;--c:${s.color}" title="${esc(s.name)} · ${esc(c.label)} · ${esc(fmt(v))}"><span>${v?esc(fmt(v)):''}</span></div>`;}).join('')}</div><div class="ct-ib-label">${esc(c.label)}</div></div>`).join('');
+ return `<div class="ct-ib-wrap">${legend}<div class="ct-ib" style="--n:${cols.length}">${body}</div></div>`;
+}
 const ctInqVal=(rows,metric)=>metric==='capacity'?v10Sum(rows,'capacity'):rows.length;
 const ctInqShow=(v,metric)=>metric==='capacity'?ctMw(v):i(v)+'건';
 const ctInqMedian=v=>{const s=v.slice().sort((a,b)=>a-b),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null;};
@@ -561,15 +570,33 @@ function ctInqView(){
  const rank=monthTot.map((v,k)=>[v,k+1]).sort((a,b)=>b[0]-a[0]),top=rank.filter(x=>x[0]>0).slice(0,3).map(x=>x[1]);
  const leads=ok.map(x=>x.q.lead).filter(v=>v!==null),med=ctInqMedian(leads),avg=leads.length?leads.reduce((a,b)=>a+b,0)/leads.length:null;
  const pct=(a,b)=>b?d1(a/b*100)+'%':'—';
+ /* 계약한 달(2026-12-15 사용자: "계약했던 그래프도 · 몇 월에 문의 들어온 건에 대한 그래프도 있는 게 어떤가"): 같은 계약을 계약 원장 보고 월로 센다(다른 계약 화면과 같은 기준) ·
+    상담번호가 없는 계약도 들어간다 · 올해는 진행 중이라 합계 · 순위에서 뺀다 · 문의 달 그래프와 같은 눈금 · 같은 해 = 같은 색. */
+ const cLive=y=>y>=nowY,cFull=S.yc.filter(y=>!cLive(y)),cBase=cFull.length?cFull:S.yc;
+ const cOf=(y,m)=>S.rows.filter(x=>Number(x.r.reportYear)===y&&Number(x.r.reportMonth)===m).map(x=>x.r);
+ const cTot=Array.from({length:12},(_,k)=>ctInqVal(cBase.flatMap(y=>cOf(y,k+1)),M)),cAll=cTot.reduce((a,b)=>a+b,0);
+ const cTop=cTot.map((v,k)=>[v,k+1]).sort((a,b)=>b[0]-a[0]).filter(x=>x[0]>0).slice(0,3).map(x=>x[1]);
  const strip=`<div class="cw-day-pick ct-inq-strip" role="status"><b>${S.yc[0]}~${last}년 계약 · ${esc(who)} ${i(S.rows.length)}건</b>`
   +`<span>문의 날짜 확인 <strong>${i(ok.length)}</strong>건 <small>${pct(ok.length,S.rows.length)}</small></span>`
   +`<span>문의 → 계약 중간값 <strong>${med===null?'—':i(Math.round(med))}</strong>일 <small>평균 ${avg===null?'—':i(Math.round(avg))}일</small></span>`
   +`<span>계약이 많이 나온 문의 달 <strong>${top.length?top.map(m=>m+'월').join(' · '):'—'}</strong></span>`
+  +`<span>계약이 많은 달 <strong>${cTop.length?cTop.map(m=>m+'월').join(' · '):'—'}</strong></span>`
   +`<span class="chg">상담일지와 맞춘 번호 ${i(byLedger.length)}건 · 나머지는 계약일로 해를 추정 · 상담번호 없음 ${i(none.length)}건${bad.length?` · 번호 확인 필요 ${i(bad.length)}건`:''}${S.skipped.length?` · 뺀 해: ${S.skipped.map(y=>y+'년').join(' · ')}(${F.src==='전체'?'상담번호 칸 없음':'유입 칸 또는 상담번호 칸 없음'})`:''}</span></div>`;
  /* ① 몇 월에 들어온 문의가 계약이 됐나(다 찬 문의 해를 쌓아서) */
- const pal=ctInqPal(base.length),series=base.map((y,k)=>({name:`${y}년 문의`,color:pal[k],values:Array.from({length:12},(_,j)=>{const v=ctInqVal(cell(ok,y,j+1).map(x=>x.r),M);return M==='capacity'?Math.round(v/100)/10:v;})}));
- const bars=chartBars({labels:Array.from({length:12},(_,k)=>(k+1)+'월'),series,unit:M==='capacity'?'MW':'건',height:280,stacked:true});
- const season=v10Panel(`몇 월에 들어온 문의가 계약이 됐나 · ${who}`,`문의 달(상담번호 MM-DD) 기준 · ${base.map(y=>y+'년').join(' · ')} 문의를 쌓아서 · ${M==='capacity'?'계약 용량(MW)':'계약 건수'} · 가장 많은 세 달 = ${top.length?top.map(m=>m+'월').join(' · '):'—'}${complete.length?'':' · 다음 해 계약 파일이 아직 없어 진행 중인 숫자입니다'}`,bars);
+ const shown=iys.filter(y=>full(y)||live(y)),fullYs=shown.filter(y=>!live(y)||!complete.length),pal=ctInqPal(fullYs.length),LIVE='#e8a317';
+ const series=shown.map(y=>({name:`${y}년 문의${live(y)?' (진행 중)':''}`,live:live(y),color:fullYs.includes(y)?pal[fullYs.indexOf(y)]:LIVE,values:Array.from({length:12},(_,j)=>ctInqVal(cell(ok,y,j+1).map(x=>x.r),M))}));
+ const fmtV=v=>M==='capacity'?d1(v/1000):i(v);
+ const scols=Array.from({length:12},(_,k)=>({label:(k+1)+'월',total:monthTot[k]?(M==='capacity'?ctMw(monthTot[k]):i(monthTot[k])+'건'):'',share:monthTot[k]?pct(monthTot[k],allTot):'',rank:top.includes(k+1)?top.indexOf(k+1)+1:0}));
+ const cpal=ctInqPal(cFull.length);
+ const cSeries=S.yc.map(y=>({name:`${y}년 계약${cLive(y)?' (진행 중)':''}`,live:cLive(y),color:cFull.includes(y)?cpal[cFull.indexOf(y)]:LIVE,values:Array.from({length:12},(_,j)=>ctInqVal(cOf(y,j+1),M))}));
+ const ccols=Array.from({length:12},(_,k)=>({label:(k+1)+'월',total:cTot[k]?(M==='capacity'?ctMw(cTot[k]):i(cTot[k])+'건'):'',share:cTot[k]?pct(cTot[k],cAll):'',rank:cTop.includes(k+1)?cTop.indexOf(k+1)+1:0}));
+ const same=Math.max(1,...series.concat(cSeries).flatMap(x=>x.values));
+ const bars=ctInqBars(scols,series,fmtV,`위 숫자 = ${base.map(y=>y+'년').join(' · ')} 문의 합계 · 비중${M==='capacity'?' · 막대 숫자 MW':''}${shown.some(live)&&complete.length?' · 진행 중인 해는 합계에서 뺌':''}`,same);
+ const cbars=ctInqBars(ccols,cSeries,fmtV,`위 숫자 = ${cBase.map(y=>y+'년').join(' · ')} 계약 합계 · 비중${M==='capacity'?' · 막대 숫자 MW':''}${S.yc.some(cLive)&&cFull.length?' · 진행 중인 해는 합계에서 뺌':''}`,same);
+ const sec=(h,sub,body)=>`<div class="ct-inq-sec"><h4>${h}</h4><p>${esc(sub)}</p>${body}</div>`;
+ const season=v10Panel(`달별로 보기 · 문의 들어온 달 / 계약한 달 · ${who}`,`같은 계약을 두 기준으로 · 해마다 막대를 나란히 · 두 그래프 같은 눈금 · 같은 해 = 같은 색 · ${M==='capacity'?'계약 용량':'계약 건수'} · 노란 칸 = 가장 많은 세 달`,
+  sec('① 몇 월에 들어온 문의가 계약이 됐나 <small>문의 달 · 상담번호 MM-DD</small>',`가장 많은 세 달 = ${top.length?top.map(m=>m+'월').join(' · '):'—'}${complete.length?'':' · 다음 해 계약 파일이 아직 없어 진행 중인 숫자입니다'}`,bars)
+  +sec('② 몇 월에 계약했나 <small>계약한 달 · 계약 원장 보고 월</small>',`가장 많은 세 달 = ${cTop.length?cTop.map(m=>m+'월').join(' · '):'—'} · 상담번호가 없는 계약도 들어갑니다(${i(S.rows.length)}건)`,cbars));
  /* ② 문의 해 × 문의 달 표(스프레드시트처럼) */
  const max=Math.max(1,...iys.flatMap(y=>Array.from({length:12},(_,k)=>ctInqVal(cell(ok,y,k+1).map(x=>x.r),M)))),tone=F.src==='소개'?'#cf5185':'#2364d2';
  const rate=(y,m,list)=>{const rs=L.recs[y];if(!rs||!(F.part==='전체'||F.part==='직영'))return '';const n=rs.filter(r=>r.cmo===m&&(F.src==='전체'||r.src===F.src)).length;if(!n)return '';const k=list.filter(x=>x.q.how==='일지').length;return `<small class="ct-inq-rate" title="상담일지 ${y}년 ${m}월 ${F.src==='전체'?'':F.src+' '}문의 ${i(n)}건 중 계약 ${i(k)}건(상담일지 번호와 맞춘 것)">문의 ${i(n)} · ${pct(k,n)}</small>`;};
@@ -582,13 +609,14 @@ function ctInqView(){
   `<div class="ct-matrix ct-grid ct-inq-grid"><div class="tblwrap"><table><thead><tr><th>문의 해</th>${Array.from({length:12},(_,k)=>`<th>${k+1}월${top.includes(k+1)?' ★':''}</th>`).join('')}<th class="ct-sum">연간</th></tr></thead><tbody>${before}${iys.map(rowOf).join('')}${sumRow}</tbody></table></div></div>`);
  /* ③ 문의 → 계약 걸린 기간 */
  const bucket=v=>CT_INQ_LEAD.findIndex(([,a,b])=>v>=a&&v<=b);
- const lyears=S.yc.filter(y=>ok.some(x=>x.r.reportYear===y&&x.q.lead!==null)),lpal=ctInqPal(lyears.length);
- const lseries=lyears.map((y,k)=>({name:`${y}년 계약`,color:lpal[k],values:CT_INQ_LEAD.map((_,b)=>ok.filter(x=>x.r.reportYear===y&&x.q.lead!==null&&bucket(x.q.lead)===b).length)}));
- const lbars=chartBars({labels:CT_INQ_LEAD.map(x=>x[0]),series:lseries,unit:'건',height:250,stacked:true});
+ const lyears=S.yc.filter(y=>ok.some(x=>x.r.reportYear===y&&x.q.lead!==null)),lfull=lyears.filter(y=>!live(y)),lpal=ctInqPal(lfull.length);
+ const lseries=lyears.map(y=>({name:`${y}년 계약${live(y)?' (진행 중)':''}`,live:live(y),color:lfull.includes(y)?lpal[lfull.indexOf(y)]:'#e8a317',values:CT_INQ_LEAD.map((_,b)=>ok.filter(x=>x.r.reportYear===y&&x.q.lead!==null&&bucket(x.q.lead)===b).length)}));
+ const ltot=CT_INQ_LEAD.map((_,b)=>lseries.reduce((a,s)=>a+s.values[b],0)),lall=ltot.reduce((a,b)=>a+b,0);
+ const lbars=ctInqBars(CT_INQ_LEAD.map((x,b)=>({label:x[0],total:ltot[b]?i(ltot[b])+'건':'',share:ltot[b]?pct(ltot[b],lall):''})),lseries,v=>i(v),'위 숫자 = 모든 계약 해 합계 · 비중');
  const lrows=lyears.map(y=>{const v=ok.filter(x=>x.r.reportYear===y&&x.q.lead!==null).map(x=>x.q.lead),n=v.length,m=ctInqMedian(v),a=n?v.reduce((s,x)=>s+x,0)/n:0,in1=v.filter(x=>x<=30).length,in3=v.filter(x=>x<=91).length,lg=ok.filter(x=>x.r.reportYear===y&&x.q.how==='일지').length;
   return [`${y}년${live(y)?' (진행 중)':''}`,`${i(n)}건`,m===null?'—':`${i(Math.round(m))}일`,n?`${i(Math.round(a))}일`:'—',`${i(in1)}건 · ${pct(in1,n)}`,`${i(in3)}건 · ${pct(in3,n)}`,`${i(lg)}건`];});
  const ltable=v10Table(['계약 해','문의 날짜 확인','중간값','평균','한 달 안','석 달 안','상담일지와 맞춘 번호'],lrows);
- const leadPanel=v10Panel(`문의 → 계약 걸린 기간 · ${who}`,`계약일 − 문의 날짜(상담번호) · 계약 해마다 쌓아서 · 상담일지에 없는 번호는 계약일보다 앞선 가장 가까운 날로 해를 정합니다(그래서 1년 넘게는 상담일지 · 번호에 해가 있는 것만)`,`<div class="ct-inq-lead"><div class="ct-inq-chart">${lbars}</div><div>${ltable}</div></div>`);
+ const leadPanel=v10Panel(`문의 → 계약 걸린 기간 · ${who}`,`계약일 − 문의 날짜(상담번호) · 계약 해마다 막대를 나란히 · 상담일지에 없는 번호는 계약일보다 앞선 가장 가까운 날로 해를 정합니다(그래서 1년 넘게는 상담일지 · 번호에 해가 있는 것만)`,`<div class="ct-inq-lead"><div class="ct-inq-chart">${lbars}</div><div>${ltable}</div></div>`);
  /* ④ 상담번호 종류 · 확인 필요 */
  const kinds=[...new Set(ok.map(x=>x.q.kind))],kindLine=kinds.map(k=>`${k} ${i(ok.filter(x=>x.q.kind===k).length)}건`).join(' · ');
  const check=bad.length||none.length?ctFold('inq-check',`상담번호 확인 · 종류 ${kindLine||'—'} · 없음 ${i(none.length)}건${bad.length?` · 날짜로 읽을 수 없는 번호 ${i(bad.length)}건`:''}`,

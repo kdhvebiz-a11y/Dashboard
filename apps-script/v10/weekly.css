@@ -462,3 +462,29 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .ct-inq-lead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
 .ct-inq-lead .v10-table{max-width:none}.ct-inq-lead .v10-table td{font-variant-numeric:tabular-nums}
 @media (max-width:1400px){.ct-inq-lead{grid-template-columns:1fr}}
+/* 유입 · 상담 분석 막대(2026-12-15 다시): 해마다 나란히 · 칸마다 합계 · 많은 세 달 노란 바탕 */
+.ct-ib-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:2px 0 18px;font-size:14px;font-weight:600;color:var(--ink2)}
+.ct-ib-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;vertical-align:-2px;background:var(--c)}
+.ct-ib-legend .live i{background:repeating-linear-gradient(45deg,var(--c) 0 3px,color-mix(in srgb,var(--c) 40%,#fff) 3px 6px)}
+.ct-ib-legend em{margin-left:auto;font-style:normal;font-weight:500;font-size:13px;color:var(--muted)}
+.ct-ib{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;padding-top:12px}
+.ct-ib-col{position:relative;display:flex;flex-direction:column;padding:12px 8px 10px;border-radius:14px;background:var(--plane);border:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
+.ct-ib-col.top{background:#fff6dd;border-color:#efc35c;box-shadow:0 2px 10px rgba(224,161,0,.14)}
+.ct-ib-rank{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:999px;background:#e0a100;color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
+.ct-ib-total{text-align:center;height:50px}
+.ct-ib-total strong{display:block;font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ct-ib-total small{display:block;min-height:18px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ct-ib-col.top .ct-ib-total strong{color:#9a5b00}
+.ct-ib-bars{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:190px;padding-top:20px;border-bottom:2px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.ct-ib-bar{position:relative;flex:1 1 0;max-width:24px;height:var(--h);min-height:3px;border-radius:6px 6px 0 0;background:var(--c)}
+.ct-ib-bar.zero{min-height:0}
+.ct-ib-bar.live{background:repeating-linear-gradient(45deg,var(--c) 0 5px,color-mix(in srgb,var(--c) 45%,#fff) 5px 10px)}
+.ct-ib-bar span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ct-ib-label{margin-top:8px;text-align:center;font-size:15px;font-weight:800;color:var(--ink)}
+.ct-ib-col.top .ct-ib-label{color:#9a5b00}
+html[data-theme="dark"] .ct-ib-col.top{background:#3a2f12;border-color:#8a6b22}html[data-theme="dark"] .ct-ib-col.top :is(.ct-ib-total strong,.ct-ib-label){color:#ffd98a}
+.ct-inq-lead .ct-ib-bars{height:170px}
+/* 달별로 보기 — ① 문의 들어온 달 · ② 계약한 달 두 칸(2026-12-15) */
+.ct-inq-sec+.ct-inq-sec{margin-top:26px;padding-top:22px;border-top:1px dashed var(--border)}
+.ct-inq-sec h4{margin:0 0 4px;font-size:17px;font-weight:800;color:var(--ink)}.ct-inq-sec h4 small{margin-left:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.ct-inq-sec>p{margin:0 0 10px;font-size:13.5px;color:var(--ink2)}
