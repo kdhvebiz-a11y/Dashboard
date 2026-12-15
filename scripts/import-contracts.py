@@ -7,7 +7,8 @@
 
 2025년부터의 파일(사업별 시트 이름이 "(A)"~"(Z)"로 끝나고 유입유형 · 상태 칸이 있음)은 원장 그대로 읽는다.
 2022~2024년 파일은 양식이 다르다(파일 이름 · 시트 · 칸). 머리글 이름으로 칸을 찾아 **집계에 필요한 칸만** 가져온다(read_old_rows):
-발전소명 · 주소 · 상담번호 같은 칸은 가져오지 않는다 — 옛 해는 화면에서 흐름(용량 · 건수 · 금액)만 보기 때문이다.
+발전소명 · 주소 같은 칸은 가져오지 않는다 — 옛 해는 화면에서 흐름(용량 · 건수 · 금액)만 보기 때문이다.
+상담번호는 가져온다(2026-12-15 사용자: "몇 월에 유입이 많이 되었는지" — 상담번호 MM-DD… 의 앞 두 자리 = 문의 달, 「유입 · 상담 분석」 탭).
 
 출력: apps-script/v10/contracts-data.json            (빌드 입력, git 제외)
       apps-script/v10/contracts-data.gzip.b64         (GitHub 비밀값 CONTRACT_DATA_GZIP_BASE64 값, git 제외)
@@ -168,7 +169,7 @@ def old_sheet_kind(title, year):
 
 
 def read_old_rows(ws, year, fname, records, issues, kind):
-    """옛 양식 상세 시트 한 장. 머리글(NO. 가 있는 줄)에서 칸을 찾는다. 집계에 쓰는 칸만 담는다(발전소명 · 주소 · 상담번호는 담지 않는다).
+    """옛 양식 상세 시트 한 장. 머리글(NO. 가 있는 줄)에서 칸을 찾는다. 집계에 쓰는 칸만 담는다(발전소명 · 주소는 담지 않는다 · 상담번호는 담는다 — 문의 달 분석).
     보고 월 = 월 칸, 없으면 계약일의 달(계약일이 그 해일 때만). 월을 알 수 없는 행은 보고 월 없이 담기고 화면 집계에 들어가지 않는다
     (2022 임대 시트: 계약일이 2021년이고 월 칸이 빈 행들 — 그 해 정리base 표에도 0 으로 잡혀 있다).
     옛 양식에는 상태 칸이 없어 취소를 가리지 않는다 — 유입경로 글의 '취소'는 "취소 후 다시 계약" 같은 뜻으로도 쓰여 믿을 수 없고, 정리base 합계도 그 행들을 넣어 더한다."""
@@ -191,6 +192,7 @@ def read_old_rows(ws, year, fname, records, issues, kind):
         return -1
     c_date, c_month, c_week, c_cap = ix('계약일'), ix('월'), ix('주'), ix('계약용량', '설치용량')
     c_amount, c_owner, c_plant, c_source, c_note = ix('공사금액(부가세제외)'), ix('담당자', '영업자'), ix('발전소명'), ix('유입'), ix('유입경로자세히', '비고')
+    c_inq = ix('상담번호')   # 해마다 자리가 다르다(2023 = O 또는 P열, 2024 = P열) — 머리글로 찾는다
     if c_source >= 0 and head[c_source] != '유입':
         c_source = -1
     if c_plant < 0 and c_owner >= 0:
@@ -213,6 +215,7 @@ def read_old_rows(ws, year, fname, records, issues, kind):
             'date': iso, 'business': business, 'category': team,
             'capacity': cap, 'amount': num(cell(c_amount)) if c_amount >= 0 else None,
             'source': src_name(source) or '미분류', 'cancelled': False, 'slim': True,
+            'inquiryNo': text(cell(c_inq)) if c_inq >= 0 else '',
         })
         count += 1
     return count

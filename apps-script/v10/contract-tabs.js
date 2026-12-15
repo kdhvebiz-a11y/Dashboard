@@ -491,3 +491,110 @@ for(const [k,t] of [['contractTeam','계약 · 팀별 실적'],['contractBiz','�
 for(const k of ['contractTeam','contractBiz'])if(!CW_UNIT.includes(k))CW_UNIT.push(k);
 VIEWS.contractTeam=()=>ctTabView('team');
 VIEWS.contractBiz=()=>ctTabView('biz');
+/* ④ 유입 · 상담 분석(contractInq — 2026-12-15 사용자: "유입이 소개를 제외하고 그 외로 되어 있으면 마케팅으로 된 건인데, 몇 월에 유입이 많이 되었는지
+   — 계약실적 사업형태별 실적 아래 유입경로 · 상담 기록 분석 탭을 하나 더 만들어서 분석해 보자" · "07-2709 면 7월에 유입된 건이고 계약일은 8월").
+   · 문의 날짜 = 계약 원장의 상담번호(2025~ = T열, 2023 · 2024 = 머리글 「상담번호」 칸) 앞의 MM-DD. 앞 글자: 없음 = 상담일지 번호, G = 외주, SP · U(유지에스) = 법인 번호.
+   · 문의 해: 상담번호에는 해가 없다 → ① 상담일지(2025 · 2026 탭, yearData)에 같은 번호가 있으면 그 해(「일지」) ② 없으면 계약일보다 앞서는 가장 가까운 MM-DD(「추정」, 1년 안).
+     번호에 해가 적혀 있으면((25)07-2709 · 07-2709(25년)) 그 해.
+   · 유입: 마케팅 = 원장 유입 칸 「그 외」(import 에서 마케팅으로 담음) · 소개 · 전체(유입 구분 없이). 2023년 파일에는 유입 칸이 없어 「전체」에만 들어간다. 2022년 파일에는 상담번호 칸이 없다.
+   · 한 해의 문의는 그해와 다음 해에 계약된다 → 「문의 해」 줄은 그 다음 해 계약 파일까지 있어야 다 찬다. 첫 계약 해보다 앞선 문의는 「그 전」 한 줄로, 올해 줄은 진행 중.
+   · 문의 대비: 상담일지가 있는 해(2025 ·)는 그 달 상담일지 문의 수 대비 계약(상담일지 번호와 맞춘 것만)을 함께 적는다. 화면에 손님 정보는 없다(상담번호 확인 칸만 시트 · 행 · 번호). */
+const CT_INQ={src:'마케팅',part:'전체',metric:'count'};
+const CT_INQ_LEAD=[['한 달 안',0,30],['1~2달',31,60],['2~3달',61,91],['3~6달',92,182],['6달~1년',183,365],['1년 넘게',366,1e9]];
+const ctInqNorm=s=>txt(s).toLowerCase().replace(/\s+/g,'').replace(/^([a-z]+)-/,'$1');
+function ctInqLedger(){
+ const yd=V10.payload?.yearData||{},stamp=`${V10.payload?.at||''}:${Object.entries(yd).map(([y,d])=>y+'='+((d&&d.records)||[]).length).join(',')}`;
+ if(CT.inqLedger&&CT.inqLedger.stamp===stamp)return CT.inqLedger;
+ const sets={},recs={};for(const [y,d] of Object.entries(yd)){const rs=(d&&d.records)||[];recs[y]=rs;sets[y]=new Set(rs.map(r=>ctInqNorm(r.no)));}
+ return CT.inqLedger={stamp,sets,recs};
+}
+function ctInqOf(r){
+ const L=ctInqLedger();ctYearRows(r.reportYear);
+ const box=CT.cache.inq&&CT.cache.inq.stamp===L.stamp?CT.cache.inq:(CT.cache.inq={stamp:L.stamp,map:new Map()});
+ if(box.map.has(r.id))return box.map.get(r.id);
+ const raw=txt(r.inquiryNo),put=v=>{box.map.set(r.id,v);return v;};
+ if(!raw)return put({state:'none'});
+ let s=raw.replace(/\s+/g,''),fy=0,m;
+ if((m=s.match(/^\((\d{2})\)/))){fy=2000+Number(m[1]);s=s.slice(m[0].length);}
+ if((m=s.match(/\((\d{2})년?\)$/))){fy=2000+Number(m[1]);s=s.slice(0,-m[0].length);}
+ m=s.match(/^([a-z]*)-?(\d{1,2})-(\d{2})/i);
+ if(!m)return put({state:'none',text:raw});
+ const pre=m[1].toLowerCase(),mm=Number(m[2]),dd=Number(m[3]);
+ if(!(mm>=1&&mm<=12&&dd>=1&&dd<=31))return put({state:'bad',raw});
+ const cd=/^\d{4}-\d{2}-\d{2}/.test(txt(r.date))?txt(r.date).slice(0,10):`${r.reportYear}-${String(r.reportMonth).padStart(2,'0')}-28`;
+ const cy=Number(cd.slice(0,4)),md=`${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`,no=ctInqNorm(s),has=y=>!!L.sets[y]&&L.sets[y].has(no);
+ let y=fy||(md<=cd.slice(5)?cy:cy-1),how=fy?'번호':'추정';
+ if(!fy){if(has(y))how='일지';else if(has(y-1)){y-=1;how='일지';}}
+ const t=Date.parse(`${y}-${md}T00:00:00Z`),c=Date.parse(`${cd}T00:00:00Z`);
+ if(isNaN(t)||new Date(t).getUTCDate()!==dd)return put({state:'bad',raw});
+ const lead=isNaN(c)?null:Math.round((c-t)/864e5);
+ const kind=!pre?'상담일지':pre==='g'?'G(외주)':pre==='sp'?'SP':/^u/.test(pre)?'유지에스':pre.toUpperCase();
+ return put({state:'ok',kind,y,m:mm,d:dd,how,lead:lead!==null&&lead>=0?lead:null});
+}
+/* 쌓는 막대 색: 해가 몇 개든 옅은 → 진한 파랑으로 또렷이 나뉘게. */
+const ctInqPal=n=>({1:['#2364d2'],2:['#8fb3ea','#1f4fae'],3:['#b5cdf3','#4f86e0','#173f8f'],4:['#cfddf7','#8fb3ea','#3f78d8','#173f8f']}[n]||['#dbe6f9','#b5cdf3','#8fb3ea','#4f86e0','#1f4fae','#0b2763'].slice(-n));
+const ctInqVal=(rows,metric)=>metric==='capacity'?v10Sum(rows,'capacity'):rows.length;
+const ctInqShow=(v,metric)=>metric==='capacity'?ctMw(v):i(v)+'건';
+const ctInqMedian=v=>{const s=v.slice().sort((a,b)=>a-b),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):null;};
+function ctInqSet(){
+ const F=CT_INQ,years=ctYears(),hasNo=y=>ctYearRows(y).some(r=>txt(r.inquiryNo)),hasSrc=y=>F.src==='전체'||ctSrcAvail(y);
+ const yc=years.filter(y=>hasNo(y)&&hasSrc(y));
+ const rows=yc.flatMap(ctYearRows).filter(r=>(F.src==='전체'||ctSrcName(r)===F.src)&&(F.part==='전체'||r.category===F.part)).map(r=>({r,q:ctInqOf(r)}));
+ return {yc,rows,ok:rows.filter(x=>x.q.state==='ok'),skipped:years.filter(y=>!yc.includes(y))};
+}
+function ctInqChips(){
+ const row=(key,label,list)=>`<div class="biz-chips ct-inq-chips" role="group" aria-label="${esc(label)}"><span class="ct-scope-label">${esc(label)}</span>${list.map(([v,t,c])=>`<button type="button" class="${CT_INQ[key]===v?'on':''}" data-ct-inq="${key}|${esc(v)}" style="--chip:${c}">${esc(t)}</button>`).join('')}</div>`;
+ return `<div class="ct-inq-bar">${row('src','유입',[['마케팅','마케팅(그 외)','#2364d2'],['소개','소개','#cf5185'],['전체','전체(유입 구분 없이)','var(--s1)']])}${row('part','파트',[['전체','전체','var(--s1)'],['직영','직영','#2364d2'],['외주','외주','#d38a00'],['입찰','입찰','#e36535']])}${row('metric','값',[['count','건수','var(--s1)'],['capacity','용량','var(--s1)']])}</div>`;
+}
+function ctInqView(){
+ const F=CT_INQ,S=ctInqSet(),M=F.metric,who=`${F.part==='전체'?'':F.part+' · '}${F.src==='전체'?'전체':F.src}`;
+ const title='유입경로 · 상담 기록 분석',lead='계약이 언제 들어온 문의에서 나왔는지 봅니다. 문의 날짜 = 계약 원장의 상담번호(07-2709 = 7월 27일 문의). 유입 칸이 「그 외」인 계약 = 마케팅입니다.';
+ if(!S.yc.length)return easyLead(title,lead,'계약 원장 상담번호 기준')+`<div class="v10-callout">이 조건에 맞는 계약 파일(상담번호 · 유입 칸이 있는 해)이 없습니다.</div>`;
+ const L=ctInqLedger(),last=S.yc[S.yc.length-1],first=S.yc[0],nowY=Number(v10Today().slice(0,4));
+ const ok=S.ok,none=S.rows.filter(x=>x.q.state==='none'),bad=S.rows.filter(x=>x.q.state==='bad'),byLedger=ok.filter(x=>x.q.how==='일지');
+ /* 문의 해 줄: 첫 계약 해 ~ 마지막 계약 해 · 그보다 앞선 문의는 「그 전」. 다 찬 줄 = 다음 해 계약 파일까지 있는 해. */
+ const iys=[];for(let y=first;y<=last;y++)iys.push(y);
+ const full=y=>S.yc.includes(y)&&S.yc.includes(y+1),live=y=>y===last&&last>=nowY;
+ const cell=(list,y,m)=>list.filter(x=>(y==='before'?x.q.y<first:x.q.y===y)&&(!m||x.q.m===m));
+ const complete=iys.filter(full),base=complete.length?complete:iys;
+ const monthTot=Array.from({length:12},(_,k)=>ctInqVal(ok.filter(x=>base.includes(x.q.y)&&x.q.m===k+1).map(x=>x.r),M)),allTot=monthTot.reduce((a,b)=>a+b,0);
+ const rank=monthTot.map((v,k)=>[v,k+1]).sort((a,b)=>b[0]-a[0]),top=rank.filter(x=>x[0]>0).slice(0,3).map(x=>x[1]);
+ const leads=ok.map(x=>x.q.lead).filter(v=>v!==null),med=ctInqMedian(leads),avg=leads.length?leads.reduce((a,b)=>a+b,0)/leads.length:null;
+ const pct=(a,b)=>b?d1(a/b*100)+'%':'—';
+ const strip=`<div class="cw-day-pick ct-inq-strip" role="status"><b>${S.yc[0]}~${last}년 계약 · ${esc(who)} ${i(S.rows.length)}건</b>`
+  +`<span>문의 날짜 확인 <strong>${i(ok.length)}</strong>건 <small>${pct(ok.length,S.rows.length)}</small></span>`
+  +`<span>문의 → 계약 중간값 <strong>${med===null?'—':i(Math.round(med))}</strong>일 <small>평균 ${avg===null?'—':i(Math.round(avg))}일</small></span>`
+  +`<span>계약이 많이 나온 문의 달 <strong>${top.length?top.map(m=>m+'월').join(' · '):'—'}</strong></span>`
+  +`<span class="chg">상담일지와 맞춘 번호 ${i(byLedger.length)}건 · 나머지는 계약일로 해를 추정 · 상담번호 없음 ${i(none.length)}건${bad.length?` · 번호 확인 필요 ${i(bad.length)}건`:''}${S.skipped.length?` · 뺀 해: ${S.skipped.map(y=>y+'년').join(' · ')}(${F.src==='전체'?'상담번호 칸 없음':'유입 칸 또는 상담번호 칸 없음'})`:''}</span></div>`;
+ /* ① 몇 월에 들어온 문의가 계약이 됐나(다 찬 문의 해를 쌓아서) */
+ const pal=ctInqPal(base.length),series=base.map((y,k)=>({name:`${y}년 문의`,color:pal[k],values:Array.from({length:12},(_,j)=>{const v=ctInqVal(cell(ok,y,j+1).map(x=>x.r),M);return M==='capacity'?Math.round(v/100)/10:v;})}));
+ const bars=chartBars({labels:Array.from({length:12},(_,k)=>(k+1)+'월'),series,unit:M==='capacity'?'MW':'건',height:280,stacked:true});
+ const season=v10Panel(`몇 월에 들어온 문의가 계약이 됐나 · ${who}`,`문의 달(상담번호 MM-DD) 기준 · ${base.map(y=>y+'년').join(' · ')} 문의를 쌓아서 · ${M==='capacity'?'계약 용량(MW)':'계약 건수'} · 가장 많은 세 달 = ${top.length?top.map(m=>m+'월').join(' · '):'—'}${complete.length?'':' · 다음 해 계약 파일이 아직 없어 진행 중인 숫자입니다'}`,bars);
+ /* ② 문의 해 × 문의 달 표(스프레드시트처럼) */
+ const max=Math.max(1,...iys.flatMap(y=>Array.from({length:12},(_,k)=>ctInqVal(cell(ok,y,k+1).map(x=>x.r),M)))),tone=F.src==='소개'?'#cf5185':'#2364d2';
+ const rate=(y,m,list)=>{const rs=L.recs[y];if(!rs||!(F.part==='전체'||F.part==='직영'))return '';const n=rs.filter(r=>r.cmo===m&&(F.src==='전체'||r.src===F.src)).length;if(!n)return '';const k=list.filter(x=>x.q.how==='일지').length;return `<small class="ct-inq-rate" title="상담일지 ${y}년 ${m}월 ${F.src==='전체'?'':F.src+' '}문의 ${i(n)}건 중 계약 ${i(k)}건(상담일지 번호와 맞춘 것)">문의 ${i(n)} · ${pct(k,n)}</small>`;};
+ const td=(list,y,m)=>{const v=ctInqVal(list.map(x=>x.r),M),cap=v10Sum(list.map(x=>x.r),'capacity');return `<td style="--heat:${(v/max*46).toFixed(0)}%;--tone:${tone}" class="${m&&top.includes(m)&&base.includes(y)?'top':''}">${list.length?`<b>${ctInqShow(v,M)}</b><small>${M==='capacity'?i(list.length)+'건':ctMw(cap)}</small>`:'<span class="easy-dim">—</span>'}${y!=='before'&&m?rate(y,m,list):''}</td>`;};
+ const rowOf=y=>{const tag=y==='before'?`<th>그 전<small>${first}년 앞 문의 · 일부</small></th>`:`<th>${y}년${live(y)?'<small>진행 중</small>':full(y)?'':'<small>일부</small>'}</th>`;
+  const all=cell(ok,y);return `<tr class="${y==='before'||(!full(y)&&!live(y))?'part':''}">${tag}${Array.from({length:12},(_,k)=>td(cell(ok,y,k+1),y,k+1)).join('')}<td class="ct-sum"><b>${all.length?ctInqShow(ctInqVal(all.map(x=>x.r),M),M):'—'}</b><small>${all.length?(M==='capacity'?i(all.length)+'건':ctMw(v10Sum(all.map(x=>x.r),'capacity'))):''}</small></td></tr>`;};
+ const before=cell(ok,'before').length?rowOf('before'):'';
+ const sumRow=`<tr class="ct-inq-total"><th>합계<small>${base.map(y=>String(y).slice(2)).join(' · ')}년 문의</small></th>${monthTot.map((v,k)=>`<td class="${top.includes(k+1)?'top':''}"><b>${M==='capacity'?ctMw(v):i(v)+'건'}</b><small>${pct(v,allTot)}</small></td>`).join('')}<td class="ct-sum"><b>${M==='capacity'?ctMw(allTot):i(allTot)+'건'}</b><small>100%</small></td></tr>`;
+ const grid=v10Panel(`문의 해 × 문의 달 · ${who} 계약`,`줄 = 문의가 들어온 해, 칸 = 문의 달 · 칸마다 ${M==='capacity'?'계약 용량 · 건수':'계약 건수 · 용량'} · 색이 진할수록 많음 · ★ = 합계에서 가장 많은 세 달 · 「문의 n · x%」 = 그 달 상담일지 문의 중 계약까지 간 비율(상담일지가 있는 해 · 상담일지 번호와 맞춘 계약만) · 「일부」 = 다음 해 계약 파일이 없거나 그 해 계약 파일에 유입 칸이 없어 덜 찬 줄 · 진행 중 = 최근 문의는 아직 계약 전일 수 있음`,
+  `<div class="ct-matrix ct-grid ct-inq-grid"><div class="tblwrap"><table><thead><tr><th>문의 해</th>${Array.from({length:12},(_,k)=>`<th>${k+1}월${top.includes(k+1)?' ★':''}</th>`).join('')}<th class="ct-sum">연간</th></tr></thead><tbody>${before}${iys.map(rowOf).join('')}${sumRow}</tbody></table></div></div>`);
+ /* ③ 문의 → 계약 걸린 기간 */
+ const bucket=v=>CT_INQ_LEAD.findIndex(([,a,b])=>v>=a&&v<=b);
+ const lyears=S.yc.filter(y=>ok.some(x=>x.r.reportYear===y&&x.q.lead!==null)),lpal=ctInqPal(lyears.length);
+ const lseries=lyears.map((y,k)=>({name:`${y}년 계약`,color:lpal[k],values:CT_INQ_LEAD.map((_,b)=>ok.filter(x=>x.r.reportYear===y&&x.q.lead!==null&&bucket(x.q.lead)===b).length)}));
+ const lbars=chartBars({labels:CT_INQ_LEAD.map(x=>x[0]),series:lseries,unit:'건',height:250,stacked:true});
+ const lrows=lyears.map(y=>{const v=ok.filter(x=>x.r.reportYear===y&&x.q.lead!==null).map(x=>x.q.lead),n=v.length,m=ctInqMedian(v),a=n?v.reduce((s,x)=>s+x,0)/n:0,in1=v.filter(x=>x<=30).length,in3=v.filter(x=>x<=91).length,lg=ok.filter(x=>x.r.reportYear===y&&x.q.how==='일지').length;
+  return [`${y}년${live(y)?' (진행 중)':''}`,`${i(n)}건`,m===null?'—':`${i(Math.round(m))}일`,n?`${i(Math.round(a))}일`:'—',`${i(in1)}건 · ${pct(in1,n)}`,`${i(in3)}건 · ${pct(in3,n)}`,`${i(lg)}건`];});
+ const ltable=v10Table(['계약 해','문의 날짜 확인','중간값','평균','한 달 안','석 달 안','상담일지와 맞춘 번호'],lrows);
+ const leadPanel=v10Panel(`문의 → 계약 걸린 기간 · ${who}`,`계약일 − 문의 날짜(상담번호) · 계약 해마다 쌓아서 · 상담일지에 없는 번호는 계약일보다 앞선 가장 가까운 날로 해를 정합니다(그래서 1년 넘게는 상담일지 · 번호에 해가 있는 것만)`,`<div class="ct-inq-lead"><div class="ct-inq-chart">${lbars}</div><div>${ltable}</div></div>`);
+ /* ④ 상담번호 종류 · 확인 필요 */
+ const kinds=[...new Set(ok.map(x=>x.q.kind))],kindLine=kinds.map(k=>`${k} ${i(ok.filter(x=>x.q.kind===k).length)}건`).join(' · ');
+ const check=bad.length||none.length?ctFold('inq-check',`상담번호 확인 · 종류 ${kindLine||'—'} · 없음 ${i(none.length)}건${bad.length?` · 날짜로 읽을 수 없는 번호 ${i(bad.length)}건`:''}`,
+  bad.length?v10Table(['계약 해','시트','행','상담번호'],bad.map(x=>{const p=String(x.r.id).split(':');return [x.r.reportYear+'년',esc(x.r.sheet||p[1]||''),esc(p[2]||''),esc(x.q.raw)];})):`<p class="v10-note">날짜로 읽을 수 없는 번호는 없습니다. 상담번호가 비어 있는 계약 ${i(none.length)}건은 분석에서 뺐습니다.</p>`):'';
+ return easyLead(title,lead,'계약 원장 상담번호 기준 · 취소 제외')+ctInqChips()+strip+season+grid+leadPanel+check;
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ct-inq]');if(!b)return;const [k,v]=b.getAttribute('data-ct-inq').split('|');CT_INQ[k]=v;cwRenderKeep();});
+if(!SECTIONS.some(s=>s.k==='contractInq'))SECTIONS.push({k:'contractInq',t:'계약 · 유입 · 상담 분석',g:'실적',basis:'cohort'});
+VIEWS.contractInq=ctInqView;

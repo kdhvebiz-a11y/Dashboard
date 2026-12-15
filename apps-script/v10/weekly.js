@@ -34,7 +34,7 @@ function cwReportMonths(year){
 /* 미팅실적 화면들(미팅 현황 · 담당자별 실적): 조회 바의 주차 기간을 미팅 기준(금~목)으로 적는다. */
 const cwMeetSect=sect=>['meetExe','owner'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
 /* 계약 화면: 조회 바의 주차 기간을 계약 기준(금~목)으로 적는다. */
-const cwContractSect=sect=>['contract','contractTeam','contractBiz'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
+const cwContractSect=sect=>['contract','contractTeam','contractBiz','contractInq'].includes(sect||(typeof state!=='undefined'&&state?state.sect:''));
 function cwThisWeek(year){return Math.max(1,Math.min(cwWeekCount(year),1+Math.floor((Date.parse(v10Today())-Date.parse(cwWeekOne(year)))/604800000)));}
 /* 지난 해를 볼 때는 「이번 주」가 없다(2026-12-14: 2025년을 고르면 마지막 주에 「이번 주」가 붙던 것). */
 const cwNowWeek=year=>Number(year)===Number(v10Today().slice(0,4))?cwThisWeek(year):0;

@@ -401,7 +401,24 @@ assert.ok(run("contractView().includes('카카오맵에서 위치 보기')"));
 assert.ok(Number(run('CONTRACT_DATA.issues.length'))===0||run("contractView().includes(CONTRACT_DATA.issues[0].value)"),'date issues, when present, are listed on the contract page');
 // 월별 마케팅·소개 계약 비율: 고른 파트의 계약을 마케팅(예전 파일의 '그 외' 포함)·소개(·외주영업·미기재)로 나누고, 합계가 그 파트 건수와 맞아야 한다.
 // 2026-12-10: 계약실적을 하위 탭 3개로 나눴다 — 계약 현황 · 팀별 실적 · 사업형태별 실적. 있던 내용은 없애지 않고 자리만 옮겼다.
-assert.equal(run("JSON.stringify(EASY_MENU.find(x=>x.k==='contracts').items)"),JSON.stringify([['contract','계약 현황'],['contractTeam','팀별 실적'],['contractBiz','사업형태별 실적']]),'계약실적 has three sub tabs');
+assert.equal(run("JSON.stringify(EASY_MENU.find(x=>x.k==='contracts').items)"),JSON.stringify([['contract','계약 현황'],['contractTeam','팀별 실적'],['contractBiz','사업형태별 실적'],['contractInq','유입 · 상담 분석']]),'계약실적 has four sub tabs');
+// 2026-12-15 사용자: "유입이 소개를 제외하고 그 외로 되어 있으면 마케팅 · 07-2709 면 7월에 유입되었던 건이고 계약일은 8월 · 몇 월에 유입이 많이 되었는지 — 유입경로 · 상담 기록 분석 탭"
+assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
+ const R=(id,y,m,date,no,src,cat='직영',cap=100)=>({id:y+':발전사업(A):'+id,sheet:'발전사업(A)',reportYear:y,reportMonth:m,date,inquiryNo:no,source:src,category:cat,business:'발전사업',capacity:cap,cancelled:false});
+ CONTRACT_DATA={sources:[{reportYear:2025},{reportYear:2026}],records:[R(1,2026,8,'2026-08-19','07-2709','마케팅'),R(2,2026,2,'2026-02-10','11-0501','마케팅'),R(3,2026,3,'2026-03-02','G02-2001','마케팅','외주'),R(4,2026,9,'2026-09-01','16-2410','마케팅'),
+  R(5,2026,5,'2026-05-02','','마케팅'),R(6,2026,6,'2026-06-02','05-0101','소개'),R(7,2025,12,'2025-12-20','12-0103','마케팅'),R(8,2026,1,'2026-01-15','(24)12-0101','마케팅'),R(9,2026,4,'2026-04-01','sp03-0101','마케팅')]};
+ V10.payload={...(keepP||{}),yearData:{2025:{records:[{no:'11-0501',cmo:11,src:'마케팅'},{no:'12-0103',cmo:12,src:'마케팅'},{no:'12-0201',cmo:12,src:'마케팅'}]},2026:{records:[{no:'07-2709',cmo:7,src:'마케팅'},{no:'SP03-0101',cmo:3,src:'마케팅'}]}}};
+ CT.cache=null;CT.inqLedger=null;
+ const q=id=>{const x=ctInqOf(CONTRACT_DATA.records.find(r=>r.id.endsWith(':'+id)));return [x.state,x.y,x.m,x.how,x.kind,x.lead].filter(v=>v!==undefined).join('/');};
+ const parsed=[1,2,3,4,5,8,9].map(q).join(' | ');
+ Object.assign(CT_INQ,{src:'마케팅',part:'전체',metric:'count'});const v=VIEWS.contractInq();
+ CT_INQ.part='외주';const out=VIEWS.contractInq();CT_INQ.metric='capacity';CT_INQ.part='전체';const cap=VIEWS.contractInq();
+ CONTRACT_DATA=keep;V10.payload=keepP;Object.assign(CT_INQ,JSON.parse(keepF));CT.cache=null;CT.inqLedger=null;
+ return [parsed,v.includes('유입경로 · 상담 기록 분석')&&v.includes('2025~2026년 계약 · 마케팅 8건')&&v.includes('문의 날짜 확인 <strong>6</strong>건')&&v.includes('번호 확인 필요 1건')&&v.includes('상담번호 없음 1건'),
+  v.includes('문의 해 × 문의 달')&&v.includes('<th>그 전')&&v.includes('문의 2 · 50%')&&v.includes('문의 → 계약 걸린 기간')&&v.includes('data-ct-inq="src|소개"')&&v.includes('16-2410'),
+  out.includes('외주 · 마케팅 1건')&&!out.includes('문의 2 · 50%'),cap.includes('MW')&&!/NaN|undefined/.test(v+out+cap)].join(' # ');})()`),
+ 'ok/2026/7/일지/상담일지/23 | ok/2025/11/일지/상담일지/97 | ok/2026/2/추정/G(외주)/10 | bad | none | ok/2024/12/번호/상담일지/410 | ok/2026/3/일지/SP/31 # true # true # true # true','inquiry month from the consult number · ledger year · analysis tab');
+assert.ok((()=>{const v=run('VIEWS.contractInq()');return v.includes('문의 해 × 문의 달')&&v.includes('몇 월에 들어온 문의가 계약이 됐나')&&!/NaN|undefined/.test(v);})(),'inquiry analysis tab renders with the real contract data');
 assert.equal(run("['contract','contractTeam','contractBiz'].map(easyMenuGroup).join()"),'contracts,contracts,contracts');
 assert.equal(run("['contractTeam','contractBiz'].every(k=>SECTIONS.some(s=>s.k===k)&&CW_UNIT.includes(k)&&cwContractSect(k)&&typeof VIEWS[k]==='function')"),true,'new tabs are real sections with the unit buttons and the Fri~Thu week bar');
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepF=JSON.stringify(contractFilter),keepPick=JSON.stringify(CT.pick),keepMetric=CT.metric,keepScope=JSON.stringify(CT.scope),y=Number(DB.year),nowM=Number(v10Today().slice(5,7));

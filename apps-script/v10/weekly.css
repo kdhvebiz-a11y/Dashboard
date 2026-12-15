@@ -445,3 +445,20 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 
 /* 담당자 표 위 주 넘기기 단추(2026-12-14) — 숫자 줄 맨 앞, 조회 바와 같은 모양 · 조금 작게 */
 .cw-ow-pick{align-items:center}.cw-ow-pick .cw-ow-nav .btn{font-size:13.5px;padding:6px 12px}
+/* 유입 · 상담 분석(2026-12-15): 고르기 줄 · 문의 해 × 문의 달 표 · 걸린 기간 */
+.ct-inq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--plane)}
+.ct-inq-bar .biz-chips{margin:0;align-items:center;gap:8px}.ct-inq-bar .ct-scope-label{font-size:13px;font-weight:700;color:var(--muted);margin-right:4px}
+.ct-inq-strip{margin:0 0 16px}
+.main .ct-inq-grid .tblwrap table{min-width:1240px!important}
+.main .ct-inq-grid .tblwrap :is(th,td):first-child{width:104px}
+.ct-inq-grid tbody th small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+.ct-inq-grid td .ct-inq-rate{margin-top:3px;font-size:11px;color:#1c7a55;font-weight:650}
+.main .ct-inq-grid .tblwrap td.top{box-shadow:inset 0 0 0 2px #e0a100}
+.ct-inq-grid thead th{white-space:nowrap}
+.main .ct-inq-grid tr.part :is(th,td){opacity:.6}
+.main .ct-inq-grid tr.ct-inq-total :is(th,td){background:#1f3a60!important;color:#fff!important;border-top:2px solid #1f3a60}
+.ct-inq-grid tr.ct-inq-total td b{color:#fff}.ct-inq-grid tr.ct-inq-total :is(td,th) small{color:#cfe0f8}
+.main .ct-inq-grid tr.ct-inq-total td.top{box-shadow:inset 0 0 0 3px #ffd666}
+.ct-inq-lead{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.ct-inq-lead .v10-table{max-width:none}.ct-inq-lead .v10-table td{font-variant-numeric:tabular-nums}
+@media (max-width:1400px){.ct-inq-lead{grid-template-columns:1fr}}
