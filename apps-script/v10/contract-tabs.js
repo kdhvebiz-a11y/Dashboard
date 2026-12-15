@@ -529,7 +529,7 @@ function ctInqOf(r){
  if(isNaN(t)||new Date(t).getUTCDate()!==dd)return put({state:'bad',raw});
  const lead=isNaN(c)?null:Math.round((c-t)/864e5);
  const kind=!pre?'상담일지':pre==='g'?'G(외주)':pre==='sp'?'SP':/^u/.test(pre)?'유지에스':pre.toUpperCase();
- return put({state:'ok',kind,y,m:mm,d:dd,how,lead:lead!==null&&lead>=0?lead:null});
+ return put({state:'ok',kind,y,m:mm,d:dd,how,no,lead:lead!==null&&lead>=0?lead:null});
 }
 /* 쌓는 막대 색: 해가 몇 개든 옅은 → 진한 파랑으로 또렷이 나뉘게. */
 const ctInqPal=n=>({1:['#2364d2'],2:['#8fb3ea','#1f4fae'],3:['#b5cdf3','#4f86e0','#173f8f'],4:['#cfddf7','#8fb3ea','#3f78d8','#173f8f']}[n]||['#dbe6f9','#b5cdf3','#8fb3ea','#4f86e0','#1f4fae','#0b2763'].slice(-n));
@@ -613,6 +613,86 @@ function ctInqPeak(F,Y,M,L,yTag){
  return v10Panel(`${yTag}계약 집중 월 원인 분석 · ${F.part==='전체'?'전체 파트':F.part}`,`계약이 많았던 달(많은 순 5달) → 유입(마케팅 · 소개) · 그 계약의 문의가 들어온 때(상담번호) · 주된 문의 달의 상담일지 마케팅 문의 수와 계약 전환 → 당시 마케팅 효과 · 유입은 위 고르기와 상관없이 모두 · 계약 달 = 계약 원장 보고 월 · 진행 중인 이번 달은 뺌`,
   read+`<div class="v10-table ct-pk"><table><thead><tr><th>계약 달</th><th>계약</th><th>유입</th><th>문의가 들어온 때</th><th>주된 문의 달</th><th>그 달 마케팅 문의<br><small>상담일지</small></th><th>그 달 문의 전환<br><small>마케팅 문의 → 계약</small></th><th>판단</th></tr></thead><tbody>${body}</tbody></table></div>`);
 }
+/* ── 상담일지(문의 원장)로 보는 분석 두 칸(2026-12-15 사용자: "이런 분석은 아주 좋다 · 이런 식으로 더 분석할 게 없나 · 아주 디테일하게 검토") ──
+   상담일지 = 2025 · 2026 탭(yearData — 문의마다 상담번호 · 문의 달 · 상태(B열 — 소개 · 진행 · 계약 …) · 사업형태 · 권역 · 용량 · 미팅날짜). 손님 정보는 화면에 내지 않고 숫자만 센다.
+   사업형태 이름은 상담일지에 적힌 그대로(발전사업 (토지) · 발전사업 (공장, 창고) · 자가소비 (…) · 무응답 …).
+   계약 = 그 상담번호로 맺은 계약 건수(상담일지와 맞춘 번호 — 외주 G번호 등은 상담일지에 없어 여기서 빠진다). 미팅함 = 상담일지에 미팅날짜가 있다.
+   익은 달 = 문의 뒤 석 달이 지난 달(그 앞 달 문의는 아직 계약 중이라 비율이 낮게 보인다 — 평균 · 견주기는 익은 달만). */
+/* 상담일지 쪽 줄(rows) = 고른 유입의 문의(이번 달 제외). 계약 쪽 줄(wins) = 고른 유입 · 파트의 계약 가운데 상담일지 번호와 맞은 것 — 한 계약에 한 줄, 사업형태 · 권역 · 용량 · 미팅 여부는 맞은 문의의 것.
+   계약 비율 = wins ÷ rows(문의 100건당 계약 건수 — 한 문의에서 계약이 두 건 나오면 두 건으로 센다). 성적표 · 원인 분석과 같은 기준이라 합계가 서로 맞는다. */
+function ctInqLed(S,F,Y){
+ const L=ctInqLedger(),t=v10Today(),cur=Number(t.slice(0,4))*12+Number(t.slice(5,7))-1,byKey=new Map(),rows=[];
+ const shape=(y,r)=>{const m=Number(r.cmo),k=y*12+m-1;return {y,m,k,ripe:k<=cur-3,met:!!txt(r.date),type:txt(r.type)||'미기재',st:txt(r.ct).replace(/\s+/g,' ').slice(0,14)||'미기재',reg:txt(r.reg)||'미분류',cap:parseFloat(r.cap)||0};};
+ for(const [ys,rs] of Object.entries(L.recs||{})){const y=Number(ys);if(Y&&y!==Y)continue;
+  rs.forEach(r=>{const m=Number(r.cmo);if(!(m>=1&&m<=12))return;const x=shape(y,r),key=y+'|'+ctInqNorm(r.no);if(!byKey.has(key))byKey.set(key,x);if(x.k>=cur)return;if(F.src==='전체'||r.src===F.src)rows.push(x);});}
+ const wins=[];S.ok.forEach(x=>{if(x.q.how!=='일지')return;const hit=byKey.get(x.q.y+'|'+x.q.no);if(hit&&hit.k<cur)wins.push(hit);});
+ return {rows,wins};
+}
+const ctInqCapBand=c=>!c?'용량 미기재':c<100?'100kW 미만':c<300?'100~300kW':c<1000?'300kW~1MW':'1MW 이상';
+const ctInqPctTxt=(a,b)=>b?d1(a/b*100)+'%':'—';
+/* ③ 문의 → 미팅 → 계약 단계별 전환: 2026년에 계약 전환이 떨어졌다면 어디서(미팅까지 / 미팅 뒤 계약) 떨어졌나. 해마다 큰 숫자 석 장 + 읽기(달마다의 숫자는 문의 달 성적표에). */
+function ctInqFunnel(S,F,Y,yTag,who){
+ if(!(F.part==='전체'||F.part==='직영'))return '';
+ const D=ctInqLed(S,F,Y);if(!D.rows.length)return '';
+ const years=[...new Set(D.rows.map(x=>x.y))].sort();
+ const sum=y=>{const rs=D.rows.filter(x=>x.y===y&&x.ripe),ws=D.wins.filter(x=>x.y===y&&x.ripe);return {y,n:rs.length,met:rs.filter(x=>x.met).length,won:ws.length,wm:ws.filter(x=>x.met).length,months:new Set(rs.map(x=>x.m)).size,last:rs.length?Math.max(...rs.map(x=>x.m)):0};};
+ const R=years.map(sum).filter(x=>x.n),per=(a,b)=>b?d1(a/b*100):'—';
+ const card=s=>`<div class="ct-fn-card"><b>${s.y}년 <small>${s.last<12?`1~${s.last}월 문의(문의 뒤 석 달이 지난 달)`:'1~12월 문의'}</small></b><div class="ct-fn-steps">`
+   +`<span class="st q"><em>문의</em><strong>${i(s.n)}</strong></span><i>→</i><span class="st m"><em>미팅</em><strong>${i(s.met)}</strong><small>문의의 ${ctInqPctTxt(s.met,s.n)}</small></span><i>→</i>`
+   +`<span class="st c"><em>계약</em><strong>${i(s.won)}</strong><small>문의 100건당 ${per(s.won,s.n)}건 · 미팅 100건당 ${per(s.wm,s.met)}건</small></span></div>`
+   +`<p>계약 1건에 문의 <b>${s.won?i(Math.round(s.n/s.won)):'—'}건</b> · 미팅 <b>${s.wm?d1(s.met/s.wm):'—'}건</b>이 들었습니다${s.won-s.wm>0?` · 미팅날짜가 안 적힌 문의의 계약 ${i(s.won-s.wm)}건`:''}</p></div>`;
+ /* 읽기: 두 해를 견줘 어느 단계가 얼마나 바뀌었나 */
+ let read='';
+ if(R.length>=2){const a=R[R.length-2],b=R[R.length-1],r1=x=>x.met/x.n,r2=x=>x.met?x.wm/x.met:0,r3=x=>x.won/x.n,ch=(p,q)=>p?(q-p)/p:0,c0=ch(a.n/a.months,b.n/b.months),c1=ch(r1(a),r1(b)),c2=ch(r2(a),r2(b)),arrow=c=>`${c>=0?'▲':'▼'} ${Math.abs(Math.round(c*100))}%`;
+  const where=Math.abs(c1)>=Math.abs(c2)?'문의 → 미팅':'미팅 → 계약';
+  read=`<ul class="ct-pk-read"><li>${b.y}년 문의는 ${a.y}년보다 달 평균 <b>${Math.abs(Math.round(c0*100))}%</b> ${c0>=0?'많고':'적고'}, 문의 100건당 계약은 <b>${d1(r3(a)*100)}건 → ${d1(r3(b)*100)}건</b>입니다.</li>`
+   +`<li>문의 → 미팅 ${d1(r1(a)*100)}% → <b>${d1(r1(b)*100)}%</b>(${arrow(c1)}) · 미팅 → 계약(미팅 100건당) ${d1(r2(a)*100)}건 → <b>${d1(r2(b)*100)}건</b>(${arrow(c2)}).</li>`
+   +`<li>${Math.max(Math.abs(c1),Math.abs(c2))<.1?'두 단계 모두 큰 차이는 없습니다.':`더 크게 바뀐 곳은 <b>${where}</b> 단계입니다 — ${where==='문의 → 미팅'?'문의를 미팅으로 잇는 일(문의 질 · 첫 응대 · 미팅 잡기)':'미팅 뒤 계약까지 가는 일(제안 · 가격 · 후속관리)'}을 먼저 보면 됩니다.`}</li></ul>`;}
+ return v10Panel(`${yTag}문의 → 미팅 → 계약 단계별 전환 · ${who}`,`상담일지 문의(${years.map(y=>y+'년').join(' · ')})를 따라가 봅니다 · 미팅 = 상담일지에 미팅날짜가 있는 문의 · 계약 = 그 문의의 상담번호로 맺은 계약 건수 · 문의 뒤 석 달이 지난 달만 셉니다(최근 문의는 아직 계약 중) · 달마다의 숫자는 아래 「문의 달 성적표」에 있습니다`,
+  read+`<div class="ct-fn-cards">${R.map(card).join('')}</div>`);
+}
+/* ④ 어떤 문의가 계약이 되나: 사업형태 · 용량대 · 권역마다 문의 비중과 계약 비율(문의 뒤 석 달이 지난 달만) — 해마다 견줘 문의 구성이 바뀌었는지(계약 비율 낮은 문의가 늘었는지) 본다. 상담 상태는 비중만. */
+function ctInqMix(S,F,Y,yTag,who){
+ if(!(F.part==='전체'||F.part==='직영'))return '';
+ const D=ctInqLed(S,F,Y),rows=D.rows.filter(x=>x.ripe),wins=D.wins.filter(x=>x.ripe);if(rows.length<20)return '';
+ const years=[...new Set(rows.map(x=>x.y))].sort(),two=years.length>=2,a=years[years.length-2],b=years[years.length-1],notes=[];
+ const tot=y=>rows.filter(x=>x.y===y).length,allRate=y=>tot(y)?wins.filter(x=>x.y===y).length/tot(y):0;
+ const block=(title,keyOf,order,noRate)=>{const all=new Map();rows.forEach(x=>{const k=keyOf(x);all.set(k,(all.get(k)||0)+1);});
+  let keys=order?order.filter(k=>all.has(k)):[...all.entries()].sort((p,q)=>q[1]-p[1]).map(x=>x[0]);const rest=keys.slice(6);keys=keys.slice(0,6);
+  const kOf=x=>{const k=keyOf(x);return keys.includes(k)?k:'그 밖';};if(rest.length)keys.push('그 밖');
+  const st=(y,k)=>{const n=rows.filter(x=>x.y===y&&kOf(x)===k).length;return {n,share:tot(y)?n/tot(y):0,rate:n?wins.filter(x=>x.y===y&&kOf(x)===k).length/n:null};};
+  const mx=Math.max(1e-9,...keys.flatMap(k=>years.map(y=>st(y,k).rate||0)));
+  const body=keys.map(k=>{const A=two?st(a,k):null,B=st(b,k),up=two&&B.share-A.share>=.03,low=B.rate!==null&&B.rate<allRate(b)*.8,named=k!=='그 밖'&&!/미기재|미분류/.test(k);
+   if(!noRate&&up&&low&&named)notes.push(`<b>${esc(k)}</b> 문의 비중 ${d1(A.share*100)}% → ${d1(B.share*100)}%(계약 비율 ${d1(B.rate*100)}%, 평균 ${d1(allRate(b)*100)}%)`);
+   return `<tr class="${!noRate&&up&&low&&named?'warn':''}"><th>${esc(k)}</th>${two?`<td>${i(A.n)}<small>${d1(A.share*100)}%</small></td>`:''}<td>${i(B.n)}<small>${d1(B.share*100)}%${two?` ${B.share>=A.share?'▲':'▼'}`:''}</small></td>`
+    +(noRate?'':`<td><span class="ct-mx-bar"><i style="width:${((B.rate||0)/mx*100).toFixed(0)}%"></i></span><b>${B.rate===null?'—':d1(B.rate*100)+'%'}</b>${two&&A.rate!==null?`<small>${a}년 ${d1(A.rate*100)}%</small>`:''}</td>`)+`</tr>`;}).join('');
+  return `<div class="ct-mx"><h4>${esc(title)}</h4><div class="v10-table"><table><thead><tr><th>구분</th>${two?`<th>${a}년 문의<br><small>건 · 비중</small></th>`:''}<th>${b}년 문의<br><small>건 · 비중</small></th>${noRate?'':`<th>${b}년 계약 비율<br><small>문의 100건당 계약</small></th>`}</tr></thead><tbody>${body}</tbody></table></div></div>`;};
+ const html=block('사업형태별',x=>x.type)+block('용량대별',x=>ctInqCapBand(x.cap),['100kW 미만','100~300kW','300kW~1MW','1MW 이상','용량 미기재'])+block('권역별',x=>x.reg)+block('상담 상태별 (상담일지 B열에 적힌 그대로)',x=>x.st,null,true);
+ const best=(()=>{const m=new Map();rows.filter(x=>x.y===b).forEach(x=>{m.set(x.type,(m.get(x.type)||0)+1);});return [...m.entries()].filter(([k,n])=>n>=20&&!/미기재|무응답/.test(k)).map(([k,n])=>[k,wins.filter(x=>x.y===b&&x.type===k).length/n,n]).sort((p,q)=>q[1]-p[1])[0];})();
+ const read=`<ul class="ct-pk-read">${two&&notes.length?`<li>${b}년에 늘었는데 계약 비율이 평균보다 낮은 문의: ${notes.slice(0,4).join(' · ')} — 문의가 늘어도 계약이 덜 느는 이유 중 하나입니다(노란 줄).</li>`:two?`<li>${b}년에 비중이 크게 늘면서 계약 비율이 낮은 문의 묶음은 뚜렷하지 않습니다.</li>`:''}${best?`<li>${b}년 계약 비율이 가장 높은 사업형태: <b>${esc(best[0])}</b> ${d1(best[1]*100)}%(문의 ${i(best[2])}건).</li>`:''}</ul>`;
+ return v10Panel(`${yTag}어떤 문의가 계약이 되나 · 사업형태 · 용량 · 권역 · 상태 · ${who}`,`상담일지 문의(문의 뒤 석 달이 지난 달만)를 사업형태 · 용량(상담일지에 적힌 용량) · 권역 · 상담 상태로 나눠 문의 비중과 계약 비율을 봅니다${two?` · ${a}년과 ${b}년을 견줍니다 · 노란 줄 = ${b}년에 비중이 3%p 넘게 늘었는데 계약 비율이 평균의 80%보다 낮은 묶음`:''}`,read+`<div class="ct-mx-grid">${html}</div>`);
+}
+/* ⑦ 최근 문의에서 앞으로 더 나올 계약(예상): 지난 문의가 문의 뒤 몇 달째에 계약됐는지(계약 속도)를 최근 문의에 그대로 적용한 어림.
+   · 계약 속도 = 아홉 달 넘게 지난 문의 달의 계약들 — 계약 달 − 문의 달(달 수)의 누적 비율 c(0) · c(1) · c(2) …
+   · 기준일 = 계약 자료의 마지막 계약일(그 달은 그날까지만 찼다 → 그 달 몫은 날짜 비율만큼만 찼다고 본다).
+   · 최근 다섯 달 문의마다: 지금까지 계약 r → 예상 최종 = r ÷ (지금까지 찼어야 할 비율) → 앞으로 = 예상 최종 − r. 기준일이 든 달의 문의는 아직 일러서 뺀다. */
+function ctInqForecast(S,F,Y,who){
+ const dated=S.ok.filter(x=>/^\d{4}-\d{2}-\d{2}/.test(txt(x.r.date)));if(dated.length<40)return '';
+ const last=dated.map(x=>txt(x.r.date).slice(0,10)).sort().pop(),ly=Number(last.slice(0,4)),lm=Number(last.slice(5,7)),cur=ly*12+lm-1,frac=Math.min(1,Number(last.slice(8,10))/new Date(ly,lm,0).getDate());
+ if(Y&&Y!==ly)return '';
+ const kq=x=>x.q.y*12+x.q.m-1,kc=x=>Number(txt(x.r.date).slice(0,4))*12+Number(txt(x.r.date).slice(5,7))-1,MAXL=9;
+ const old=dated.filter(x=>kq(x)<=cur-9);if(old.length<30)return '';
+ const hist=Array(MAXL+1).fill(0);old.forEach(x=>{hist[Math.min(MAXL,Math.max(0,kc(x)-kq(x)))]++;});
+ const cum=[];hist.reduce((a,v,k)=>(cum[k]=a+v,a+v),0);const c=L=>L<0?0:cum[Math.min(MAXL,L)]/old.length,ce=age=>c(age-1)+frac*(c(age)-c(age-1));
+ const rows=[];for(let age=1;age<=5;age++){const k=cur-age,r=S.ok.filter(x=>kq(x)===k).length,f=ce(age);if(f>=.97||f<=0)continue;const e=r/f;rows.push({k,r,f,e,more:Math.max(0,e-r)});}
+ if(!rows.length)return '';
+ const more=rows.reduce((a,x)=>a+x.more,0),lab=k=>`${Math.floor(k/12)}년 ${k%12+1}월`,pc=v=>Math.round(v*100)+'%';
+ const body=rows.map(x=>`<tr><th>${lab(x.k)} 문의</th><td><b>${i(x.r)}건</b></td><td>${pc(x.f)}</td><td><b>${d1(x.e)}건</b></td><td class="ct-fc-more"><b>+${d1(x.more)}건</b></td></tr>`).join('');
+ return v10Panel(`최근 문의에서 앞으로 더 나올 계약(예상) · ${who}`,`지난 문의의 계약 속도를 최근 문의에 그대로 적용한 어림입니다 · 계약 자료 기준일 ${lm}월 ${Number(last.slice(8,10))}일(마지막 계약일) · ${lab(cur)} 문의는 아직 일러서 뺌 · 상담번호가 있는 계약만`,
+  `<ul class="ct-pk-read"><li>계약 속도(아홉 달 넘게 지난 문의 ${i(old.length)}건): 문의한 달 안에 <b>${pc(c(0))}</b> · 다음 달까지 <b>${pc(c(1))}</b> · 두 달 뒤까지 <b>${pc(c(2))}</b> · 석 달 뒤까지 <b>${pc(c(3))}</b> · 여섯 달 뒤까지 ${pc(c(6))}.</li>`
+  +`<li>이 속도라면 최근 다섯 달 문의에서 앞으로 <b>약 ${i(Math.round(more))}건</b>이 더 계약될 것으로 보입니다(지금까지 ${i(rows.reduce((a,x)=>a+x.r,0))}건 → 예상 최종 ${i(Math.round(rows.reduce((a,x)=>a+x.e,0)))}건).</li></ul>`
+  +`<div class="v10-table ct-fc"><table><thead><tr><th>문의 달</th><th>지금까지 계약</th><th>지금쯤 찼어야 할 비율</th><th>예상 최종</th><th>앞으로 더</th></tr></thead><tbody>${body}<tr class="ct-fc-sum"><th>합계</th><td><b>${i(rows.reduce((a,x)=>a+x.r,0))}건</b></td><td></td><td><b>${d1(rows.reduce((a,x)=>a+x.e,0))}건</b></td><td class="ct-fc-more"><b>+${d1(more)}건</b></td></tr></tbody></table></div>`);
+}
 function ctInqView(){
  const F=CT_INQ,S=ctInqSet(),M=F.metric,who=`${F.part==='전체'?'':F.part+' · '}${F.src==='전체'?'전체':F.src}`;
  const title='유입경로 · 상담 기록 분석',lead='계약이 언제 들어온 문의에서 나왔는지 봅니다. 문의 날짜 = 계약 원장의 상담번호(07-2709 = 7월 27일 문의). 유입 칸이 「그 외」인 계약 = 마케팅입니다.';
@@ -659,17 +739,33 @@ function ctInqView(){
  const season=v10Panel(`${yTag}달별로 보기 · 문의 들어온 달 / 계약한 달 · ${who}`,`같은 계약을 두 기준으로 · ${Y?`${Y}년 문의(①) · ${Y}년 계약(②)만 · 위 「해」에서 모든 해를 누르면 해마다 나란히`:'해마다 막대를 나란히'} · 두 그래프 같은 눈금 · 문의 = 파랑 · 계약 = 초록(같은 해 = 같은 진하기) · ${M==='capacity'?'계약 용량':'계약 건수'} · 노란 칸 = 가장 많은 세 달`,
   sec('<span class="ct-ib-kind q">문의</span>① 몇 월에 들어온 문의가 계약이 됐나 <small>문의 달 · 상담번호 MM-DD</small>',`가장 많은 세 달 = ${top.length?top.map(m=>m+'월').join(' · '):'—'}${Y?(full(Y)?'':' · 다음 해 계약까지 다 찬 해가 아니라 진행 중인 숫자입니다'):(complete.length?'':' · 다음 해 계약 파일이 아직 없어 진행 중인 숫자입니다')}`,bars)
   +sec('<span class="ct-ib-kind c">계약</span>② 몇 월에 계약했나 <small>계약한 달 · 계약 원장 보고 월</small>',`가장 많은 세 달 = ${cTop.length?cTop.map(m=>m+'월').join(' · '):'—'} · 상담번호가 없는 계약도 들어갑니다(${i(R.length)}건)`,cbars));
- /* ② 문의 해 × 문의 달 표(스프레드시트처럼) */
- const tys=Y?[Y]:iys;
- const max=Math.max(1,...tys.flatMap(y=>Array.from({length:12},(_,k)=>ctInqVal(cell(ok,y,k+1).map(x=>x.r),M)))),tone=F.src==='소개'?'#cf5185':'#2364d2';
- const rate=(y,m,list)=>{const rs=L.recs[y];if(!rs||!(F.part==='전체'||F.part==='직영'))return '';const n=rs.filter(r=>r.cmo===m&&(F.src==='전체'||r.src===F.src)).length;if(!n)return '';const k=list.filter(x=>x.q.how==='일지').length;return `<small class="ct-inq-rate" title="상담일지 ${y}년 ${m}월 ${F.src==='전체'?'':F.src+' '}문의 ${i(n)}건 중 계약 ${i(k)}건(상담일지 번호와 맞춘 것)">문의 ${i(n)} · ${pct(k,n)}</small>`;};
- const td=(list,y,m)=>{const v=ctInqVal(list.map(x=>x.r),M),cap=v10Sum(list.map(x=>x.r),'capacity');return `<td style="--heat:${(v/max*46).toFixed(0)}%;--tone:${tone}" class="${m&&top.includes(m)&&base.includes(y)?'top':''}">${list.length?`<b>${ctInqShow(v,M)}</b><small>${M==='capacity'?i(list.length)+'건':ctMw(cap)}</small>`:'<span class="easy-dim">—</span>'}${y!=='before'&&m?rate(y,m,list):''}</td>`;};
- const rowOf=y=>{const tag=y==='before'?`<th>그 전<small>${first}년 앞 문의 · 일부</small></th>`:`<th>${y}년${live(y)?'<small>진행 중</small>':full(y)?'':'<small>일부</small>'}</th>`;
-  const all=cell(ok,y);return `<tr class="${y==='before'||(!full(y)&&!live(y))?'part':''}">${tag}${Array.from({length:12},(_,k)=>td(cell(ok,y,k+1),y,k+1)).join('')}<td class="ct-sum"><b>${all.length?ctInqShow(ctInqVal(all.map(x=>x.r),M),M):'—'}</b><small>${all.length?(M==='capacity'?i(all.length)+'건':ctMw(v10Sum(all.map(x=>x.r),'capacity'))):''}</small></td></tr>`;};
- const before=!Y&&cell(ok,'before').length?rowOf('before'):'';
- const sumRow=`<tr class="ct-inq-total"><th>${Y?'비중':'합계'}<small>${base.map(y=>String(y).slice(2)).join(' · ')}년 문의</small></th>${monthTot.map((v,k)=>`<td class="${top.includes(k+1)?'top':''}"><b>${M==='capacity'?ctMw(v):i(v)+'건'}</b><small>${pct(v,allTot)}</small></td>`).join('')}<td class="ct-sum"><b>${M==='capacity'?ctMw(allTot):i(allTot)+'건'}</b><small>100%</small></td></tr>`;
- const grid=v10Panel(`${yTag}문의 해 × 문의 달 · ${who} 계약`,`줄 = 문의가 들어온 해, 칸 = 문의 달 · 칸마다 ${M==='capacity'?'계약 용량 · 건수':'계약 건수 · 용량'} · 색이 진할수록 많음 · ★ = 합계에서 가장 많은 세 달 · 「문의 n · x%」 = 그 달 상담일지 문의 중 계약까지 간 비율(상담일지가 있는 해 · 상담일지 번호와 맞춘 계약만) · 「일부」 = 다음 해 계약 파일이 없거나 그 해 계약 파일에 유입 칸이 없어 덜 찬 줄 · 진행 중 = 최근 문의는 아직 계약 전일 수 있음`,
-  `<div class="ct-matrix ct-grid ct-inq-grid"><div class="tblwrap"><table><thead><tr><th>문의 해</th>${Array.from({length:12},(_,k)=>`<th>${k+1}월${top.includes(k+1)?' ★':''}</th>`).join('')}<th class="ct-sum">연간</th></tr></thead><tbody>${before}${tys.map(rowOf).join('')}${sumRow}</tbody></table></div></div>`);
+ /* ⑤ 문의 달 성적표(2026-12-15 사용자: "문의 해 × 문의 달 · 마케팅 계약 — 직관적으로 이해하기 힘드니까 보기 좋게"):
+    한 칸에 숫자 셋을 쌓던 표를 풀었다 — 해마다 한 묶음(「2025년에 들어온 문의」), 그 안에 이름 붙은 줄 넷: 문의 수 → 미팅까지 → 계약 건수 → 계약 비율. 칸 = 문의가 들어온 달.
+    줄마다 색이 다르고(회색 · 파랑 · 남색 · 초록) 그 줄 안에서 높을수록 진하다. 맨 위 「읽는 법」 = 실제 칸 하나를 예로 든 문장. 상담일지가 없는 해 · 외주 · 입찰은 계약 건수 줄만.
+    계약 건수 = 그 달 문의에서 나온 계약 모두(외주 G번호처럼 상담일지에 없는 번호 포함) · 계약 비율 = 상담일지 문의 중 계약된 것(상담일지 번호와 맞춘 계약 ÷ 문의). 첫 계약 해보다 앞선 문의(「그 전」)는 표에서 뺐다. */
+ const tys=Y?[Y]:iys,t0=v10Today(),curK=Number(t0.slice(0,4))*12+Number(t0.slice(5,7))-1,ripeK=(y,m)=>y*12+m-1<=curK-3,MS=Array.from({length:12},(_,k)=>k+1);
+ const ledOK=F.part==='전체'||F.part==='직영',srcOk=r=>F.src==='전체'||r.src===F.src,srcWord=F.src==='전체'?'':F.src+' ';
+ const inqL=(y,m)=>{const rs=ledOK?L.recs[y]:null;return rs?rs.filter(r=>Number(r.cmo)===m&&srcOk(r)):[];};
+ const wonL=(y,m)=>cell(ok,y,m).filter(x=>x.q.how==='일지').length,heat=(v,mx,tone)=>` style="--heat:${(mx?v/mx*46:0).toFixed(0)}%;--tone:${tone}"`,dash='<td><span class="easy-dim">—</span></td>';
+ const cands=[];
+ const blockOf=y=>{
+  const won=MS.map(m=>cell(ok,y,m)),inq=MS.map(m=>inqL(y,m)),has=inq.some(l=>l.length),wv=won.map(l=>ctInqVal(l.map(x=>x.r),M)),wmx=Math.max(1e-9,...wv),nmx=Math.max(1,...inq.map(l=>l.length));
+  const mr=inq.map(l=>l.length?l.filter(r=>txt(r.date)).length/l.length:null),cr=MS.map((m,k)=>inq[k].length?wonL(y,m)/inq[k].length:null),mmx=Math.max(1e-9,...mr.map(v=>v||0)),cmx=Math.max(1e-9,...cr.map((v,k)=>ripeK(y,k+1)?v||0:0));
+  const allW=cell(ok,y),nAll=inq.reduce((a,l)=>a+l.length,0),metAll=inq.reduce((a,l)=>a+l.filter(r=>txt(r.date)).length,0),rm=MS.filter(m=>ripeK(y,m)),rn=rm.reduce((a,m)=>a+inq[m-1].length,0),rk=rm.reduce((a,m)=>a+wonL(y,m),0);
+  if(has)MS.forEach((m,k)=>{if(ripeK(y,m)&&inq[k].length&&won[k].length)cands.push({y,m,n:won[k].length,q:inq[k].length,k:wonL(y,m),full:full(y)?1:0});});
+  const tag=(live(y)?'<small>진행 중 — 최근 문의는 아직 계약 전일 수 있습니다</small>':full(y)?'':'<small>일부 — 그 해 계약 파일에 유입 칸이 없거나 다음 해 계약 파일이 없습니다</small>')+(has?'':`<small>${ledOK?'상담일지 자료가 없는 해 — 계약만 보입니다':'외주 · 입찰은 상담일지 문의와 견줄 수 없어 계약만 보입니다'}</small>`);
+  return `<tbody><tr class="ct-sc-year"><th colspan="14">${y}년에 들어온 ${srcWord}문의 ${tag}</th></tr>`
+   +(has?`<tr class="r-inq"><th>문의 수<small>상담일지에 들어온 문의</small></th>${inq.map(l=>l.length?`<td${heat(l.length,nmx,'#7a8aa3')}><b>${i(l.length)}</b></td>`:dash).join('')}<td class="ct-sum"><b>${i(nAll)}건</b></td></tr>`
+    +`<tr class="r-met"><th>미팅까지<small>문의 중 미팅한 비율</small></th>${mr.map(v=>v===null?dash:`<td${heat(v,mmx,'#2364d2')}><b>${d1(v*100)}%</b></td>`).join('')}<td class="ct-sum"><b>${ctInqPctTxt(metAll,nAll)}</b></td></tr>`:'')
+   +`<tr class="r-won"><th>계약 ${M==='capacity'?'용량':'건수'}<small>그 달 문의에서 나온 계약</small></th>${won.map((l,k)=>l.length?`<td class="${base.includes(y)&&top.includes(k+1)?'top':''}"${heat(wv[k],wmx,F.src==='소개'?'#cf5185':'#173f8f')}><b>${ctInqShow(wv[k],M)}</b><small>${M==='capacity'?i(l.length)+'건':ctMw(v10Sum(l.map(x=>x.r),'capacity'))}</small></td>`:dash).join('')}`
+    +`<td class="ct-sum"><b>${allW.length?ctInqShow(ctInqVal(allW.map(x=>x.r),M),M):'—'}</b><small>${allW.length?(M==='capacity'?i(allW.length)+'건':ctMw(v10Sum(allW.map(x=>x.r),'capacity'))):''}</small></td></tr>`
+   +(has?`<tr class="r-rate"><th>계약 비율<small>문의 100건 중 계약</small></th>${cr.map((v,k)=>v===null?dash:`<td class="${ripeK(y,k+1)?'':'young'}"${heat(ripeK(y,k+1)?v:0,cmx,'#1f9d63')}><b>${d1(v*100)}%</b><small>${ripeK(y,k+1)?i(wonL(y,k+1))+'건':'계약 중'}</small></td>`).join('')}<td class="ct-sum"><b>${ctInqPctTxt(rk,rn)}</b><small>${rn&&rm.length<12?`1~${Math.max(...rm)}월`:''}</small></td></tr>`:'')+'</tbody>';};
+ const blocks=tys.map(blockOf).join(''),ex=cands.sort((p,q)=>q.full-p.full||q.n-p.n)[0]||null;
+ const sumBlock=Y||base.length<2?'':`<tbody><tr class="ct-sc-year"><th colspan="14">다 찬 해 합계 · ${base.map(y=>y+'년').join(' + ')} 문의 <small>★ = 가장 많은 세 달</small></th></tr><tr class="ct-inq-total"><th>계약 ${M==='capacity'?'용량':'건수'}<small>달마다 비중</small></th>${monthTot.map((v,k)=>`<td class="${top.includes(k+1)?'top':''}"><b>${M==='capacity'?ctMw(v):i(v)+'건'}</b><small>${pct(v,allTot)}</small></td>`).join('')}<td class="ct-sum"><b>${M==='capacity'?ctMw(allTot):i(allTot)+'건'}</b><small>100%</small></td></tr></tbody>`;
+ const how=ex?`<b>읽는 법</b> — 예) <b>${ex.y}년 ${ex.m}월</b> 칸: 그 달에 ${srcWord}문의가 <b>${i(ex.q)}건</b> 들어왔고, 그 문의에서 나중에 <b>${i(ex.n)}건</b>이 계약됐습니다(계약한 달은 그 뒤 여러 달에 나뉩니다). 상담일지 번호로 확인되는 계약만 세면 ${i(ex.q)}건 중 ${i(ex.k)}건 = <b>${ctInqPctTxt(ex.k,ex.q)}</b>.`
+  :`<b>읽는 법</b> — 칸의 숫자는 「그 달에 들어온 ${srcWord}문의」에서 나중에 계약까지 간 것입니다. 계약한 달이 아니라 문의가 들어온 달 자리에 적습니다.`;
+ const grid=v10Panel(`${yTag}문의 달 성적표 · 몇 월 문의가 계약이 잘 됐나 · ${who}`,`해마다 한 묶음 · 칸 = 문의가 들어온 달 · 줄마다 그 줄 안에서 높을수록 색이 진함 · 흐린 칸 = 문의 뒤 석 달이 안 지나 아직 계약 중 · 계약 ${M==='capacity'?'용량':'건수'} 줄에는 상담일지에 없는 번호(외주 G번호 등)의 계약도 들어 있어 계약 비율 줄의 건수보다 많을 수 있습니다`,
+  `<p class="ct-sc-how">${how}</p><div class="ct-matrix ct-grid ct-inq-grid ct-sc"><div class="tblwrap"><table><thead><tr><th>문의가 들어온 달 →</th>${MS.map(m=>`<th>${m}월${!Y&&top.includes(m)?' ★':''}</th>`).join('')}<th class="ct-sum">연간</th></tr></thead>${blocks}${sumBlock}</table></div></div>`);
  /* ③ 문의 → 계약 걸린 기간 */
  const bucket=v=>CT_INQ_LEAD.findIndex(([,a,b])=>v>=a&&v<=b);
  const lyAll=S.yc.filter(y=>ok.some(x=>x.r.reportYear===y&&x.q.lead!==null)),lfull=lyAll.filter(y=>!live(y)),lpal=ctInqPalC(lfull.length),lyears=Y?lyAll.filter(y=>y===Y):lyAll;
@@ -679,12 +775,16 @@ function ctInqView(){
  const lrows=lyears.map(y=>{const v=ok.filter(x=>x.r.reportYear===y&&x.q.lead!==null).map(x=>x.q.lead),n=v.length,m=ctInqMedian(v),a=n?v.reduce((s,x)=>s+x,0)/n:0,in1=v.filter(x=>x<=30).length,in3=v.filter(x=>x<=91).length,lg=ok.filter(x=>x.r.reportYear===y&&x.q.how==='일지').length;
   return [`${y}년${live(y)?' (진행 중)':''}`,`${i(n)}건`,m===null?'—':`${i(Math.round(m))}일`,n?`${i(Math.round(a))}일`:'—',`${i(in1)}건 · ${pct(in1,n)}`,`${i(in3)}건 · ${pct(in3,n)}`,`${i(lg)}건`];});
  const ltable=v10Table(['계약 해','문의 날짜 확인','중간값','평균','한 달 안','석 달 안','상담일지와 맞춘 번호'],lrows);
- const leadPanel=v10Panel(`${yTag}문의 → 계약 걸린 기간 · ${who}`,`계약일 − 문의 날짜(상담번호) · 계약 해마다 막대를 나란히 · 상담일지에 없는 번호는 계약일보다 앞선 가장 가까운 날로 해를 정합니다(그래서 1년 넘게는 상담일지 · 번호에 해가 있는 것만)`,`<div class="ct-inq-lead"><div class="ct-inq-chart">${lbars}</div><div>${ltable}</div></div>`);
+ /* 계약 크기별 걸린 기간: 큰 계약일수록 오래 걸리나(계약 용량 기준 · 고른 해의 계약) */
+ const lok=ok.filter(x=>x.q.lead!==null&&(!Y||Number(x.r.reportYear)===Y)),bands=['100kW 미만','100~300kW','300kW~1MW','1MW 이상'];
+ const brows=bands.map(bn=>{const v=lok.filter(x=>ctInqCapBand(Number(x.r.capacity)||0)===bn).map(x=>x.q.lead),n=v.length,m=ctInqMedian(v);return n?[bn,`${i(n)}건`,`${i(Math.round(m))}일`,`${i(Math.round(v.reduce((a2,x)=>a2+x,0)/n))}일`,pct(v.filter(x=>x<=30).length,n),pct(v.filter(x=>x<=91).length,n)]:null;}).filter(Boolean);
+ const btable=brows.length>1?`<h4 class="ct-inq-sub">계약 크기별 걸린 기간 <small>계약 용량 기준</small></h4>`+v10Table(['계약 용량','건수','중간값','평균','한 달 안','석 달 안'],brows):'';
+ const leadPanel=v10Panel(`${yTag}문의 → 계약 걸린 기간 · ${who}`,`계약일 − 문의 날짜(상담번호) · 계약 해마다 막대를 나란히 · 상담일지에 없는 번호는 계약일보다 앞선 가장 가까운 날로 해를 정합니다(그래서 1년 넘게는 상담일지 · 번호에 해가 있는 것만)`,`<div class="ct-inq-lead"><div class="ct-inq-chart">${lbars}</div><div>${ltable}${btable}</div></div>`);
  /* ④ 상담번호 종류 · 확인 필요 */
  const kinds=[...new Set(ok.map(x=>x.q.kind))],kindLine=kinds.map(k=>`${k} ${i(ok.filter(x=>x.q.kind===k).length)}건`).join(' · ');
  const check=bad.length||none.length?ctFold('inq-check',`상담번호 확인 · 종류 ${kindLine||'—'} · 없음 ${i(none.length)}건${bad.length?` · 날짜로 읽을 수 없는 번호 ${i(bad.length)}건`:''}`,
   bad.length?v10Table(['계약 해','시트','행','상담번호'],bad.map(x=>{const p=String(x.r.id).split(':');return [x.r.reportYear+'년',esc(x.r.sheet||p[1]||''),esc(p[2]||''),esc(x.q.raw)];})):`<p class="v10-note">날짜로 읽을 수 없는 번호는 없습니다. 상담번호가 비어 있는 계약 ${i(none.length)}건은 분석에서 뺐습니다.</p>`):'';
- return easyLead(title,lead,'계약 원장 상담번호 기준 · 취소 제외')+ctInqChips(iys,Y,colorOf,live)+strip+season+ctInqPeak(F,Y,M,L,yTag)+grid+leadPanel+check;
+ return easyLead(title,lead,'계약 원장 상담번호 기준 · 취소 제외')+ctInqChips(iys,Y,colorOf,live)+strip+season+ctInqPeak(F,Y,M,L,yTag)+ctInqFunnel(S,F,Y,yTag,who)+ctInqMix(S,F,Y,yTag,who)+grid+leadPanel+ctInqForecast(S,F,Y,who)+check;
 }
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ct-inq]');if(!b)return;const [k,v]=b.getAttribute('data-ct-inq').split('|');CT_INQ[k]=v;cwRenderKeep();});
 if(!SECTIONS.some(s=>s.k==='contractInq'))SECTIONS.push({k:'contractInq',t:'계약 · 유입 · 상담 분석',g:'실적',basis:'cohort'});

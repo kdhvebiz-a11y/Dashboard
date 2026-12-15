@@ -407,7 +407,7 @@ assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepP=V10.payload,keepF=JSON.st
  const R=(id,y,m,date,no,src,cat='직영',cap=100)=>({id:y+':발전사업(A):'+id,sheet:'발전사업(A)',reportYear:y,reportMonth:m,date,inquiryNo:no,source:src,category:cat,business:'발전사업',capacity:cap,cancelled:false});
  CONTRACT_DATA={sources:[{reportYear:2025},{reportYear:2026}],records:[R(1,2026,8,'2026-08-19','07-2709','마케팅'),R(2,2026,2,'2026-02-10','11-0501','마케팅'),R(3,2026,3,'2026-03-02','G02-2001','마케팅','외주'),R(4,2026,9,'2026-09-01','16-2410','마케팅'),
   R(5,2026,5,'2026-05-02','','마케팅'),R(6,2026,6,'2026-06-02','05-0101','소개'),R(7,2025,12,'2025-12-20','12-0103','마케팅'),R(8,2026,1,'2026-01-15','(24)12-0101','마케팅'),R(9,2026,4,'2026-04-01','sp03-0101','마케팅')]};
- V10.payload={...(keepP||{}),yearData:{2025:{records:[{no:'11-0501',cmo:11,src:'마케팅'},{no:'12-0103',cmo:12,src:'마케팅'},{no:'12-0201',cmo:12,src:'마케팅'}]},2026:{records:[{no:'07-2709',cmo:7,src:'마케팅'},{no:'SP03-0101',cmo:3,src:'마케팅'}]}}};
+ V10.payload={...(keepP||{}),yearData:{2025:{records:[{no:'11-0501',cmo:11,src:'마케팅',date:'2025-11-20',type:'발전사업 (토지)',ct:'계약'},{no:'12-0103',cmo:12,src:'마케팅'},{no:'12-0201',cmo:12,src:'마케팅'}]},2026:{records:[{no:'07-2709',cmo:7,src:'마케팅'},{no:'SP03-0101',cmo:3,src:'마케팅'}]}}};
  CT.cache=null;CT.inqLedger=null;
  const q=id=>{const x=ctInqOf(CONTRACT_DATA.records.find(r=>r.id.endsWith(':'+id)));return [x.state,x.y,x.m,x.how,x.kind,x.lead].filter(v=>v!==undefined).join('/');};
  const parsed=[1,2,3,4,5,8,9].map(q).join(' | ');
@@ -417,14 +417,26 @@ assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepP=V10.payload,keepF=JSON.st
  CT_INQ.metric='count';CT_INQ.year='2025';const yv=VIEWS.contractInq();CT_INQ.year='0';const yall=VIEWS.contractInq();
  CONTRACT_DATA=keep;V10.payload=keepP;Object.assign(CT_INQ,JSON.parse(keepF));CT.cache=null;CT.inqLedger=null;
  return [parsed,v.includes('유입경로 · 상담 기록 분석')&&v.includes('2025~2026년 계약 · 마케팅 8건')&&v.includes('문의 날짜 확인 <strong>6</strong>건')&&v.includes('번호 확인 필요 1건')&&v.includes('상담번호 없음 1건'),
-  v.includes('문의 해 × 문의 달')&&v.includes('<th>그 전')&&v.includes('문의 2 · 50%')&&v.includes('문의 → 계약 걸린 기간')&&v.includes('data-ct-inq="src|소개"')&&v.includes('16-2410'),
-  out.includes('외주 · 마케팅 1건')&&!out.includes('문의 2 · 50%'),cap.includes('MW')&&!/NaN|undefined/.test(v+out+cap),
-  yv.includes('class="on" data-ct-inq="year|2025"')&&yv.includes('2025년 계약 · 마케팅 1건')&&yv.includes('2025년 문의')&&!yv.includes('2026년 문의')&&!yv.includes('2026년 계약 (진행 중)')&&!yv.includes('<th>2026년')&&yv.includes('2025년 · 문의 해 × 문의 달')
+  v.includes('문의 달 성적표')&&v.includes('2025년에 들어온 마케팅 문의')&&v.includes('<th>문의 수<small>')&&v.includes('<th>계약 비율<small>')&&v.includes('<b>50%</b><small>1건</small>')&&v.includes('읽는 법')&&!v.includes('문의 해 × 문의 달')
+   /* 2026-12-15 사용자: "이런 식으로 더 분석할 게 없나 · 아주 디테일하게" — 문의 → 미팅 → 계약 단계(상담일지 미팅날짜 · 상담번호로 맞춘 계약) */
+   &&v.includes('문의 → 미팅 → 계약 단계별 전환')&&v.includes('<em>문의</em><strong>3</strong>')&&v.includes('<em>미팅</em><strong>1</strong>')&&v.includes('<em>계약</em><strong>2</strong>')&&v.includes('문의 → 계약 걸린 기간')&&v.includes('data-ct-inq="src|소개"')&&v.includes('16-2410'),
+  out.includes('외주 · 마케팅 1건')&&!out.includes('<th>계약 비율<small>')&&out.includes('<th>계약 건수<small>'),cap.includes('MW')&&!/NaN|undefined/.test(v+out+cap),
+  yv.includes('class="on" data-ct-inq="year|2025"')&&yv.includes('2025년 계약 · 마케팅 1건')&&yv.includes('2025년 문의')&&!yv.includes('2026년 문의')&&!yv.includes('2026년 계약 (진행 중)')&&!yv.includes('2026년에 들어온')&&yv.includes('2025년 · 문의 달 성적표')
    &&yall.includes('class="on" data-ct-inq="year|0"')&&yall.includes('2026년 문의')&&!/NaN|undefined/.test(yv)].join(' # ');})()`),
  'ok/2026/7/일지/상담일지/23 | ok/2025/11/일지/상담일지/97 | ok/2026/2/추정/G(외주)/10 | bad | none | ok/2024/12/번호/상담일지/410 | ok/2026/3/일지/SP/31 # true # true # true # true # true','inquiry month from the consult number · ledger year · analysis tab');
+// 2026-12-15 사용자: "이런 분석은 아주 좋다 · 이런 식으로 더 분석할 게 없나 · 아주 디테일하게" — 상담일지로 보는 두 칸: 단계별 전환(문의 → 미팅 → 계약) · 어떤 문의가 계약이 되나(사업형태 · 용량 · 권역 · 상태)
+assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
+ const mk=(y,n,type)=>Array.from({length:n},(_,k)=>({no:'zz'+y+type+k,cmo:1+k%6,src:'마케팅',type,reg:'영남권',cap:k%2?50:500,ct:k%3?'종료':'진행',date:k%4?'':y+'-01-20'}));
+ V10.payload={...(keepP||{}),yearData:{2025:{records:[...mk(2025,20,'발전사업 (토지)'),...mk(2025,4,'무응답')]},2026:{records:[...mk(2026,14,'발전사업 (토지)'),...mk(2026,12,'무응답')]}}};
+ CT.cache=null;CT.inqLedger=null;Object.assign(CT_INQ,{src:'마케팅',part:'전체',metric:'count',year:'0'});const v=VIEWS.contractInq();CT_INQ.part='외주';const out=VIEWS.contractInq();
+ V10.payload=keepP;Object.assign(CT_INQ,JSON.parse(keepF));CT.cache=null;CT.inqLedger=null;
+ const mx=(v.split('어떤 문의가 계약이 되나')[1]||'').split('</section>')[0];
+ return [mx.includes('사업형태별')&&mx.includes('용량대별')&&mx.includes('권역별')&&mx.includes('상담 상태별'),mx.includes('<th>무응답</th>')&&mx.includes('<th>100kW 미만</th>')&&mx.includes('<th>진행</th>'),
+  v.includes('<em>문의</em><strong>24</strong>')&&v.includes('<em>미팅</em><strong>6</strong>')&&v.includes('<th>미팅까지<small>'),!out.includes('단계별 전환')&&!out.includes('어떤 문의가 계약이 되나'),!/NaN|undefined|Infinity/.test(v+out)].join();})()`),
+ 'true,true,true,true,true','funnel and inquiry-mix panels from the consult ledger');
 assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "2024~2026년 그래프 겹치니까 보기 힘들다" → 해마다 막대를 나란히(쌓지 않음) · 달마다 합계 · 많은 세 달 순위 */
  const season=v.split('몇 월에 들어온 문의가 계약이 됐나')[1]||'';
- return v.includes('문의 해 × 문의 달')&&season.includes('class="ct-ib"')&&(season.match(/class="ct-ib-col/g)||[]).length>=24&&season.includes('1위')&&season.includes('② 몇 월에 계약했나')&&v.includes('계약이 많은 달 <strong>')
+ return v.includes('문의 달 성적표')&&v.includes('최근 문의에서 앞으로 더 나올 계약(예상)')&&v.includes('계약 크기별 걸린 기간')&&season.includes('class="ct-ib"')&&(season.match(/class="ct-ib-col/g)||[]).length>=24&&season.includes('1위')&&season.includes('② 몇 월에 계약했나')&&v.includes('계약이 많은 달 <strong>')
   /* 2026-12-15 사용자: "계약 집중 월 원인 분석 — 계약이 많았던 월의 유입 경로 · 상담 기록 → 당시 마케팅 효과" */
   &&v.includes('계약 집중 월 원인 분석')&&(v.split('class="v10-table ct-pk"')[1]||'').split('</tbody>')[0].split('<tr>').length===7&&v.includes('class="ct-pk-tag ')&&v.includes('바로 앞달')&&!season.includes('stacked')&&!/NaN|undefined/.test(v);})(),'inquiry analysis tab renders with the real contract data · side-by-side year bars');
 assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "문의 된 것과 계약된 것 색상으로 구분하자" → 문의 = 파랑 계열, 계약 = 초록 계열(진행 중인 해도 같은 계열 빗금) */

@@ -502,3 +502,32 @@ html[data-theme="dark"] .ct-ib-col.top{background:#3a2f12;border-color:#8a6b22}h
 .ct-pk-bar{display:flex;width:100%;min-width:150px;height:12px;border-radius:6px;overflow:hidden;background:var(--plane)}.ct-pk-bar i{display:block;height:100%}
 .ct-pk-tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:800;white-space:nowrap}
 .ct-pk-tag.vol{background:#e3ecfb;color:#1a4fae}.ct-pk-tag.conv{background:#dff3ea;color:#16784f}.ct-pk-tag.ref{background:#fbe5ee;color:#a8325f}.ct-pk-tag.old{background:#eceff3;color:#4a5566}.ct-pk-tag.mk{background:#eef2fb;color:#2e4a7a}
+/* 유입 · 상담 분석 — 단계별 전환 · 어떤 문의가 계약이 되나 · 문의 달 성적표(2026-12-15) */
+.ct-fn-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px;margin:0 0 16px}
+.ct-fn-card{padding:14px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.ct-fn-card>b{display:block;font-size:17px;font-weight:800;margin-bottom:10px}.ct-fn-card>b small{margin-left:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ct-fn-steps{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ct-fn-steps>i{font-style:normal;font-size:20px;color:var(--muted)}
+.ct-fn-steps .st{display:flex;flex-direction:column;min-width:96px;padding:8px 12px;border-radius:10px;background:var(--plane)}
+.ct-fn-steps .st em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}.ct-fn-steps .st strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.ct-fn-steps .st small{font-size:12px;color:var(--ink2)}
+.ct-fn-steps .st.m{background:#e8f0fd}.ct-fn-steps .st.m strong{color:#1a4fae}.ct-fn-steps .st.c{background:#e3f5ea}.ct-fn-steps .st.c strong{color:#16784f}
+.ct-fn-card p{margin:10px 0 0;font-size:13.5px;color:var(--ink2)}
+.ct-mx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}.ct-mx h4{margin:0 0 8px;font-size:15.5px;font-weight:800}
+.ct-mx table{width:100%}.ct-mx :is(th,td){padding:6px 10px!important;vertical-align:middle}.ct-mx thead th{font-size:12.5px;white-space:nowrap}.ct-mx thead th small{font-weight:500;color:var(--muted)}
+.ct-mx tbody th{text-align:left;font-weight:700;white-space:nowrap}.ct-mx td small{display:block;font-size:11.5px;color:var(--muted)}.ct-mx td b{font-size:14px;font-variant-numeric:tabular-nums}
+.ct-mx-bar{display:block;height:7px;margin-bottom:3px;border-radius:4px;background:var(--plane);overflow:hidden}.ct-mx-bar i{display:block;height:100%;background:#1f9d63;border-radius:4px}
+.ct-mx tr.warn :is(th,td){background:#fff6dd}
+@media (max-width:1300px){.ct-mx-grid{grid-template-columns:1fr}}
+.ct-sc-how{margin:0 0 12px;padding:11px 16px;border-left:4px solid #e0a100;border-radius:8px;background:#fffaf0;font-size:15px;line-height:1.75;color:var(--ink)}
+.main .ct-sc .tblwrap table{min-width:1280px!important}
+.main .ct-sc .tblwrap :is(th,td):first-child{width:176px;text-align:left!important;padding-left:14px}
+.ct-sc tr.ct-sc-year th{background:#e9eef7!important;color:var(--ink)!important;text-align:left!important;font-size:15.5px;font-weight:800;padding:10px 14px;border-top:2px solid #b8c6dd}
+.ct-sc tr.ct-sc-year th small{margin-left:10px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ct-sc tbody tr:not(.ct-sc-year) th{font-size:14.5px;font-weight:800;border-left:5px solid transparent}
+.ct-sc tbody tr:not(.ct-sc-year) th small{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}
+.ct-sc tr.r-inq th{border-left-color:#7a8aa3}.ct-sc tr.r-met th{border-left-color:#2364d2}.ct-sc tr.r-won th{border-left-color:#173f8f}.ct-sc tr.r-rate th{border-left-color:#1f9d63}
+.ct-sc td b{font-size:15.5px}.ct-sc tr.r-won td b{font-size:17px}.ct-sc tr.r-inq td b,.ct-sc tr.r-met td b{font-weight:700}
+.ct-sc td.young{opacity:.5}.ct-sc tr.r-rate td b{color:#0f5e39}
+html[data-theme="dark"] .ct-sc-how{background:#3a2f12}html[data-theme="dark"] .ct-mx tr.warn :is(th,td){background:#3a2f12}
+.ct-inq-sub{margin:18px 0 8px;font-size:15px;font-weight:800}.ct-inq-sub small{margin-left:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ct-fc table{width:100%;max-width:900px}.ct-fc :is(th,td){padding:9px 14px;text-align:center;font-variant-numeric:tabular-nums}.ct-fc tbody th{text-align:left;font-weight:700}
+.ct-fc td.ct-fc-more b{color:#16784f;font-size:16px}.ct-fc tr.ct-fc-sum :is(th,td){border-top:2px solid var(--ink);background:var(--plane)}
