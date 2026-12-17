@@ -444,12 +444,13 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
   v.includes('<em>문의</em><strong>24</strong>')&&v.includes('<em>미팅</em><strong>6</strong>')&&v.includes('<th>미팅 수</th>'),!out.includes('단계별 전환')&&!out.includes('어떤 문의가 계약이 잘 되나'),!/NaN|undefined|Infinity/.test(v+out)].join();})()`),
  'true,true,true,true,true','funnel and inquiry-mix panels from the consult ledger');
 assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "2024~2026년 그래프 겹치니까 보기 힘들다" → 해마다 막대를 나란히(쌓지 않음) · 달마다 합계 · 많은 세 달 순위 */
- const season=v.split('몇 월에 들어온 문의가 계약이 됐나')[1]||'';
- return v.includes('문의 달 성적표')&&v.includes('최근 문의에서 앞으로 더 나올 계약(예상)')&&v.includes('계약 크기별 걸린 기간')&&season.includes('class="ct-ib"')&&(season.match(/class="ct-ib-col/g)||[]).length>=24&&season.includes('1위')&&season.includes('② 몇 월에 계약했나')&&v.includes('계약이 많은 달 <strong>')
+ /* 2026-12-17 사용자: "문의를 아래로 계약은 위로 위치 변경해 줘" → ① 계약한 달, ② 문의 들어온 달 */
+ const season=v.split('① 몇 월에 계약했나')[1]||'';
+ return v.includes('문의 달 성적표')&&v.includes('최근 문의에서 앞으로 더 나올 계약(예상)')&&v.includes('계약 크기별 걸린 기간')&&season.includes('class="ct-ib"')&&(season.match(/class="ct-ib-col/g)||[]).length>=24&&season.includes('1위')&&season.includes('② 몇 월에 들어온 문의가 계약이 됐나')&&!v.includes('① 몇 월에 들어온')&&v.includes('달별로 보기 · 계약한 달 / 문의 들어온 달')&&v.indexOf('계약이 많은 달 <strong>')<v.indexOf('계약이 많이 나온 문의 달 <strong>')&&v.includes('계약이 많은 달 <strong>')
   /* 2026-12-15 사용자: "계약 집중 월 원인 분석 — 계약이 많았던 월의 유입 경로 · 상담 기록 → 당시 마케팅 효과" */
   &&v.includes('계약 집중 월 원인 분석')&&(v.split('class="v10-table ct-pk"')[1]||'').split('</tbody>')[0].split('<tr>').length===7&&v.includes('class="ct-pk-tag ')&&v.includes('바로 앞달')&&!season.includes('stacked')&&!/NaN|undefined/.test(v);})(),'inquiry analysis tab renders with the real contract data · side-by-side year bars');
 assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "문의 된 것과 계약된 것 색상으로 구분하자" → 문의 = 파랑 계열, 계약 = 초록 계열(진행 중인 해도 같은 계열 빗금) */
- const q=(v.split('몇 월에 들어온 문의가 계약이 됐나')[1]||'').split('② 몇 월에 계약했나')[0],c=(v.split('② 몇 월에 계약했나')[1]||'').split('문의 해 × 문의 달')[0];
+ const c=(v.split('① 몇 월에 계약했나')[1]||'').split('② 몇 월에 들어온 문의가 계약이 됐나')[0],q=(v.split('② 몇 월에 들어온 문의가 계약이 됐나')[1]||'').split('계약 집중 월 원인 분석')[0];
  const cols=t=>[...t.matchAll(/class="ct-ib-bar[^"]*" style="--h:[^;]*;--c:(#[0-9a-f]{6})/g)].map(m=>m[1]);
  const green=run('[...ctInqPalC(1),...ctInqPalC(2),...ctInqPalC(3),...ctInqPalC(4),...ctInqPalC(6),CT_INQ_LIVE_C]'),blue=run('[...ctInqPal(1),...ctInqPal(2),...ctInqPal(3),...ctInqPal(4),...ctInqPal(6),CT_INQ_LIVE_Q]');
  const qc=cols(q),cc=cols(c);

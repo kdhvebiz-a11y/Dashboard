@@ -740,8 +740,8 @@ function ctInqView(){
  const strip=`<div class="cw-day-pick ct-inq-strip" role="status"><b>${Y?`${Y}년${cLive(Y)?'(진행 중)':''}`:`${S.yc[0]}~${last}년`} 계약 · ${esc(who)} ${i(R.length)}건</b>`
   +`<span>문의 날짜 확인 <strong>${i(okR.length)}</strong>건 <small>${pct(okR.length,R.length)}</small></span>`
   +`<span>문의 → 계약 중간값 <strong>${med===null?'—':i(Math.round(med))}</strong>일 <small>평균 ${avg===null?'—':i(Math.round(avg))}일</small></span>`
-  +`<span>계약이 많이 나온 문의 달 <strong>${top.length?top.map(m=>m+'월').join(' · '):'—'}</strong></span>`
   +`<span>계약이 많은 달 <strong>${cTop.length?cTop.map(m=>m+'월').join(' · '):'—'}</strong></span>`
+  +`<span>계약이 많이 나온 문의 달 <strong>${top.length?top.map(m=>m+'월').join(' · '):'—'}</strong></span>`
   +`<span class="chg">상담일지와 맞춘 번호 ${i(okR.filter(x=>x.q.how==='일지').length)}건 · 나머지는 계약일로 해를 추정 · 상담번호 없음 ${i(noneR.length)}건${badR.length?` · 번호 확인 필요 ${i(badR.length)}건`:''}${S.skipped.length?` · 뺀 해: ${S.skipped.map(y=>y+'년').join(' · ')}(${F.src==='전체'?'상담번호 칸 없음':'유입 칸 또는 상담번호 칸 없음'})`:''}</span></div>`;
  /* ① 몇 월에 들어온 문의가 계약이 됐나(다 찬 문의 해를 쌓아서) */
  const shownAll=iys.filter(y=>full(y)||live(y)),fullYs=shownAll.filter(y=>!live(y)||!complete.length),pal=ctInqPal(fullYs.length),LIVE=CT_INQ_LIVE_Q;
@@ -756,12 +756,13 @@ function ctInqView(){
  const bars=ctInqBars(scols,series,fmtV,`위 숫자 = ${base.map(y=>y+'년').join(' · ')} 문의 합계 · 비중${M==='capacity'?' · 막대 숫자 MW':''}${!Y&&shown.some(live)&&complete.length?' · 진행 중인 해는 합계에서 뺌':''}`,same);
  const cbars=ctInqBars(ccols,cSeries,fmtV,`위 숫자 = ${cBase.map(y=>y+'년').join(' · ')} 계약 합계 · 비중${M==='capacity'?' · 막대 숫자 MW':''}${!Y&&S.yc.some(cLive)&&cFull.length?' · 진행 중인 해는 합계에서 뺌':''}`,same);
  const sec=(h,sub,body)=>`<div class="ct-inq-sec"><h4>${h}</h4><p>${esc(sub)}</p>${body}</div>`;
- const season=v10Panel(`${yTag}달별로 보기 · 문의 들어온 달 / 계약한 달 · ${who}`,`같은 계약을 두 기준으로 · ${Y?`${Y}년 문의(①) · ${Y}년 계약(②)만 · 위 「해」에서 모든 해를 누르면 해마다 나란히`:'해마다 막대를 나란히'} · 두 그래프 같은 눈금 · 문의 = 파랑 · 계약 = 초록(같은 해 = 같은 진하기) · ${M==='capacity'?'계약 용량':'계약 건수'} · 노란 칸 = 가장 많은 세 달`,
-  sec('<span class="ct-ib-kind q">문의</span>① 몇 월에 들어온 문의가 계약이 됐나 <small>문의 달 · 상담번호 MM-DD</small>',`가장 많은 세 달 = ${top.length?top.map(m=>m+'월').join(' · '):'—'}${Y?(full(Y)?'':' · 다음 해 계약까지 다 찬 해가 아니라 진행 중인 숫자입니다'):(complete.length?'':' · 다음 해 계약 파일이 아직 없어 진행 중인 숫자입니다')}`,bars)
-  +sec('<span class="ct-ib-kind c">계약</span>② 몇 월에 계약했나 <small>계약한 달 · 계약 원장 보고 월</small>',`가장 많은 세 달 = ${cTop.length?cTop.map(m=>m+'월').join(' · '):'—'} · 상담번호가 없는 계약도 들어갑니다(${i(R.length)}건)`,cbars));
+ const season=v10Panel(`${yTag}달별로 보기 · 계약한 달 / 문의 들어온 달 · ${who}`,`같은 계약을 두 기준으로 · ${Y?`${Y}년 계약(①) · ${Y}년 문의(②)만 · 위 「해」에서 모든 해를 누르면 해마다 나란히`:'해마다 막대를 나란히'} · 두 그래프 같은 눈금 · 문의 = 파랑 · 계약 = 초록(같은 해 = 같은 진하기) · ${M==='capacity'?'계약 용량':'계약 건수'} · 노란 칸 = 가장 많은 세 달`,
+  /* 계약한 달이 위, 문의 들어온 달이 아래(2026-12-17 사용자: "문의를 아래로 계약은 위로 위치 변경해 줘") */
+  sec('<span class="ct-ib-kind c">계약</span>① 몇 월에 계약했나 <small>계약한 달 · 계약 원장 보고 월</small>',`가장 많은 세 달 = ${cTop.length?cTop.map(m=>m+'월').join(' · '):'—'} · 상담번호가 없는 계약도 들어갑니다(${i(R.length)}건)`,cbars)
+  +sec('<span class="ct-ib-kind q">문의</span>② 몇 월에 들어온 문의가 계약이 됐나 <small>문의 달 · 상담번호 MM-DD</small>',`가장 많은 세 달 = ${top.length?top.map(m=>m+'월').join(' · '):'—'}${Y?(full(Y)?'':' · 다음 해 계약까지 다 찬 해가 아니라 진행 중인 숫자입니다'):(complete.length?'':' · 다음 해 계약 파일이 아직 없어 진행 중인 숫자입니다')}`,bars));
  /* ⑤ 문의 달 성적표(2026-12-16 다시 — 사용자: "이것도 너무 어렵다 · 문의 수 · 미팅 수 · 계약 건수 이렇게 해야지 · 거기에 맞춰 옆에 미팅 비율 · 계약 비율을 적어 놓든지"):
     해마다 한 묶음, 줄 셋 = 문의 수 → 미팅 수 → 계약 건수(모두 건수). 미팅 · 계약 칸에는 건수 옆에 문의 대비 비율. 칸 = 문의가 들어온 달, 연간 = 그 줄의 합(비율은 합끼리 나눈 값).
-    상담일지 문의를 따라간 숫자다: 미팅 = 미팅날짜가 적힌 문의, 계약 = 그 상담번호로 맺은 계약(상담일지 번호와 맞은 것 — 외주 G번호 등은 빠진다. 위 달별 그래프 ①에는 들어 있다).
+    상담일지 문의를 따라간 숫자다: 미팅 = 미팅날짜가 적힌 문의, 계약 = 그 상담번호로 맺은 계약(상담일지 번호와 맞은 것 — 외주 G번호 등은 빠진다. 위 달별 그래프 ②(문의 달)에는 들어 있다).
     상담일지가 없는 해(2024)와 외주 · 입찰은 이 표가 없다. 칸 색 = 그 줄 안에서 많을수록 진함. 흐린 칸 = 문의 뒤 석 달이 안 지나 아직 계약 중. */
  const ledOK=F.part==='전체'||F.part==='직영',tys=ledOK?(Y?[Y]:iys).filter(y=>L.recs[y]):[],t0=v10Today(),curK=Number(t0.slice(0,4))*12+Number(t0.slice(5,7))-1,ripeK=(y,m)=>y*12+m-1<=curK-3,MS=Array.from({length:12},(_,k)=>k+1);
  const srcOk=r=>F.src==='전체'||r.src===F.src,srcWord=F.src==='전체'?'':F.src+' ',sumOf=v=>v.reduce((p,q)=>p+q,0);
