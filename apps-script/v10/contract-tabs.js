@@ -143,6 +143,11 @@ function ctScopes(){
    (2026-12-11 사용자: "참석자로 보고를 받는 입장에서 보기 좋은지 · 서칭을 통해 시안성 좋은 것 · 보고용으로 좋은 것을 확인하고 수정")
    찾아본 기준: ① 결론(머리 숫자)을 맨 위에 크게 ② 전체 안의 구성이 해마다 어떻게 바뀌는지는 선 여러 개보다 쌓은 막대 ③ 선이 많은 그래프(스파게티)는 피한다 ④ 같은 숫자를 두 번 적지 않는다.
    막대 높이 = 그 해 계약 용량(모든 해 같은 기준), 색 = 분류(고른 해에 큰 것이 아래). 막대를 누르면 그 해로(대시보드에서 고를 수 있는 해만). */
+/* 단추 고르기: 누른 것을 넣고 빼기(여러 개). 「한눈에 · 해마다 팀별 계약」의 팀 단추(headTeam)만 하나씩 —
+   2026-12-17 사용자: "여기서는 직영 외주 입찰이 중복 선택이 안 되게" → 다른 팀을 누르면 그 팀으로 바뀌고, 같은 팀을 다시 누르면 전체로. */
+const CT_PICK_ONE=['headTeam'];
+function ctPickToggle(kind,name){const list=(CT.pick[kind]||[]).slice();
+ CT.pick[kind]=name==='*'?[]:CT_PICK_ONE.includes(kind)?(list.includes(name)?[]:[name]):list.includes(name)?list.filter(n=>n!==name):[...list,name];return CT.pick[kind];}
 function ctHeadline(kind){
  const K=CT_KINDS[kind],years=ctYears(),focus=Number(DB.year),nowY=Number(v10Today().slice(0,4)),groups=ctGroups(kind,{loose:true});
  if(years.length<2||!years.includes(focus)||!groups.length)return '';
@@ -153,7 +158,7 @@ function ctHeadline(kind){
     사업형태별 실적의 「한눈에 · 해마다 사업별 계약」도 같은 단추(2026-12-17 사용자: "여기에도 위에 발전사업 건물지원 환경부사업 버튼 눌러서 보이게") — 고른 것은 CT.pick.headBiz, 그 사업 계약이 없는 해는 「계약 없음」. */
  const pickKey=kind==='team'?'headTeam':kind==='biz'?'headBiz':'',capNow=n=>((data0.find(d=>d.y===focus)||{parts:[]}).parts.find(x=>x.name===n)||{cap:0}).cap;
  /* 단추 차례: 팀은 정한 차례(직영 · 외주 · 입찰), 사업은 보는 해 용량이 큰 것부터(오른쪽 표와 같은 차례). */
- const teamNames=(pickKey?groups.map(g=>g[0]).filter(n=>!/구분 없음/.test(n)):[]).sort((p,q)=>kind==='biz'?capNow(q)-capNow(p):0),sel=teamNames.filter(n=>(CT.pick[pickKey]||[]).includes(n)),picking=sel.length>0;
+ const teamNames=(pickKey?groups.map(g=>g[0]).filter(n=>!/구분 없음/.test(n)):[]).sort((p,q)=>kind==='biz'?capNow(q)-capNow(p):0),sel=teamNames.filter(n=>(CT.pick[pickKey]||[]).includes(n)).slice(0,CT_PICK_ONE.includes(pickKey)?1:99),picking=sel.length>0;
  const data=data0.map(d=>{const ps=picking?d.parts.filter(p=>sel.includes(p.name)):d.parts;return {...d,all:d.cap,allN:d.n,parts:ps,cap:picking?ps.reduce((a,p)=>a+p.cap,0):d.cap,n:picking?ps.reduce((a,p)=>a+p.n,0):d.n};});
  const F=data.find(d=>d.y===focus),P=data.find(d=>d.y===focus-1)||null,top=Math.max(1,...data.map(d=>d.cap)),H=205,share=(a,b)=>b?d1(a/b*100)+'%':'—';
  if(!F.all)return '';
@@ -177,7 +182,7 @@ function ctHeadline(kind){
   return `<li title="${pickY}년 ${esc(p.name)}${p.n?` · 건당 ${i(Math.round(p.cap/p.n))}kW`:''}"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${p.cap?ctMw(p.cap):'—'}</span><small>${p.cap?`${i(p.n)}건 · ${share(p.cap,S.all)}`:''}</small><span class="chg">${!SP?'':p.cap&&w&&w.cap?ctChange(w.cap,p.cap):p.cap?(looseName(p.name)||!prevKnown(p.name)?'':'<em class="ct-up">새로</em>'):'<em class="ct-down">없음</em>'}</span></li>`;}).join('');
  const legend=`<div class="ct-stack-side"><p class="ct-stack-legend-head"><b>${pickY}년</b> ${picking?esc(sel.join(' + ')):esc(K.noun)+'별 구성'} · 합계 ${ctMw(S.cap)} · ${i(S.n)}건${picking&&S.all?` · 전체의 ${share(S.cap,S.all)}`:''}${SP?` · ${pickY-1}년 대비`:''}${pickY===nowY?' · 진행 중':''}</p><ul class="ct-stack-legend${picked.length<=4?' few':''}">${rows}</ul></div>`;
  const chips=teamNames.length>1?`<div class="biz-chips cw-own-chips ct-head-chips" role="group" aria-label="볼 ${esc(K.noun)} 고르기"><button type="button" class="${picking?'':'on'}" data-ct-pick="${pickKey}|*" style="--chip:var(--s1)">전체</button>${teamNames.map(n=>`<button type="button" class="${sel.includes(n)?'on':''}" data-ct-pick="${pickKey}|${esc(n)}" style="--chip:${(groups.find(g=>g[0]===n)||[])[1]}">${esc(n)}</button>`).join('')}</div>`:'';
- return v10Panel(`한눈에 · 해마다 ${K.noun}별 계약`,`막대 높이 = 그 해 계약 용량 · 색 = ${K.noun}${groups.some(g=>g[0]==='구분 없음')?' · 회색 = 팀을 나누지 않던 해':''} · 막대를 누르면 그 해의 숫자가 오른쪽 표에 나옵니다${chips?` · 단추로 ${esc(K.noun)}을 골라 볼 수 있습니다(여러 개 가능)`:''}`,
+ return v10Panel(`한눈에 · 해마다 ${K.noun}별 계약`,`막대 높이 = 그 해 계약 용량 · 색 = ${K.noun}${groups.some(g=>g[0]==='구분 없음')?' · 회색 = 팀을 나누지 않던 해':''} · 막대를 누르면 그 해의 숫자가 오른쪽 표에 나옵니다${chips?` · 단추로 ${esc(K.noun)}을 골라 볼 수 있습니다(${CT_PICK_ONE.includes(pickKey)?'하나씩':'여러 개 가능'})`:''}`,
   chips+`<div class="ct-head">${text}<div class="ct-stack-wrap"><div class="ct-stack">${data.map(col).join('')}</div></div>${legend}</div>`).replace('<section class="v10-panel">','<section class="v10-panel ct-head-panel">');
 }
 /* 주목할 변화(사업형태별 실적): 전체 · 직영 · 외주 · 입찰 네 칸에 사업을 용량 큰 순으로 적고, 앞 해 같은 기간과 견줘 무엇이 늘고 줄었는지 딱지로 보인다.
@@ -483,7 +488,7 @@ document.addEventListener('click',e=>{
  const sc=e.target.closest?.('[data-ct-scope]');if(sc){const [key,name]=sc.getAttribute('data-ct-scope').split('|');CT.scope[key]=name;cwRenderKeep();return;}
  const g=e.target.closest?.('[data-ct-grid]');if(g){const [kind,name]=g.getAttribute('data-ct-grid').split('|');CT.grid[kind]=name;cwRenderKeep();return;}
  const b=e.target.closest?.('[data-ct-pick]');
- if(b){const [kind,name]=b.getAttribute('data-ct-pick').split('|'),list=(CT.pick[kind]||[]).slice();CT.pick[kind]=name==='*'?[]:list.includes(name)?list.filter(n=>n!==name):[...list,name];cwRenderKeep();return;}
+ if(b){const [kind,name]=b.getAttribute('data-ct-pick').split('|');ctPickToggle(kind,name);cwRenderKeep();return;}
  /* 연속 그래프 · 표의 칸: '2026' · '2026-Q4' · '2026-12' → 그 해 · 분기 · 달로. 대시보드에서 고를 수 없는 해(2025년 앞)는 넘어가지 않는다. */
  /* 한눈에 막대: 그 해를 고른다(대시보드의 해는 그대로) → 오른쪽 표가 그 해의 구성으로. */
  const hd=e.target.closest?.('[data-ct-head]');if(hd){CT.head={y:Number(hd.getAttribute('data-ct-head')),base:Number(DB.year)};cwRenderKeep();return;}

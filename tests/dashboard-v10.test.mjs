@@ -425,14 +425,18 @@ assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepP=V10.payload,keepF=JSON.st
    &&yall.includes('class="on" data-ct-inq="year|0"')&&yall.includes('2026년 문의')&&!/NaN|undefined/.test(yv)].join(' # ');})()`),
  'ok/2026/7/일지/상담일지/23 | ok/2025/11/일지/상담일지/97 | ok/2026/2/추정/G(외주)/10 | bad | none | ok/2024/12/번호/상담일지/410 | ok/2026/3/일지/SP/31 # true # true # true # true # true','inquiry month from the consult number · ledger year · analysis tab');
 // 2026-12-17 사용자: "한눈에 · 해마다 팀별 계약 여기도 팀별 년도 흐름처럼 전체 직영 외주 입찰 선택할 수 있게 하는 버튼" — 고른 팀만 쌓고 머리 숫자 · 표도 그 합으로
-assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT.pick.headTeam;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractTeam';
+// 2026-12-17 사용자: "여기서는 직영 외주 입찰이 중복 선택이 안 되게" — 팀 단추는 하나씩(다른 팀을 누르면 바뀌고, 같은 팀을 다시 누르면 전체로). 사업 단추는 여러 개 그대로
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT.pick.headTeam,keepB=CT.pick.headBiz;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractTeam';
  const head=h=>(h.split('한눈에 · 해마다 팀별 계약')[1]||'').split('</section>')[0];
- CT.pick.headTeam=[];const all=head(VIEWS.contractTeam());CT.pick.headTeam=['입찰','외주'];const two=head(VIEWS.contractTeam());CT.pick.headTeam=['직영'];const one=head(VIEWS.contractTeam());
- CT.pick.headTeam=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ CT.pick.headTeam=[];const all=head(VIEWS.contractTeam());CT.pick.headTeam=['직영'];const one=head(VIEWS.contractTeam());CT.pick.headTeam=['입찰','외주'];const two=head(VIEWS.contractTeam());
+ CT.pick.headTeam=[];const t1=ctPickToggle('headTeam','직영').join(),t2=ctPickToggle('headTeam','외주').join(),t3=ctPickToggle('headTeam','외주').join(),t4=(ctPickToggle('headTeam','입찰'),ctPickToggle('headTeam','*').join());
+ CT.pick.headBiz=[];const b1=(ctPickToggle('headBiz','가'),ctPickToggle('headBiz','나').join());
+ CT.pick.headTeam=keepP;CT.pick.headBiz=keepB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  const rows=ctYearRows(Number(DB.year)),cap=n=>v10Sum(rows.filter(r=>r.category===n),'capacity');
- return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 '),
-  two.includes('class="on" data-ct-pick="headTeam|외주"')&&two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('class="" data-ct-pick="headTeam|*"')&&two.includes('외주 + 입찰 계약 <strong>'+ctMw(cap('외주')+cap('입찰'))+'</strong>')&&!two.includes('년 직영 ')&&two.includes('팀 구분 없음'),
-  one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 ')&&!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true','team pick buttons on the yearly team headline');
+ return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 ')&&all.includes('골라 볼 수 있습니다(하나씩)'),
+  one.includes('class="on" data-ct-pick="headTeam|직영"')&&one.includes('class="" data-ct-pick="headTeam|*"')&&one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 '),
+  two.includes('외주 계약 <strong>'+ctMw(cap('외주'))+'</strong>')&&!two.includes(' + ')&&!two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('팀 구분 없음'),
+  [t1,t2,t3,t4,b1].join('/')==='직영/외주///가,나',!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true,true,true','team pick buttons on the yearly team headline');
 // 2026-12-17 사용자: "여기서도 각 년도만 클릭하면 그것만 보이게끔" — 걸린 기간 칸: 그래프 위 해 이름을 누르면 그 해 계약만(막대 · 표), 모든 해를 누르면 풀림
 assert.equal(run(`(()=>{const keepF=JSON.stringify(CT_INQ);Object.assign(CT_INQ,{src:'전체',part:'전체',metric:'count',year:'0',lead:''});
  const lead=h=>(h.split('문의 → 계약 걸린 기간')[1]||'').split('</section>')[0],years=ctInqSet().yc,y=years[years.length-2];
