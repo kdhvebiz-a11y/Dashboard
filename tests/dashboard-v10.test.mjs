@@ -457,7 +457,10 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.a
  return [['발전사업','임대사업','협력사 EPC','PPA 사업'].every(b=>ctSideOf({business:b})==='발전사업 묶음')&&['건물지원사업','환경부사업','자가소비','리스사업'].every(b=>ctSideOf({business:b})==='자가소비 묶음')&&ctSideOf({business:'없는 시트'})==='그 밖',
   D.length>=3&&D.every(d=>Math.abs(d.gen.cap+d.self.cap+d.etc.cap-d.tot)<1e-6&&d.gen.n+d.self.n+d.etc.n===d.n)&&Math.abs(L.gen.cap-cap(['발전사업','임대사업','협력사 EPC','PPA 사업']))<1e-6&&Math.abs(L.self.cap-cap(['건물지원사업','환경부사업','자가소비','리스사업']))<1e-6,
   (sd.match(/class="ct-sd-row/g)||[]).length===D.length&&sd.includes('발전사업 묶음 <strong>'+pc(L.gen.share)+'</strong>'+ctMw(L.gen.cap))&&sd.includes('자가소비 묶음 <strong>'+pc(L.self.share)+'</strong>'+ctMw(L.self.cap))&&sd.includes('= 건물지원사업 · 환경부사업 · 자가소비 · 리스사업'),
-  (()=>{const ds=L.self.share-P.self.share,dg=L.gen.share-P.gen.share,w=ds>=dg?['자가소비',ds]:['발전사업',dg];return w[1]>0&&sd.includes(w[0]+' ▲ '+d1(w[1]*100)+'%p')&&sd.includes('<b>'+L.y+'년</b>에는 <b>'+w[0]+' 묶음</b> 비중이 높아졌습니다');})()
+  (()=>{const ds=L.self.share-P.self.share,dg=L.gen.share-P.gen.share,w=ds>=dg?['자가소비',ds]:['발전사업',dg];return w[1]>0&&sd.includes(w[0]+' ▲ '+d1(w[1]*100)+'%p')&&sd.includes('<b>'+L.y+'년</b>에는 <mark class="'+(w[0]==='자가소비'?'s':'g')+'">'+w[0]+' 묶음</mark> 비중이 높아졌습니다<strong>');})()
+   /* 2026-12-18 사용자: "이 부분을 좀 더 강조 · 자가소비 묶음 비중 / 발전사업 묶음 비중 각각 표현" — 큰 한 줄 + 묶음마다 카드(해마다 비중) */
+   &&sd.indexOf('자가소비 묶음 비중<em>')>0&&sd.indexOf('자가소비 묶음 비중<em>')<sd.indexOf('발전사업 묶음 비중<em>')&&(sd.match(/class="ct-sd-card /g)||[]).length===2&&(sd.match(/class="ct-sd-step[ "]/g)||[]).length===D.length*2
+   &&D.every(d=>sd.includes('<small>'+d.y+'년</small><b>'+pc(d.self.share)+'</b>')&&sd.includes('<small>'+d.y+'년</small><b>'+pc(d.gen.share)+'</b>'))&&!sd.includes('ct-pk-read')
    &&D.every((d,k)=>{if(!k)return true;const p=D[k-1],ds=d.self.share-p.self.share,dg=d.gen.share-p.gen.share;return !(ds<0&&dg<0)||!d.etc.cap||sd.includes('그 밖 ▲ '+d1((d.etc.share-p.etc.share)*100)+'%p');}),
   h.indexOf('한눈에 · 해마다 사업별 계약')<h.indexOf('발전사업 vs 자가소비 · 해마다')&&!team.includes('발전사업 vs 자가소비 · 해마다'),!/NaN|undefined|Infinity/.test(sd)].join();})()`),'true,true,true,true,true,true','generation vs self-consumption share by year');
 // 2026-12-17 사용자: "마케팅만 하고 소개는 안 한 이유는?" → "전체로 바꾸길 원한다" — 유입 · 상담 분석을 처음 열 때 유입 = 전체(마케팅 + 소개)
