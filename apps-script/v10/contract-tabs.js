@@ -149,8 +149,11 @@ function ctHeadline(kind){
  const data0=years.map(y=>{const rows=ctYearRows(y);return {y,n:rows.length,cap:v10Sum(rows,'capacity'),parts:groups.map(([name,color])=>{const rs=rows.filter(r=>K.of(r)===name);return {name,color,cap:v10Sum(rs,'capacity'),n:rs.length};})};});
  /* 팀 고르기(2026-12-17 사용자: "한눈에 · 해마다 팀별 계약 여기도 팀별 년도 흐름처럼 전체 직영 외주 입찰 선택할 수 있게 하는 버튼"):
     전체(기본) = 모든 팀을 쌓아서. 팀을 하나 이상 고르면 그 팀만 쌓는다 — 막대 높이 · 머리 숫자 · 증감 · 오른쪽 표가 모두 고른 팀의 합으로 바뀐다(비중은 그 해 전체 대비 그대로).
-    팀을 나누지 않던 해(2022)는 비운다. 고른 것은 CT.pick.headTeam(흐름 그래프의 칩과 따로) — 칩 누르기는 data-ct-pick 공통 처리. */
- const teamNames=kind==='team'?groups.map(g=>g[0]).filter(n=>!/구분 없음/.test(n)):[],sel=teamNames.filter(n=>(CT.pick.headTeam||[]).includes(n)),picking=sel.length>0;
+    팀을 나누지 않던 해(2022)는 비운다. 고른 것은 CT.pick.headTeam(흐름 그래프의 칩과 따로) — 칩 누르기는 data-ct-pick 공통 처리.
+    사업형태별 실적의 「한눈에 · 해마다 사업별 계약」도 같은 단추(2026-12-17 사용자: "여기에도 위에 발전사업 건물지원 환경부사업 버튼 눌러서 보이게") — 고른 것은 CT.pick.headBiz, 그 사업 계약이 없는 해는 「계약 없음」. */
+ const pickKey=kind==='team'?'headTeam':kind==='biz'?'headBiz':'',capNow=n=>((data0.find(d=>d.y===focus)||{parts:[]}).parts.find(x=>x.name===n)||{cap:0}).cap;
+ /* 단추 차례: 팀은 정한 차례(직영 · 외주 · 입찰), 사업은 보는 해 용량이 큰 것부터(오른쪽 표와 같은 차례). */
+ const teamNames=(pickKey?groups.map(g=>g[0]).filter(n=>!/구분 없음/.test(n)):[]).sort((p,q)=>kind==='biz'?capNow(q)-capNow(p):0),sel=teamNames.filter(n=>(CT.pick[pickKey]||[]).includes(n)),picking=sel.length>0;
  const data=data0.map(d=>{const ps=picking?d.parts.filter(p=>sel.includes(p.name)):d.parts;return {...d,all:d.cap,allN:d.n,parts:ps,cap:picking?ps.reduce((a,p)=>a+p.cap,0):d.cap,n:picking?ps.reduce((a,p)=>a+p.n,0):d.n};});
  const F=data.find(d=>d.y===focus),P=data.find(d=>d.y===focus-1)||null,top=Math.max(1,...data.map(d=>d.cap)),H=205,share=(a,b)=>b?d1(a/b*100)+'%':'—';
  if(!F.all)return '';
@@ -164,17 +167,17 @@ function ctHeadline(kind){
   fresh.length?`<span>★ 새로 올라옴 ${fresh.map(x=>`<b>${esc(x.now.name)}</b> ${ctMw(x.now.cap)}`).join(' · ')}</span>`:'',
   gone.length?`<span>○ ${focus}년 계약 없음 ${gone.map(x=>`<b>${esc(x.now.name)}</b>`).join(' · ')}</span>`:''].filter(Boolean).join('');
  const text=`<div class="ct-head-text"><p class="ct-head-main"><b>${focus}년</b> ${picking?esc(sel.join(' + '))+' ':''}계약 <strong>${F.cap?ctMw(F.cap):'없음'}</strong> · ${i(F.n)}건${P&&P.cap?`<span class="ct-head-diff">${focus-1}년 ${ctMw(P.cap)}보다 ${ctChange(P.cap,F.cap)}</span>`:''}${focus===nowY?'<em class="ct-head-live">진행 중</em>':''}</p><p class="ct-head-notes">${notes}</p></div>`;
- const col=(d,k)=>{const on=d.y===pickY,prev=k?data[k-1]:null,h=Math.max(2,d.cap/top*H),na=picking&&!sel.some(n=>ctAvail('team',n,d.y));
+ const col=(d,k)=>{const on=d.y===pickY,prev=k?data[k-1]:null,h=Math.max(2,d.cap/top*H),na=picking&&(kind==='team'?!sel.some(n=>ctAvail('team',n,d.y)):!d.cap);
   const segs=order.map(name=>of(d,name)).filter(p=>p.cap>0).map(p=>{const px=p.cap/top*H;return `<span style="flex:${p.cap.toFixed(2)} 1 0;background:${p.color}" title="${d.y}년 ${esc(p.name)} ${ctMw(p.cap)} · ${i(p.n)}건 · ${share(p.cap,d.all)}">${px>=17?`<b>${ctMw(p.cap)}</b>`:''}${px>=36?`<small>${share(p.cap,d.all)}</small>`:''}</span>`;}).join('');
-  return `<div class="ct-stack-col${on?' on':''}" data-ct-head="${d.y}" title="${d.y}년 숫자를 오른쪽 표에 보기"><div class="ct-stack-top"><b>${d.cap?ctMw(d.cap):'—'}</b><small>${na?'팀 구분 없음':`${i(d.n)}건${prev&&prev.cap&&d.cap?` · ${ctChange(prev.cap,d.cap)}`:''}`}</small></div><div class="ct-stack-bar" style="height:${h.toFixed(0)}px">${segs}</div><div class="ct-stack-x">${d.y}년${d.y===nowY?'<small>진행 중</small>':''}</div></div>`;};
+  return `<div class="ct-stack-col${on?' on':''}" data-ct-head="${d.y}" title="${d.y}년 숫자를 오른쪽 표에 보기"><div class="ct-stack-top"><b>${d.cap?ctMw(d.cap):'—'}</b><small>${na?(kind==='team'?'팀 구분 없음':'계약 없음'):`${i(d.n)}건${prev&&prev.cap&&d.cap?` · ${ctChange(prev.cap,d.cap)}`:''}`}</small></div><div class="ct-stack-bar" style="height:${h.toFixed(0)}px">${segs}</div><div class="ct-stack-x">${d.y}년${d.y===nowY?'<small>진행 중</small>':''}</div></div>`;};
  /* 오른쪽 표 = 고른 해의 구성(그 해 용량 큰 순) · 건수 · 비중 · 건당 평균 · 앞 해 대비. 앞 해에 그 구분 자체가 없었으면(팀을 나누지 않던 해) 「새로」라 하지 않고 비운다. */
  const picked=names.map(name=>({now:of(S,name),was:of(SP,name)})).sort((a,b)=>b.now.cap-a.now.cap).filter(x=>x.now.cap>0||(x.was&&x.was.cap>0&&!looseName(x.now.name)));
  const prevKnown=name=>kind!=='team'||ctAvail('team',name,pickY-1);
  const rows=picked.map(x=>{const p=x.now,w=x.was;
   return `<li title="${pickY}년 ${esc(p.name)}${p.n?` · 건당 ${i(Math.round(p.cap/p.n))}kW`:''}"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${p.cap?ctMw(p.cap):'—'}</span><small>${p.cap?`${i(p.n)}건 · ${share(p.cap,S.all)}`:''}</small><span class="chg">${!SP?'':p.cap&&w&&w.cap?ctChange(w.cap,p.cap):p.cap?(looseName(p.name)||!prevKnown(p.name)?'':'<em class="ct-up">새로</em>'):'<em class="ct-down">없음</em>'}</span></li>`;}).join('');
  const legend=`<div class="ct-stack-side"><p class="ct-stack-legend-head"><b>${pickY}년</b> ${picking?esc(sel.join(' + ')):esc(K.noun)+'별 구성'} · 합계 ${ctMw(S.cap)} · ${i(S.n)}건${picking&&S.all?` · 전체의 ${share(S.cap,S.all)}`:''}${SP?` · ${pickY-1}년 대비`:''}${pickY===nowY?' · 진행 중':''}</p><ul class="ct-stack-legend${picked.length<=4?' few':''}">${rows}</ul></div>`;
- const chips=teamNames.length>1?`<div class="biz-chips cw-own-chips ct-head-chips" role="group" aria-label="볼 팀 고르기"><button type="button" class="${picking?'':'on'}" data-ct-pick="headTeam|*" style="--chip:var(--s1)">전체</button>${teamNames.map(n=>`<button type="button" class="${sel.includes(n)?'on':''}" data-ct-pick="headTeam|${esc(n)}" style="--chip:${(groups.find(g=>g[0]===n)||[])[1]}">${esc(n)}</button>`).join('')}</div>`:'';
- return v10Panel(`한눈에 · 해마다 ${K.noun}별 계약`,`막대 높이 = 그 해 계약 용량 · 색 = ${K.noun}${groups.some(g=>g[0]==='구분 없음')?' · 회색 = 팀을 나누지 않던 해':''} · 막대를 누르면 그 해의 숫자가 오른쪽 표에 나옵니다${chips?' · 단추로 팀을 골라 볼 수 있습니다(여러 개 가능)':''}`,
+ const chips=teamNames.length>1?`<div class="biz-chips cw-own-chips ct-head-chips" role="group" aria-label="볼 ${esc(K.noun)} 고르기"><button type="button" class="${picking?'':'on'}" data-ct-pick="${pickKey}|*" style="--chip:var(--s1)">전체</button>${teamNames.map(n=>`<button type="button" class="${sel.includes(n)?'on':''}" data-ct-pick="${pickKey}|${esc(n)}" style="--chip:${(groups.find(g=>g[0]===n)||[])[1]}">${esc(n)}</button>`).join('')}</div>`:'';
+ return v10Panel(`한눈에 · 해마다 ${K.noun}별 계약`,`막대 높이 = 그 해 계약 용량 · 색 = ${K.noun}${groups.some(g=>g[0]==='구분 없음')?' · 회색 = 팀을 나누지 않던 해':''} · 막대를 누르면 그 해의 숫자가 오른쪽 표에 나옵니다${chips?` · 단추로 ${esc(K.noun)}을 골라 볼 수 있습니다(여러 개 가능)`:''}`,
   chips+`<div class="ct-head">${text}<div class="ct-stack-wrap"><div class="ct-stack">${data.map(col).join('')}</div></div>${legend}</div>`).replace('<section class="v10-panel">','<section class="v10-panel ct-head-panel">');
 }
 /* 주목할 변화(사업형태별 실적): 전체 · 직영 · 외주 · 입찰 네 칸에 사업을 용량 큰 순으로 적고, 앞 해 같은 기간과 견줘 무엇이 늘고 줄었는지 딱지로 보인다.

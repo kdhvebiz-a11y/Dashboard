@@ -433,6 +433,15 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT
  return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 '),
   two.includes('class="on" data-ct-pick="headTeam|외주"')&&two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('class="" data-ct-pick="headTeam|*"')&&two.includes('외주 + 입찰 계약 <strong>'+ctMw(cap('외주')+cap('입찰'))+'</strong>')&&!two.includes('년 직영 ')&&two.includes('팀 구분 없음'),
   one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 ')&&!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true','team pick buttons on the yearly team headline');
+// 2026-12-17 사용자: "여기에도 위에 발전사업 건물지원 환경부사업 버튼 눌러서 보이게" — 사업형태별 실적의 한눈에 칸에도 사업 고르기 단추(고른 사업만 쌓고 머리 숫자 · 표도 그 합으로)
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT.pick.headBiz;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';
+ const head=h=>(h.split('한눈에 · 해마다 사업별 계약')[1]||'').split('</section>')[0];
+ const rows=ctYearRows(Number(DB.year)),cap=n=>v10Sum(rows.filter(r=>ctBizName(r)===n),'capacity'),names=ctGroups('biz',{loose:true}).map(g=>g[0]).filter(n=>cap(n)>0).sort((a,b)=>cap(b)-cap(a)),A=names[0],B=names[1];
+ CT.pick.headBiz=[];const all=head(VIEWS.contractBiz());CT.pick.headBiz=[A];const one=head(VIEWS.contractBiz());CT.pick.headBiz=[B,A];const two=head(VIEWS.contractBiz());
+ CT.pick.headBiz=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ return [names.length>=2&&all.includes('class="on" data-ct-pick="headBiz|*"')&&names.every(n=>all.includes('data-ct-pick="headBiz|'+n+'"'))&&all.includes('단추로 사업을 골라'),
+  one.includes('class="on" data-ct-pick="headBiz|'+A+'"')&&one.includes('class="" data-ct-pick="headBiz|*"')&&one.includes(A+' 계약 <strong>'+ctMw(cap(A))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 '+B+' '),
+  two.includes(A+' + '+B+' 계약 <strong>'+ctMw(cap(A)+cap(B))+'</strong>')||two.includes(B+' + '+A+' 계약 <strong>'+ctMw(cap(A)+cap(B))+'</strong>'),!/NaN|undefined/.test(all+one+two)].join();})()`),'true,true,true,true','business pick buttons on the yearly business headline');
 // 2026-12-17 사용자: "여기는 미팅은 몇 건 되는지도 추가하자 — 문의 · 미팅 비율 · 계약 비율" — 묶음마다 문의 → 미팅 → 계약 세 칸(건수 먼저 · 비율 옆에 작게), 상담 상태는 문의 · 미팅만
 // 2026-12-15 사용자: "이런 분석은 아주 좋다 · 이런 식으로 더 분석할 게 없나 · 아주 디테일하게" — 상담일지로 보는 두 칸: 단계별 전환(문의 → 미팅 → 계약) · 어떤 문의가 계약이 되나(사업형태 · 용량 · 권역 · 상태)
 assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
