@@ -449,12 +449,14 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT
 assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
  const mk=(y,n,type)=>Array.from({length:n},(_,k)=>({no:'zz'+y+type+k,cmo:1+k%6,src:'마케팅',type,reg:'영남권',cap:k%2?50:500,ct:k%3?'종료':'진행',date:k%4?'':y+'-01-20'}));
  V10.payload={...(keepP||{}),yearData:{2025:{records:[...mk(2025,20,'발전사업 (토지)'),...mk(2025,4,'무응답')]},2026:{records:[...mk(2026,14,'발전사업 (토지)'),...mk(2026,12,'무응답')]}}};
- CT.cache=null;CT.inqLedger=null;Object.assign(CT_INQ,{src:'마케팅',part:'전체',metric:'count',year:'0'});const v=VIEWS.contractInq();CT_INQ.part='외주';const out=VIEWS.contractInq();
+ CT.cache=null;CT.inqLedger=null;Object.assign(CT_INQ,{src:'마케팅',part:'전체',metric:'count',year:'0',cell:''});const v=VIEWS.contractInq();CT_INQ.cell='2026-1';const pk=VIEWS.contractInq();CT_INQ.cell='2026-0';const pkY=VIEWS.contractInq();CT_INQ.cell='';CT_INQ.part='외주';const out=VIEWS.contractInq();
  V10.payload=keepP;Object.assign(CT_INQ,JSON.parse(keepF));CT.cache=null;CT.inqLedger=null;
  const mx=(v.split('어떤 문의가 계약이 잘 되나')[1]||'').split('</section>')[0];
  return [mx.includes('사업형태별')&&mx.includes('용량별')&&mx.includes('권역별')&&mx.includes('상담 상태별'),mx.includes('<div class="ct-m3-name"><b>무응답</b>')&&mx.includes('<div class="ct-m3-name"><b>100kW 미만</b>')&&mx.includes('<div class="ct-m3-name"><b>진행</b>')&&mx.includes('class="ct-m3-cell q"')&&mx.includes('class="ct-m3-cell m"')&&mx.includes('class="ct-m3-cell c"')&&mx.includes('<b>4</b>건<small>미팅 비율 28.6%</small>')&&mx.includes('<b>3</b>건<small>미팅 비율 25%</small>')&&mx.includes('<b>0</b>건<small>계약 비율 0%</small>')&&mx.split('상담 상태별')[1].includes('class="ct-m3-cell m"')&&!mx.split('상담 상태별')[1].includes('class="ct-m3-cell c"')&&!mx.includes('<table'),
-  v.includes('<em>문의</em><strong>24</strong>')&&v.includes('<em>미팅</em><strong>6</strong>')&&v.includes('<th>미팅 수</th>'),!out.includes('단계별 전환')&&!out.includes('어떤 문의가 계약이 잘 되나'),!/NaN|undefined|Infinity/.test(v+out)].join();})()`),
- 'true,true,true,true,true','funnel and inquiry-mix panels from the consult ledger');
+  v.includes('<em>문의</em><strong>24</strong>')&&v.includes('<em>미팅</em><strong>6</strong>')&&v.includes('<th>미팅 수</th>'),!out.includes('단계별 전환')&&!out.includes('어떤 문의가 계약이 잘 되나'),!/NaN|undefined|Infinity/.test(v+out+pk+pkY),
+  /* 2026-12-17 사용자: "여기 문구는 해당하는 년의 월을 선택하면 맞춰 변환돼서 보여지게" — 칸을 고르면 읽는 법 문장이 그 달(연간 칸이면 그 해) 숫자로 */
+  v.includes('표에서 달을 누르면 그 달 숫자로 바뀝니다')&&v.includes('data-ct-inq="cell|2026-1"')&&!v.includes(' pick"')&&pk.includes('<b>고른 달</b> — <b>2026년 1월</b>에 들어온 마케팅 문의 <b>5건</b> → 미팅 <b>3건</b>(60%) → 계약 <b>0건</b>(0%)')&&pk.split(' pick" data-ct-inq="cell|2026-1"').length===4&&pkY.includes('<b>고른 해</b> — <b>2026년 한 해</b>에 들어온 마케팅 문의 <b>26건</b> → 미팅 <b>7건</b>')].join();})()`),
+ 'true,true,true,true,true,true','funnel and inquiry-mix panels from the consult ledger');
 assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "2024~2026년 그래프 겹치니까 보기 힘들다" → 해마다 막대를 나란히(쌓지 않음) · 달마다 합계 · 많은 세 달 순위 */
  /* 2026-12-17 사용자: "문의를 아래로 계약은 위로 위치 변경해 줘" → ① 계약한 달, ② 문의 들어온 달 */
  const season=v.split('① 몇 월에 계약했나')[1]||'';

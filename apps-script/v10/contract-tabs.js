@@ -509,7 +509,7 @@ VIEWS.contractBiz=()=>ctTabView('biz');
    · 한 해의 문의는 그해와 다음 해에 계약된다 → 「문의 해」 줄은 그 다음 해 계약 파일까지 있어야 다 찬다. 첫 계약 해보다 앞선 문의는 「그 전」 한 줄로, 올해 줄은 진행 중.
    · 문의 대비: 상담일지가 있는 해(2025 ·)는 그 달 상담일지 문의 수 대비 계약(상담일지 번호와 맞춘 것만)을 함께 적는다. 화면에 손님 정보는 없다(상담번호 확인 칸만 시트 · 행 · 번호). */
 /* 처음 열 때 유입 = 전체(마케팅 + 소개 — 2026-12-17 사용자: "마케팅만 하고 소개는 안 한 이유는?" → "전체로 바꾸길 원한다"). 단추로 마케팅 · 소개만 볼 수 있다. */
-const CT_INQ={src:'전체',part:'전체',metric:'count',year:'0'};
+const CT_INQ={src:'전체',part:'전체',metric:'count',year:'0',cell:''};
 const CT_INQ_LEAD=[['한 달 안',0,30],['1~2달',31,60],['2~3달',61,91],['3~6달',92,182],['6달~1년',183,365],['1년 넘게',366,1e9]];
 const ctInqNorm=s=>txt(s).toLowerCase().replace(/\s+/g,'').replace(/^([a-z]+)-/,'$1');
 function ctInqLedger(){
@@ -777,19 +777,24 @@ function ctInqView(){
     상담일지가 없는 해(2024)와 외주 · 입찰은 이 표가 없다. 칸 색 = 그 줄 안에서 많을수록 진함. 흐린 칸 = 문의 뒤 석 달이 안 지나 아직 계약 중. */
  const ledOK=F.part==='전체'||F.part==='직영',tys=ledOK?(Y?[Y]:iys).filter(y=>L.recs[y]):[],t0=v10Today(),curK=Number(t0.slice(0,4))*12+Number(t0.slice(5,7))-1,ripeK=(y,m)=>y*12+m-1<=curK-3,MS=Array.from({length:12},(_,k)=>k+1);
  const srcOk=r=>F.src==='전체'||r.src===F.src,srcWord=F.src==='전체'?'':F.src+' ',sumOf=v=>v.reduce((p,q)=>p+q,0);
- const heat=(v,mx,tone)=>` style="--heat:${(mx?v/mx*44:0).toFixed(0)}%;--tone:${tone}"`,dash='<td><span class="easy-dim">—</span></td>',cands=[];
+ /* 칸 고르기(2026-12-17 사용자: "여기 문구는 해당하는 년의 월을 선택하면 맞춰 변환돼서 보여지게"): 표의 칸(해 · 달)이나 연간 칸을 누르면 위 「읽는 법」 문장이 그 달(그 해) 숫자로 바뀐다.
+    고른 것 = CT_INQ.cell('해-달', 달 0 = 연간) — 같은 칸을 다시 누르면 풀린다. 고른 달의 세 칸(문의 · 미팅 · 계약)은 테두리로 표시. 고른 것이 없으면 예시(계약이 가장 많았던 문의 달). */
+ const heat=(v,mx,tone)=>` style="--heat:${(mx?v/mx*44:0).toFixed(0)}%;--tone:${tone}"`,dash='<td><span class="easy-dim">—</span></td>',cands=[],[pkY,pkM]=String(CT_INQ.cell||'').split('-').map(Number);let pick=null;
  const blockOf=y=>{
   const inq=MS.map(m=>L.recs[y].filter(r=>Number(r.cmo)===m&&srcOk(r))),n=inq.map(l=>l.length),met=inq.map(l=>l.filter(r=>txt(r.date)).length),won=MS.map(m=>cell(ok,y,m).filter(x=>x.q.how==='일지').length);
   if(!n.some(v=>v))return '';
   const N=sumOf(n),MT=sumOf(met),WN=sumOf(won),nmx=Math.max(1,...n),mmx=Math.max(1,...met),wmx=Math.max(1,...won);
   MS.forEach((m,k)=>{if(ripeK(y,m)&&n[k]&&won[k])cands.push({y,m,q:n[k],mt:met[k],w:won[k],full:full(y)?1:0});});
-  const line=(cls,label,vals,mx,tone,withRate,fade)=>`<tr class="${cls}"><th>${label}</th>${vals.map((v,k)=>!n[k]&&!v?dash:`<td class="${fade&&!ripeK(y,k+1)?'young':''}"${heat(v,mx,tone)}><b>${i(v)}</b>${withRate&&n[k]?`<small>${pct(v,n[k])}</small>`:''}</td>`).join('')}`
-   +`<td class="ct-sum"><b>${i(sumOf(vals))}건</b>${withRate?`<small>${pct(sumOf(vals),N)}</small>`:''}</td></tr>`;
+  if(pkY===y&&pkM===0)pick={y,m:0,q:N,mt:MT,w:WN,young:live(y)};else if(pkY===y&&pkM>=1&&pkM<=12&&n[pkM-1])pick={y,m:pkM,q:n[pkM-1],mt:met[pkM-1],w:won[pkM-1],young:!ripeK(y,pkM)};
+  const on=k=>pick&&pick.y===y&&pick.m===k;
+  const line=(cls,label,vals,mx,tone,withRate,fade)=>`<tr class="${cls}"><th>${label}</th>${vals.map((v,k)=>!n[k]&&!v?dash:`<td class="${fade&&!ripeK(y,k+1)?'young':''}${on(k+1)?' pick':''}" data-ct-inq="cell|${y}-${k+1}" title="${y}년 ${k+1}월 숫자를 위 문장에 보기"${heat(v,mx,tone)}><b>${i(v)}</b>${withRate&&n[k]?`<small>${pct(v,n[k])}</small>`:''}</td>`).join('')}`
+   +`<td class="ct-sum${on(0)?' pick':''}" data-ct-inq="cell|${y}-0" title="${y}년 한 해 숫자를 위 문장에 보기"><b>${i(sumOf(vals))}건</b>${withRate?`<small>${pct(sumOf(vals),N)}</small>`:''}</td></tr>`;
   return `<tbody><tr class="ct-sc-year"><th colspan="14">${y}년에 들어온 ${srcWord}문의${live(y)?'<small>진행 중 — 흐린 칸은 아직 계약 중인 최근 석 달</small>':''}</th></tr>`
    +line('r-inq','문의 수',n,nmx,'#2364d2',false,false)+line('r-met','미팅 수',met,mmx,'#e0622b',true,false)+line('r-won','계약 건수',won,wmx,'#1f9d63',true,true)+'</tbody>';};
  const blocks=tys.map(blockOf).join(''),ex=cands.sort((p,q)=>q.full-p.full||q.w-p.w)[0]||null;
  const grid=!blocks?'':v10Panel(`${yTag}문의 달 성적표 · 문의 → 미팅 → 계약 · ${who}`,`칸 = 문의가 들어온 달 · 그 달 문의 가운데 미팅한 건수와 계약된 건수 · 옆의 작은 숫자 = 문의 대비 비율 · 칸 색 = 그 줄에서 많을수록 진함 · 외주 G번호처럼 상담일지에 없는 번호의 계약은 빠집니다`,
-  (ex?`<p class="ct-sc-how"><b>읽는 법</b> — 예) <b>${ex.y}년 ${ex.m}월</b>에 들어온 문의 <b>${i(ex.q)}건</b> → 미팅 <b>${i(ex.mt)}건</b>(${pct(ex.mt,ex.q)}) → 계약 <b>${i(ex.w)}건</b>(${pct(ex.w,ex.q)})</p>`:'')
+  (()=>{const x=pick||ex,when=x?(x.m?`${x.y}년 ${x.m}월`:`${x.y}년 한 해`):'';
+   return `<p class="ct-sc-how${pick?' picked':''}"><b>${pick?(pick.m?'고른 달':'고른 해'):'읽는 법'}</b>${x?` — ${pick?'':'예) '}<b>${when}</b>에 들어온 ${srcWord}문의 <b>${i(x.q)}건</b> → 미팅 <b>${i(x.mt)}건</b>(${pct(x.mt,x.q)}) → 계약 <b>${i(x.w)}건</b>(${pct(x.w,x.q)})`:''}${pick&&pick.young?`<small>${pick.m?'최근 석 달 문의라 계약은 더 나올 수 있습니다':'진행 중인 해라 계약은 더 나올 수 있습니다'}</small>`:''}<small>${pick?'같은 칸을 다시 누르면 풀립니다':'표에서 달을 누르면 그 달 숫자로 바뀝니다'}</small></p>`;})()
   +`<div class="ct-matrix ct-grid ct-inq-grid ct-sc"><div class="tblwrap"><table><thead><tr><th>문의가 들어온 달 →</th>${MS.map(m=>`<th>${m}월</th>`).join('')}<th class="ct-sum">연간</th></tr></thead>${blocks}</table></div></div>`);
  /* ③ 문의 → 계약 걸린 기간 */
  const bucket=v=>CT_INQ_LEAD.findIndex(([,a,b])=>v>=a&&v<=b);
@@ -811,6 +816,6 @@ function ctInqView(){
   bad.length?v10Table(['계약 해','시트','행','상담번호'],bad.map(x=>{const p=String(x.r.id).split(':');return [x.r.reportYear+'년',esc(x.r.sheet||p[1]||''),esc(p[2]||''),esc(x.q.raw)];})):`<p class="v10-note">날짜로 읽을 수 없는 번호는 없습니다. 상담번호가 비어 있는 계약 ${i(none.length)}건은 분석에서 뺐습니다.</p>`):'';
  return easyLead(title,lead,'계약 원장 상담번호 기준 · 취소 제외')+ctInqChips(iys,Y,colorOf,live)+strip+season+ctInqPeak(F,Y,M,L,yTag)+ctInqFunnel(S,F,Y,yTag,who)+ctInqMix(S,F,Y,yTag,who)+grid+leadPanel+ctInqForecast(S,F,Y,who)+check;
 }
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ct-inq]');if(!b)return;const [k,v]=b.getAttribute('data-ct-inq').split('|');CT_INQ[k]=v;cwRenderKeep();});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ct-inq]');if(!b)return;const [k,v]=b.getAttribute('data-ct-inq').split('|');CT_INQ[k]=k==='cell'&&CT_INQ.cell===v?'':v;cwRenderKeep();});
 if(!SECTIONS.some(s=>s.k==='contractInq'))SECTIONS.push({k:'contractInq',t:'계약 · 유입 · 상담 분석',g:'실적',basis:'cohort'});
 VIEWS.contractInq=ctInqView;

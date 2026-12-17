@@ -551,6 +551,12 @@ html[data-theme="dark"] .ct-m3-tag.good{background:#12543d;color:#d6f0e2}html[da
 .ct-sc tr.r-met td small{color:#a2421a}.ct-sc tr.r-won td small{color:#0f5e39}.ct-sc tr.r-inq td b{font-weight:700}
 .ct-sc td.ct-sum b{font-size:16px}.ct-sc td.young{opacity:.5}
 html[data-theme="dark"] .ct-sc-how{background:#3a2f12}
+.ct-sc-how small{margin-left:12px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ct-sc-how.picked{border-left-color:var(--ink)}
+.ct-sc td[data-ct-inq]{cursor:pointer}.ct-sc td[data-ct-inq]:hover{box-shadow:inset 0 0 0 1px var(--muted)}
+.ct-sc tr td.pick,.ct-sc tr td.pick:hover{box-shadow:inset 2px 0 0 var(--ink),inset -2px 0 0 var(--ink)}
+.ct-sc tr.r-inq td.pick,.ct-sc tr.r-inq td.pick:hover{box-shadow:inset 2px 0 0 var(--ink),inset -2px 0 0 var(--ink),inset 0 2px 0 var(--ink)}
+.ct-sc tr.r-won td.pick,.ct-sc tr.r-won td.pick:hover{box-shadow:inset 2px 0 0 var(--ink),inset -2px 0 0 var(--ink),inset 0 -2px 0 var(--ink)}
 .ct-inq-sub{margin:18px 0 8px;font-size:15px;font-weight:800}.ct-inq-sub small{margin-left:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .ct-fc table{width:100%;max-width:900px}.ct-fc :is(th,td){padding:9px 14px;text-align:center;font-variant-numeric:tabular-nums}.ct-fc tbody th{text-align:left;font-weight:700}
 .ct-fc td.ct-fc-more b{color:#16784f;font-size:16px}.ct-fc tr.ct-fc-sum :is(th,td){border-top:2px solid var(--ink);background:var(--plane)}
