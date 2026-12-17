@@ -536,6 +536,14 @@ html[data-theme="dark"] .ct-m3 .q{--c:#4a84e6}
 .ct-m3-bar{display:block;height:8px;border-radius:4px;background:color-mix(in srgb,var(--c) 18%,var(--surface));overflow:hidden}.ct-m3-bar i{display:block;height:100%;border-radius:4px;background:var(--c)}
 .ct-m3-key{flex-direction:row;flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--plane);font-size:13.5px;color:var(--ink2)}
 .ct-m3-key span{display:inline-flex;align-items:center;gap:6px}.ct-m3-key b{font-weight:800;color:var(--ink)}
+.ct-m3-key .tip{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.ct-m3-cell[data-ct-inq]{cursor:pointer}.ct-m3-cell[data-ct-inq]:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
+.ct-m3-cell.on,.ct-m3-cell.on:hover{box-shadow:0 0 0 2px var(--c)}
+.ct-m3-nums{margin:-1px 0 5px;padding:10px 14px 12px;border:1px solid var(--border);border-left:4px solid var(--c);border-radius:4px 10px 10px 4px;background:var(--plane);font-size:13.5px;color:var(--ink)}
+.ct-m3-nums>b{font-weight:800}.ct-m3-nums>small{margin-left:10px;font-size:12px;color:var(--muted)}
+.ct-m3-nums p{display:flex;flex-wrap:wrap;gap:6px 8px;margin:9px 0 0}
+.ct-m3-nums span{display:inline-flex;align-items:baseline;gap:7px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.ct-m3-nums span small{font-size:11.5px;font-weight:600;color:var(--muted)}.ct-m3-nums em{align-self:center;font-style:normal;font-size:12.5px;color:var(--muted)}
 html[data-theme="dark"] .ct-m3-tag.good{background:#12543d;color:#d6f0e2}html[data-theme="dark"] .ct-m3-tag.bad{background:#6b1f1b;color:#ffd9d4}
 @media (max-width:760px){.ct-m3-head,.ct-m3-row{grid-template-columns:repeat(3,minmax(0,1fr))}.ct-m3-head.two,.ct-m3-row.two{grid-template-columns:repeat(2,minmax(0,1fr))}.ct-m3-head>span:first-child{display:none}.ct-m3-name{grid-column:1/-1;flex-direction:row;align-items:center;flex-wrap:wrap}}
 .ct-mx-read{font-size:15.5px}

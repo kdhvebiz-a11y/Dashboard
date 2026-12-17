@@ -509,7 +509,7 @@ VIEWS.contractBiz=()=>ctTabView('biz');
    · 한 해의 문의는 그해와 다음 해에 계약된다 → 「문의 해」 줄은 그 다음 해 계약 파일까지 있어야 다 찬다. 첫 계약 해보다 앞선 문의는 「그 전」 한 줄로, 올해 줄은 진행 중.
    · 문의 대비: 상담일지가 있는 해(2025 ·)는 그 달 상담일지 문의 수 대비 계약(상담일지 번호와 맞춘 것만)을 함께 적는다. 화면에 손님 정보는 없다(상담번호 확인 칸만 시트 · 행 · 번호). */
 /* 처음 열 때 유입 = 전체(마케팅 + 소개 — 2026-12-17 사용자: "마케팅만 하고 소개는 안 한 이유는?" → "전체로 바꾸길 원한다"). 단추로 마케팅 · 소개만 볼 수 있다. */
-const CT_INQ={src:'전체',part:'전체',metric:'count',year:'0',cell:''};
+const CT_INQ={src:'전체',part:'전체',metric:'count',year:'0',cell:'',mix:''};
 const CT_INQ_LEAD=[['한 달 안',0,30],['1~2달',31,60],['2~3달',61,91],['3~6달',92,182],['6달~1년',183,365],['1년 넘게',366,1e9]];
 const ctInqNorm=s=>txt(s).toLowerCase().replace(/\s+/g,'').replace(/^([a-z]+)-/,'$1');
 function ctInqLedger(){
@@ -632,10 +632,10 @@ function ctInqPeak(F,Y,M,L,yTag){
    계약 비율 = wins ÷ rows(문의 100건당 계약 건수 — 한 문의에서 계약이 두 건 나오면 두 건으로 센다). 성적표 · 원인 분석과 같은 기준이라 합계가 서로 맞는다. */
 function ctInqLed(S,F,Y){
  const L=ctInqLedger(),t=v10Today(),cur=Number(t.slice(0,4))*12+Number(t.slice(5,7))-1,byKey=new Map(),rows=[];
- const shape=(y,r)=>{const m=Number(r.cmo),k=y*12+m-1;return {y,m,k,ripe:k<=cur-3,met:!!txt(r.date),type:txt(r.type)||'미기재',st:txt(r.ct).replace(/\s+/g,' ').slice(0,14)||'미기재',reg:txt(r.reg)||'미분류',cap:parseFloat(r.cap)||0};};
+ const shape=(y,r)=>{const m=Number(r.cmo),k=y*12+m-1;return {y,m,k,no:txt(r.no),ripe:k<=cur-3,met:!!txt(r.date),type:txt(r.type)||'미기재',st:txt(r.ct).replace(/\s+/g,' ').slice(0,14)||'미기재',reg:txt(r.reg)||'미분류',cap:parseFloat(r.cap)||0};};
  for(const [ys,rs] of Object.entries(L.recs||{})){const y=Number(ys);if(Y&&y!==Y)continue;
   rs.forEach(r=>{const m=Number(r.cmo);if(!(m>=1&&m<=12))return;const x=shape(y,r),key=y+'|'+ctInqNorm(r.no);if(!byKey.has(key))byKey.set(key,x);if(x.k>=cur)return;if(F.src==='전체'||r.src===F.src)rows.push(x);});}
- const wins=[];S.ok.forEach(x=>{if(x.q.how!=='일지')return;const hit=byKey.get(x.q.y+'|'+x.q.no);if(hit&&hit.k<cur)wins.push(hit);});
+ const wins=[];S.ok.forEach(x=>{if(x.q.how!=='일지')return;const hit=byKey.get(x.q.y+'|'+x.q.no);if(hit&&hit.k<cur)wins.push({...hit,cy:Number(x.r.reportYear),cm:Number(x.r.reportMonth)});});
  return {rows,wins};
 }
 const ctInqCapBand=c=>!c?'용량 미기재':c<100?'100kW 미만':c<300?'100~300kW':c<1000?'300kW~1MW':'1MW 이상';
@@ -678,20 +678,25 @@ function ctInqMix(S,F,Y,yTag,who){
  const build=(keyOf,noRate)=>{
   const cnt=new Map();R(b).forEach(x=>{const k=keyOf(x);cnt.set(k,(cnt.get(k)||0)+1);});
   const keep=[...cnt.entries()].sort((p,q)=>q[1]-p[1]).slice(0,7).map(x=>x[0]),kOf=x=>{const k=keyOf(x);return keep.includes(k)?k:'나머지';},keys=cnt.size>keep.length?[...keep,'나머지']:keep;
-  const list=keys.map(k=>{const mine=R(b).filter(x=>kOf(x)===k),n=mine.length,mt=mine.filter(x=>x.met).length,w=W(b).filter(x=>kOf(x)===k).length,pn=a?R(a).filter(x=>kOf(x)===k).length:0,pw=a?W(a).filter(x=>kOf(x)===k).length:0;
-   return {k,n,mt,w,share:tot?n/tot:0,mrate:n?mt/n:0,rate:n?w/n:0,prevRate:pn?pw/pn:null,prevShare:a&&R(a).length?pn/R(a).length:null};});
+  const list=keys.map(k=>{const mine=R(b).filter(x=>kOf(x)===k),n=mine.length,mets=mine.filter(x=>x.met),mt=mets.length,ws=W(b).filter(x=>kOf(x)===k),w=ws.length,pn=a?R(a).filter(x=>kOf(x)===k).length:0,pw=a?W(a).filter(x=>kOf(x)===k).length:0;
+   return {k,n,mt,w,mets,ws,share:tot?n/tot:0,mrate:n?mt/n:0,rate:n?w/n:0,prevRate:pn?pw/pn:null,prevShare:a&&R(a).length?pn/R(a).length:null};});
   return noRate?list.sort((p,q)=>q.n-p.n):list.sort((p,q)=>q.rate-p.rate||q.n-p.n);};
  const isGood=x=>plain(x.k)&&x.w>=3&&x.rate>=avg*1.5,isBad=x=>plain(x.k)&&x.share>=.1&&x.rate<=avg*.5;
- const cell=(cls,n,small,w,tip)=>`<div class="ct-m3-cell ${cls}" title="${esc(tip)}"><span class="ct-m3-num"><b>${i(n)}</b>건<small>${small}</small></span><span class="ct-m3-bar"><i style="width:${n?Math.max(2,w).toFixed(1):0}%"></i></span></div>`;
- const rowHtml=(x,mx,noRate)=>{const good=!noRate&&isGood(x),bad=!noRate&&isBad(x);
+ /* 상담번호 보기(2026-12-17 사용자: (무응답 줄 미팅 1건 · 계약 1건을 가리키며) "몇 년도 채번 어떻게 되나"): 미팅 · 계약 칸을 누르면 그 줄 아래에 그 문의들의 상담번호(상담일지 번호)가 나온다 —
+    몇 년 문의인지 · 문의 달 · (계약이면) 계약한 달. 손님 이름 등은 내지 않고 번호만. 60건까지 보이고 나머지는 「외 n건」. 고른 것 = CT_INQ.mix('표~줄~칸') — 같은 칸을 다시 누르면 닫힌다. */
+ const cell=(cls,n,small,w,tip,pk)=>`<div class="ct-m3-cell ${cls}${pk&&CT_INQ.mix===pk?' on':''}"${pk&&n?` data-ct-inq="mix|${esc(pk)}"`:''} title="${esc(tip)}${pk&&n?' · 누르면 상담번호 보기':''}"><span class="ct-m3-num"><b>${i(n)}</b>건<small>${small}</small></span><span class="ct-m3-bar"><i style="width:${n?Math.max(2,w).toFixed(1):0}%"></i></span></div>`;
+ const nums=(kind,name,list)=>{const srt=list.slice().sort((p,q)=>p.m-q.m||String(p.no).localeCompare(String(q.no))),cut=srt.slice(0,60);
+  return `<div class="ct-m3-nums ${kind}"><b>${esc(name)} · ${kind==='m'?'미팅':'계약'} ${i(list.length)}건의 상담번호</b><small>${b}년에 들어온 문의 · 상담일지 번호${kind==='c'?' · 화살표 뒤 = 계약한 달':''}</small><p>${cut.map(x=>`<span>${esc(x.no||'번호 없음')}<small>${x.m}월 문의${kind==='c'&&x.cm?` → ${x.cy&&x.cy!==b?x.cy+'년 ':''}${x.cm}월 계약`:''}</small></span>`).join('')}${srt.length>cut.length?`<em>외 ${i(srt.length-cut.length)}건</em>`:''}</p></div>`;};
+ const rowHtml=(x,mx,noRate,id)=>{const good=!noRate&&isGood(x),bad=!noRate&&isBad(x),pk=kind=>`${id}~${x.k}~${kind}`;
   return `<div class="ct-m3-row${noRate?' two':''}${good?' good':bad?' bad':''}"><div class="ct-m3-name"><b>${esc(x.k)}</b>${good?'<span class="ct-m3-tag good">✓ 계약 잘 됨</span>':bad?'<span class="ct-m3-tag bad">! 많이 오는데 계약 안 됨</span>':''}</div>`
    +cell('q',x.n,`전체의 ${pc(x.share)}`,x.share/mx.s*100,`${x.k} · 문의 ${i(x.n)}건 · 전체 문의 ${i(tot)}건의 ${pc(x.share)}`)
-   +cell('m',x.mt,`미팅 비율 ${pc(x.mrate)}`,x.mrate/mx.m*100,`${x.k} · 문의 ${i(x.n)}건 가운데 미팅 ${i(x.mt)}건 · 미팅 비율 ${pc(x.mrate)}`)
-   +(noRate?'':cell('c',x.w,`계약 비율 ${pc(x.rate)}`,x.rate/mx.r*100,`${x.k} · 문의 ${i(x.n)}건에서 계약 ${i(x.w)}건 · 계약 비율 ${pc(x.rate)}${x.rate>0?` · ${ctInqOneIn(x.rate)}`:''}`))+`</div>`;};
+   +cell('m',x.mt,`미팅 비율 ${pc(x.mrate)}`,x.mrate/mx.m*100,`${x.k} · 문의 ${i(x.n)}건 가운데 미팅 ${i(x.mt)}건 · 미팅 비율 ${pc(x.mrate)}`,pk('m'))
+   +(noRate?'':cell('c',x.w,`계약 비율 ${pc(x.rate)}`,x.rate/mx.r*100,`${x.k} · 문의 ${i(x.n)}건에서 계약 ${i(x.w)}건 · 계약 비율 ${pc(x.rate)}${x.rate>0?` · ${ctInqOneIn(x.rate)}`:''}`,pk('c')))+`</div>`
+   +(CT_INQ.mix===pk('m')&&x.mt?nums('m',x.k,x.mets):!noRate&&CT_INQ.mix===pk('c')&&x.w?nums('c',x.k,x.ws):'');};
  const head=noRate=>`<div class="ct-m3-head${noRate?' two':''}"><span></span><span class="q"><i></i>문의<small>들어온 건수</small></span><span class="m"><i></i>미팅<small>그중 미팅한 건수</small></span>${noRate?'':'<span class="c"><i></i>계약<small>그중 계약된 건수</small></span>'}</div>`;
- const block=(title,hint,keyOf,noRate)=>{const list=build(keyOf,noRate),mx={s:Math.max(1e-9,...list.map(x=>x.share)),m:Math.max(1e-9,...list.map(x=>x.mrate)),r:Math.max(1e-9,...list.map(x=>x.rate))};
-  return {list,html:`<div class="ct-mx"><h4>${esc(title)}<small>${esc(hint)}</small></h4><div class="ct-m3">${head(noRate)}${list.map(x=>rowHtml(x,mx,noRate)).join('')}</div></div>`};};
- const T=block('사업형태별','계약 비율이 높은 것부터',x=>x.type),C=block('용량별','상담일지에 적힌 용량 · 계약 비율이 높은 것부터',x=>ctInqCapBand(x.cap)),G=block('권역별','계약 비율이 높은 것부터',x=>x.reg),St=block('상담 상태별','상담일지 B열에 적힌 그대로 · 문의가 많은 것부터',x=>x.st,true);
+ const block=(title,hint,keyOf,noRate,id)=>{const list=build(keyOf,noRate),mx={s:Math.max(1e-9,...list.map(x=>x.share)),m:Math.max(1e-9,...list.map(x=>x.mrate)),r:Math.max(1e-9,...list.map(x=>x.rate))};
+  return {list,html:`<div class="ct-mx"><h4>${esc(title)}<small>${esc(hint)}</small></h4><div class="ct-m3">${head(noRate)}${list.map(x=>rowHtml(x,mx,noRate,id)).join('')}</div></div>`};};
+ const T=block('사업형태별','계약 비율이 높은 것부터',x=>x.type,false,'type'),C=block('용량별','상담일지에 적힌 용량 · 계약 비율이 높은 것부터',x=>ctInqCapBand(x.cap),false,'cap'),G=block('권역별','계약 비율이 높은 것부터',x=>x.reg,false,'reg'),St=block('상담 상태별','상담일지 B열에 적힌 그대로 · 문의가 많은 것부터',x=>x.st,true,'st');
  /* 쉬운 말 세 줄 */
  const best=T.list.find(x=>plain(x.k)&&x.n>=20&&x.w>=1),worst=T.list.filter(isBad).sort((p,q)=>q.share-p.share)[0];
  const known=R(b).filter(x=>x.cap>0).length,unknown=tot-known,wk=W(b).filter(x=>x.cap>0).length,wu=W(b).length-wk;
@@ -699,7 +704,7 @@ function ctInqMix(S,F,Y,yTag,who){
   +(best?`<li><b>계약이 잘 되는 문의</b> — ${esc(best.k)}: 문의 <b>${ctInqOneIn(best.rate)}</b> 계약(${pc(best.rate)}). 전체 평균은 ${ctInqOneIn(avg)}(${pc(avg)})입니다.</li>`:'')
   +(worst?`<li><b>많이 오는데 계약이 안 되는 문의</b> — ${esc(worst.k)}: 문의의 ${pc(worst.share)}(${i(worst.n)}건)인데 <b>${ctInqOneIn(worst.rate)}</b>${worst.rate>0?' 계약':''}입니다${worst.prevShare!==null&&worst.share-worst.prevShare>=.03?` · 문의 비중이 ${a}년 ${pc(worst.prevShare)} → ${b}년 ${pc(worst.share)}로 늘었습니다`:''}.</li>`:'')
   +(known>=20&&unknown>0?`<li><b>용량이 적힌 문의</b>(${i(known)}건)는 <b>${ctInqOneIn(wk/known)}</b> 계약, <b>용량이 안 적힌 문의</b>(${i(unknown)}건 · 문의의 ${pc(unknown/tot)})는 <b>${ctInqOneIn(wu/unknown)}</b>${wu>0?' 계약':''}입니다.</li>`:'')+`</ul>`;
- const key=`<div class="ct-m3 ct-m3-key"><span class="q"><i></i><b>문의</b> 들어온 건수 · 전체 문의 중 비중</span><span class="m"><i></i><b>미팅</b> 그 문의 중 미팅한 건수 · 미팅 비율 = 미팅 ÷ 문의</span><span class="c"><i></i><b>계약</b> 그 문의의 계약 건수 · 계약 비율 = 계약 ÷ 문의</span></div>`;
+ const key=`<div class="ct-m3 ct-m3-key"><span class="q"><i></i><b>문의</b> 들어온 건수 · 전체 문의 중 비중</span><span class="m"><i></i><b>미팅</b> 그 문의 중 미팅한 건수 · 미팅 비율 = 미팅 ÷ 문의</span><span class="c"><i></i><b>계약</b> 그 문의의 계약 건수 · 계약 비율 = 계약 ÷ 문의</span><span class="tip">미팅 · 계약 칸을 누르면 그 문의의 상담번호가 나옵니다</span></div>`;
  return v10Panel(`${yTag}어떤 문의가 계약이 잘 되나 · ${who}`,`${b}년 ${m0}~${m1}월 문의 기준(그 뒤 문의는 아직 계약 중이라 뺌) · 문의 → 미팅 → 계약 건수와 비율 · 미팅 = 상담일지에 미팅날짜가 적힌 문의 · 계약 비율이 높은 것부터`,
   read+key+`<div class="ct-mx-grid">${T.html}${C.html}${G.html}${St.html}</div>`);
 }
@@ -816,6 +821,6 @@ function ctInqView(){
   bad.length?v10Table(['계약 해','시트','행','상담번호'],bad.map(x=>{const p=String(x.r.id).split(':');return [x.r.reportYear+'년',esc(x.r.sheet||p[1]||''),esc(p[2]||''),esc(x.q.raw)];})):`<p class="v10-note">날짜로 읽을 수 없는 번호는 없습니다. 상담번호가 비어 있는 계약 ${i(none.length)}건은 분석에서 뺐습니다.</p>`):'';
  return easyLead(title,lead,'계약 원장 상담번호 기준 · 취소 제외')+ctInqChips(iys,Y,colorOf,live)+strip+season+ctInqPeak(F,Y,M,L,yTag)+ctInqFunnel(S,F,Y,yTag,who)+ctInqMix(S,F,Y,yTag,who)+grid+leadPanel+ctInqForecast(S,F,Y,who)+check;
 }
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ct-inq]');if(!b)return;const [k,v]=b.getAttribute('data-ct-inq').split('|');CT_INQ[k]=k==='cell'&&CT_INQ.cell===v?'':v;cwRenderKeep();});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ct-inq]');if(!b)return;const [k,v]=b.getAttribute('data-ct-inq').split('|');CT_INQ[k]=(k==='cell'||k==='mix')&&CT_INQ[k]===v?'':v;cwRenderKeep();});
 if(!SECTIONS.some(s=>s.k==='contractInq'))SECTIONS.push({k:'contractInq',t:'계약 · 유입 · 상담 분석',g:'실적',basis:'cohort'});
 VIEWS.contractInq=ctInqView;
