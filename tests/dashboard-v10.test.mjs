@@ -433,6 +433,7 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT
  return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 '),
   two.includes('class="on" data-ct-pick="headTeam|외주"')&&two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('class="" data-ct-pick="headTeam|*"')&&two.includes('외주 + 입찰 계약 <strong>'+ctMw(cap('외주')+cap('입찰'))+'</strong>')&&!two.includes('년 직영 ')&&two.includes('팀 구분 없음'),
   one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 ')&&!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true','team pick buttons on the yearly team headline');
+// 2026-12-17 사용자: "여기는 미팅은 몇 건 되는지도 추가하자 — 문의 · 미팅 비율 · 계약 비율" — 묶음마다 문의 → 미팅 → 계약 세 칸(건수 먼저 · 비율 옆에 작게), 상담 상태는 문의 · 미팅만
 // 2026-12-15 사용자: "이런 분석은 아주 좋다 · 이런 식으로 더 분석할 게 없나 · 아주 디테일하게" — 상담일지로 보는 두 칸: 단계별 전환(문의 → 미팅 → 계약) · 어떤 문의가 계약이 되나(사업형태 · 용량 · 권역 · 상태)
 assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
  const mk=(y,n,type)=>Array.from({length:n},(_,k)=>({no:'zz'+y+type+k,cmo:1+k%6,src:'마케팅',type,reg:'영남권',cap:k%2?50:500,ct:k%3?'종료':'진행',date:k%4?'':y+'-01-20'}));
@@ -440,7 +441,7 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
  CT.cache=null;CT.inqLedger=null;Object.assign(CT_INQ,{src:'마케팅',part:'전체',metric:'count',year:'0'});const v=VIEWS.contractInq();CT_INQ.part='외주';const out=VIEWS.contractInq();
  V10.payload=keepP;Object.assign(CT_INQ,JSON.parse(keepF));CT.cache=null;CT.inqLedger=null;
  const mx=(v.split('어떤 문의가 계약이 잘 되나')[1]||'').split('</section>')[0];
- return [mx.includes('사업형태별')&&mx.includes('용량별')&&mx.includes('권역별')&&mx.includes('상담 상태별'),mx.includes('<b class="ct-mxr-name">무응답</b>')&&mx.includes('<b class="ct-mxr-name">100kW 미만</b>')&&mx.includes('<b class="ct-mxr-name">진행</b>')&&mx.includes('class="ct-mxr-line q"')&&mx.includes('class="ct-mxr-line c"')&&mx.includes('<b>0건</b> <small>문의의 0%</small>')&&!mx.includes('<table'),
+ return [mx.includes('사업형태별')&&mx.includes('용량별')&&mx.includes('권역별')&&mx.includes('상담 상태별'),mx.includes('<div class="ct-m3-name"><b>무응답</b>')&&mx.includes('<div class="ct-m3-name"><b>100kW 미만</b>')&&mx.includes('<div class="ct-m3-name"><b>진행</b>')&&mx.includes('class="ct-m3-cell q"')&&mx.includes('class="ct-m3-cell m"')&&mx.includes('class="ct-m3-cell c"')&&mx.includes('<b>4</b>건<small>미팅 비율 28.6%</small>')&&mx.includes('<b>3</b>건<small>미팅 비율 25%</small>')&&mx.includes('<b>0</b>건<small>계약 비율 0%</small>')&&mx.split('상담 상태별')[1].includes('class="ct-m3-cell m"')&&!mx.split('상담 상태별')[1].includes('class="ct-m3-cell c"')&&!mx.includes('<table'),
   v.includes('<em>문의</em><strong>24</strong>')&&v.includes('<em>미팅</em><strong>6</strong>')&&v.includes('<th>미팅 수</th>'),!out.includes('단계별 전환')&&!out.includes('어떤 문의가 계약이 잘 되나'),!/NaN|undefined|Infinity/.test(v+out)].join();})()`),
  'true,true,true,true,true','funnel and inquiry-mix panels from the consult ledger');
 assert.ok((()=>{const v=run('VIEWS.contractInq()');/* 2026-12-15 사용자: "2024~2026년 그래프 겹치니까 보기 힘들다" → 해마다 막대를 나란히(쌓지 않음) · 달마다 합계 · 많은 세 달 순위 */
