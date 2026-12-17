@@ -433,6 +433,15 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT
  return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 '),
   two.includes('class="on" data-ct-pick="headTeam|외주"')&&two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('class="" data-ct-pick="headTeam|*"')&&two.includes('외주 + 입찰 계약 <strong>'+ctMw(cap('외주')+cap('입찰'))+'</strong>')&&!two.includes('년 직영 ')&&two.includes('팀 구분 없음'),
   one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 ')&&!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true','team pick buttons on the yearly team headline');
+// 2026-12-17 사용자: "여기서도 각 년도만 클릭하면 그것만 보이게끔" — 걸린 기간 칸: 그래프 위 해 이름을 누르면 그 해 계약만(막대 · 표), 모든 해를 누르면 풀림
+assert.equal(run(`(()=>{const keepF=JSON.stringify(CT_INQ);Object.assign(CT_INQ,{src:'전체',part:'전체',metric:'count',year:'0',lead:''});
+ const lead=h=>(h.split('문의 → 계약 걸린 기간')[1]||'').split('</section>')[0],years=ctInqSet().yc,y=years[years.length-2];
+ const all=lead(VIEWS.contractInq());CT_INQ.lead=String(y);const one=lead(VIEWS.contractInq());CT_INQ.year=String(y);CT_INQ.lead=String(years[0]);const top=lead(VIEWS.contractInq());
+ Object.assign(CT_INQ,JSON.parse(keepF));
+ const rowsOf=h=>(h.split('<tbody>')[1]||'').split('</tbody>')[0].split('<tr').length-1;
+ return [years.length>=3&&all.includes('class="on" data-ct-inq="lead|"')&&years.every(v=>all.includes('data-ct-inq="lead|'+v+'"'))&&rowsOf(all)===years.filter(v=>all.includes('>'+v+'년')).length&&rowsOf(all)>=3,
+  one.includes(' on" data-ct-inq="lead|'+y+'"')&&one.includes('class="" data-ct-inq="lead|"')&&one.includes(y+'년 계약만')&&rowsOf(one)===1&&one.includes('위 숫자 = '+y+'년 계약')&&years.every(v=>one.includes('data-ct-inq="lead|'+v+'"')),
+  !top.includes('data-ct-inq="lead|')&&!top.includes('계약만')&&rowsOf(top)===1,!/NaN|undefined/.test(all+one+top)].join();})()`),'true,true,true,true','pick one contract year inside the lead-time panel');
 // 2026-12-17 사용자: "마케팅만 하고 소개는 안 한 이유는?" → "전체로 바꾸길 원한다" — 유입 · 상담 분석을 처음 열 때 유입 = 전체(마케팅 + 소개)
 assert.equal(run('CT_INQ.src'),'전체','inquiry analysis opens with every source');
 // 2026-12-17 사용자: "여기에도 위에 발전사업 건물지원 환경부사업 버튼 눌러서 보이게" — 사업형태별 실적의 한눈에 칸에도 사업 고르기 단추(고른 사업만 쌓고 머리 숫자 · 표도 그 합으로)
@@ -455,7 +464,7 @@ assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
  return [mx.includes('사업형태별')&&mx.includes('용량별')&&mx.includes('권역별')&&mx.includes('상담 상태별'),mx.includes('<div class="ct-m3-name"><b>무응답</b>')&&mx.includes('<div class="ct-m3-name"><b>100kW 미만</b>')&&mx.includes('<div class="ct-m3-name"><b>진행</b>')&&mx.includes('class="ct-m3-cell q"')&&mx.includes('class="ct-m3-cell m"')&&mx.includes('class="ct-m3-cell c"')&&mx.includes('<b>4</b>건<small>미팅 비율 28.6%</small>')&&mx.includes('<b>3</b>건<small>미팅 비율 25%</small>')&&mx.includes('<b>0</b>건<small>계약 비율 0%</small>')&&mx.split('상담 상태별')[1].includes('class="ct-m3-cell m"')&&!mx.split('상담 상태별')[1].includes('class="ct-m3-cell c"')&&!mx.includes('<table'),
   v.includes('<em>문의</em><strong>24</strong>')&&v.includes('<em>미팅</em><strong>6</strong>')&&v.includes('<th>미팅 수</th>'),!out.includes('단계별 전환')&&!out.includes('어떤 문의가 계약이 잘 되나'),!/NaN|undefined|Infinity/.test(v+out+pk+pkY),
   /* 2026-12-17 사용자: "여기 문구는 해당하는 년의 월을 선택하면 맞춰 변환돼서 보여지게" — 칸을 고르면 읽는 법 문장이 그 달(연간 칸이면 그 해) 숫자로 */
-  v.includes('표에서 달을 누르면 그 달 숫자로 바뀝니다')&&v.includes('data-ct-inq="cell|2026-1"')&&!v.includes(' pick"')&&pk.includes('<b>고른 달</b> — <b>2026년 1월</b>에 들어온 마케팅 문의 <b>5건</b> → 미팅 <b>3건</b>(60%) → 계약 <b>0건</b>(0%)')&&pk.split(' pick" data-ct-inq="cell|2026-1"').length===4&&pkY.includes('<b>고른 해</b> — <b>2026년 한 해</b>에 들어온 마케팅 문의 <b>26건</b> → 미팅 <b>7건</b>'),
+  v.includes('표에서 달을 누르면 그 달 숫자로 바뀝니다')&&v.includes('data-ct-inq="cell|2026-1"')&&!v.includes(' pick" data-ct-inq="cell|')&&pk.includes('<b>고른 달</b> — <b>2026년 1월</b>에 들어온 마케팅 문의 <b>5건</b> → 미팅 <b>3건</b>(60%) → 계약 <b>0건</b>(0%)')&&pk.split(' pick" data-ct-inq="cell|2026-1"').length===4&&pkY.includes('<b>고른 해</b> — <b>2026년 한 해</b>에 들어온 마케팅 문의 <b>26건</b> → 미팅 <b>7건</b>'),
   /* 2026-12-17 사용자: "몇 년도 채번 어떻게 되나" — 미팅 · 계약 칸을 누르면 그 문의의 상담번호(몇 년 문의 · 문의 달)가 줄 아래에 */
   v.includes('data-ct-inq="mix|type~발전사업 (토지)~m"')&&!v.includes('ct-m3-nums')&&!v.includes('data-ct-inq="mix|type~발전사업 (토지)~c"')&&nm.includes('발전사업 (토지) · 미팅 4건의 상담번호</b><small>2026년에 들어온 문의')&&['0','4','8','12'].every(k=>nm.includes('<span>zz2026발전사업 (토지)'+k+'<small>'))&&nm.split('<div class="ct-m3-nums').length===2&&!/NaN|undefined/.test(nm)].join();})()`),
  'true,true,true,true,true,true,true','funnel and inquiry-mix panels from the consult ledger');

@@ -467,6 +467,10 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .ct-ib-legend i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;vertical-align:-2px;background:var(--c)}
 .ct-ib-legend .live i{background:repeating-linear-gradient(45deg,var(--c) 0 3px,color-mix(in srgb,var(--c) 40%,#fff) 3px 6px)}
 .ct-ib-legend em{margin-left:auto;font-style:normal;font-weight:500;font-size:13px;color:var(--muted)}
+.ct-ib-legend.pick{gap:8px}
+.ct-ib-legend.pick button{display:inline-flex;align-items:center;padding:6px 13px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font:inherit;font-weight:700;color:var(--ink2);cursor:pointer}
+.ct-ib-legend.pick button:hover{border-color:var(--muted)}
+.ct-ib-legend.pick button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink);background:var(--plane)}
 .ct-ib{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;padding-top:12px}
 .ct-ib-col{position:relative;display:flex;flex-direction:column;padding:12px 8px 10px;border-radius:14px;background:var(--plane);border:1px solid color-mix(in srgb,var(--border) 70%,transparent)}
 .ct-ib-col.top{background:#fff6dd;border-color:#efc35c;box-shadow:0 2px 10px rgba(224,161,0,.14)}
