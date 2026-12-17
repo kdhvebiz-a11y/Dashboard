@@ -177,11 +177,9 @@ function ctBizSides(){
  const up=rise(last,prev),etcNames=[...new Set(D.flatMap(d=>d.etc.items.map(x=>x[0])))],etcYears=D.filter(d=>d.etc.cap>0).map(d=>d.y+'년');
  /* 맨 위 요약을 크게(2026-12-18 사용자: "여기서 이 부분을 좀 더 강조해 주고 · 자가소비 묶음 비중 / 발전사업 묶음 비중 각각 표현해 줘"):
     ① 큰 한 줄 = 올해 어느 묶음 비중이 높아졌나(앞 해 → 올해 · %p) ② 카드 둘 = 자가소비 묶음 비중 · 발전사업 묶음 비중을 해마다 따로(가장 최근 해를 크게, 첫 해보다 몇 %p). */
- const head=`<p class="ct-sd-head${up?' '+up.cls:''}">${up?`<b>${last.y}년</b>에는 <mark class="${up.cls}">${esc(up.x.name)}</mark> 비중이 높아졌습니다<strong>${pc(up.px.share)} → ${pc(up.x.share)}</strong><span>▲ ${pp(up.df)}</span>`:`<b>${last.y}년</b> 두 묶음의 비중은 ${prev.y}년과 같습니다`}${last.y===nowY?'<small>진행 중인 숫자</small>':''}</p>`;
+ const head=`<p class="ct-sd-head">${up?`<b>${last.y}년</b>에는 <mark class="${up.cls}">${esc(up.x.name)}</mark> 비중이 높아졌습니다<strong>${pc(up.px.share)} → ${pc(up.x.share)}</strong><span>▲ ${pp(up.df)}</span>`:`<b>${last.y}년</b> 두 묶음의 비중은 ${prev.y}년과 같습니다`}${last.y===nowY?'<small>진행 중인 숫자</small>':''}</p>`;
  const card=(key,cls)=>{const a0=D[0][key],z=last[key],df=z.share-a0.share;
-  /* 카드 안 작은 막대(2026-12-18 사용자: "색상 좀 이쁘게 디자인 좀 해 봐라"): 해마다 기둥 하나 — 높이 = 그 묶음 비중(그 카드에서 가장 큰 해 대비), 옛 해일수록 옅게, 가장 최근 해는 진하게 · 숫자 크게. */
-  const mx=Math.max(1e-9,...D.map(d=>d[key].share));
-  return `<div class="ct-sd-card ${cls}"><h4><i></i>${esc(z.name)} 비중<em>${D[0].y}년보다 ${Math.abs(df)<.0005?'같음':`${df>0?'▲':'▼'} ${pp(df)}`}</em></h4><div class="ct-sd-steps" style="--n:${D.length}">${D.map((d,k)=>`<span class="ct-sd-step${k===D.length-1?' now':''}" title="${esc(tip(d,d[key]))}"><b>${pc(d[key].share)}</b><em style="--h:${(d[key].share/mx*100).toFixed(1)};--o:${(D.length>1?.42+.58*k/(D.length-1):1).toFixed(2)}"></em><small>${d.y}년</small></span>`).join('')}</div></div>`;};
+  return `<div class="ct-sd-card ${cls}"><h4><i></i>${esc(z.name)} 비중<em>${D[0].y}년보다 ${Math.abs(df)<.0005?'같음':`${df>0?'▲':'▼'} ${pp(df)}`}</em></h4><div class="ct-sd-steps">${D.map((d,k)=>`<span class="ct-sd-step${k===D.length-1?' now':''}"><small>${d.y}년</small><b>${pc(d[key].share)}</b></span>`).join('<u>→</u>')}</div></div>`;};
  const read=head+`<div class="ct-sd-cards">${card('self','s')}${card('gen','g')}</div>`;
  const def=`<div class="ct-sd-def">${CT_SIDES.map(([name,cls,list])=>`<span class="${cls}"><i></i><b>${esc(name)}</b> = ${list.map(esc).join(' · ')}</span>`).join('')}${etcNames.length?`<span class="e"><i></i><b>그 밖</b> = ${etcNames.map(esc).join(' · ')}(${etcYears.join(' · ')} — 두 묶음 어디에도 없는 시트)</span>`:''}</div>`;
  return v10Panel(`발전사업 vs 자가소비 · 해마다 어느 쪽 비중이 높아지나`,`사업을 두 묶음으로 합쳐 그 해 계약 용량에서 차지하는 비중을 견줍니다 · 오른쪽 = 앞 해보다 비중이 높아진 쪽(%p) · 계약 원장 보고 월 기준 · 취소 제외`,
