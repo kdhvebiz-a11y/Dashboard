@@ -425,18 +425,20 @@ assert.equal(run(`(()=>{const keep=CONTRACT_DATA,keepP=V10.payload,keepF=JSON.st
    &&yall.includes('class="on" data-ct-inq="year|0"')&&yall.includes('2026년 문의')&&!/NaN|undefined/.test(yv)].join(' # ');})()`),
  'ok/2026/7/일지/상담일지/23 | ok/2025/11/일지/상담일지/97 | ok/2026/2/추정/G(외주)/10 | bad | none | ok/2024/12/번호/상담일지/410 | ok/2026/3/일지/SP/31 # true # true # true # true # true','inquiry month from the consult number · ledger year · analysis tab');
 // 2026-12-17 사용자: "한눈에 · 해마다 팀별 계약 여기도 팀별 년도 흐름처럼 전체 직영 외주 입찰 선택할 수 있게 하는 버튼" — 고른 팀만 쌓고 머리 숫자 · 표도 그 합으로
-// 2026-12-17 사용자: "여기서는 직영 외주 입찰이 중복 선택이 안 되게" — 팀 단추는 하나씩(다른 팀을 누르면 바뀌고, 같은 팀을 다시 누르면 전체로). 사업 단추는 여러 개 그대로
+// 2026-12-17 사용자: "여기서는 직영 외주 입찰이 중복 선택이 안 되게" — 팀 단추는 하나씩(다른 팀을 누르면 바뀌고, 같은 팀을 다시 누르면 전체로). 사업 단추도 2026-12-18 부터 하나씩
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT.pick.headTeam,keepB=CT.pick.headBiz;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractTeam';
  const head=h=>(h.split('한눈에 · 해마다 팀별 계약')[1]||'').split('</section>')[0];
  CT.pick.headTeam=[];const all=head(VIEWS.contractTeam());CT.pick.headTeam=['직영'];const one=head(VIEWS.contractTeam());CT.pick.headTeam=['입찰','외주'];const two=head(VIEWS.contractTeam());
  CT.pick.headTeam=[];const t1=ctPickToggle('headTeam','직영').join(),t2=ctPickToggle('headTeam','외주').join(),t3=ctPickToggle('headTeam','외주').join(),t4=(ctPickToggle('headTeam','입찰'),ctPickToggle('headTeam','*').join());
  CT.pick.headBiz=[];const b1=(ctPickToggle('headBiz','가'),ctPickToggle('headBiz','나').join());
+ /* 2026-12-18 사용자: "사업별 년도 흐름도 하나 선택하면 하나씩만 보이게" — 흐름 그래프의 사업 칩(biz)도 하나씩, 팀 칩(team)은 여러 개 그대로 */
+ const keepFB=CT.pick.biz,keepFT=CT.pick.team;CT.pick.biz=[];CT.pick.team=[];const f1=(ctPickToggle('biz','발전사업'),ctPickToggle('biz','PPA 사업').join()),f2=ctPickToggle('biz','PPA 사업').join(),f3=(ctPickToggle('team','직영'),ctPickToggle('team','외주').join());CT.pick.biz=keepFB;CT.pick.team=keepFT;
  CT.pick.headTeam=keepP;CT.pick.headBiz=keepB;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
  const rows=ctYearRows(Number(DB.year)),cap=n=>v10Sum(rows.filter(r=>r.category===n),'capacity');
  return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 ')&&all.includes('골라 볼 수 있습니다(하나씩)'),
   one.includes('class="on" data-ct-pick="headTeam|직영"')&&one.includes('class="" data-ct-pick="headTeam|*"')&&one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 '),
   two.includes('외주 계약 <strong>'+ctMw(cap('외주'))+'</strong>')&&!two.includes(' + ')&&!two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('팀 구분 없음'),
-  [t1,t2,t3,t4,b1].join('/')==='직영/외주///가,나',!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true,true,true','team pick buttons on the yearly team headline');
+  [t1,t2,t3,t4,b1,f1,f2,f3].join('/')==='직영/외주///나/PPA 사업//직영,외주',!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true,true,true','team pick buttons on the yearly team headline');
 // 2026-12-17 사용자: "여기서도 각 년도만 클릭하면 그것만 보이게끔" — 걸린 기간 칸: 그래프 위 해 이름을 누르면 그 해 계약만(막대 · 표), 모든 해를 누르면 풀림
 assert.equal(run(`(()=>{const keepF=JSON.stringify(CT_INQ);Object.assign(CT_INQ,{src:'전체',part:'전체',metric:'count',year:'0',lead:''});
  const lead=h=>(h.split('문의 → 계약 걸린 기간')[1]||'').split('</section>')[0],years=ctInqSet().yc,y=years[years.length-2];
@@ -446,6 +448,18 @@ assert.equal(run(`(()=>{const keepF=JSON.stringify(CT_INQ);Object.assign(CT_INQ,
  return [years.length>=3&&all.includes('class="on" data-ct-inq="lead|"')&&years.every(v=>all.includes('data-ct-inq="lead|'+v+'"'))&&rowsOf(all)===years.filter(v=>all.includes('>'+v+'년')).length&&rowsOf(all)>=3,
   one.includes(' on" data-ct-inq="lead|'+y+'"')&&one.includes('class="" data-ct-inq="lead|"')&&one.includes(y+'년 계약만')&&rowsOf(one)===1&&one.includes('위 숫자 = '+y+'년 계약')&&years.every(v=>one.includes('data-ct-inq="lead|'+v+'"')),
   !top.includes('data-ct-inq="lead|')&&!top.includes('계약만')&&rowsOf(top)===1,!/NaN|undefined/.test(all+one+top)].join();})()`),'true,true,true,true','pick one contract year inside the lead-time panel');
+// 2026-12-18 사용자: "발전사업 : 발전사업, 임대사업, 협력사EPC, PPA사업 / 자가소비 : 건물지원사업, 환경부사업, 자가소비, 임대사업 — 2개를 각각 합산해서 매년 발전사업 비율이 높아지는지 자가소비 비율이 높아지는지"
+// — 두 묶음의 해마다 용량 비중(임대사업은 발전사업 묶음에 한 번만, 리스사업은 자가소비 묶음), 앞 해보다 높아진 쪽을 %p 로
+assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';
+ const h=VIEWS.contractBiz(),sd=(h.split('발전사업 vs 자가소비 · 해마다 어느 쪽 비중이 높아지나')[1]||'').split('</section>')[0];state.sect='contractTeam';const team=VIEWS.contractTeam();
+ Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
+ const D=ctSideData(),L=D[D.length-1],P=D[D.length-2],pc=v=>d1(v*100)+'%',rows=ctYearRows(L.y),cap=ns=>v10Sum(rows.filter(r=>ns.includes(ctBizName(r))),'capacity');
+ return [['발전사업','임대사업','협력사 EPC','PPA 사업'].every(b=>ctSideOf({business:b})==='발전사업 묶음')&&['건물지원사업','환경부사업','자가소비','리스사업'].every(b=>ctSideOf({business:b})==='자가소비 묶음')&&ctSideOf({business:'없는 시트'})==='그 밖',
+  D.length>=3&&D.every(d=>Math.abs(d.gen.cap+d.self.cap+d.etc.cap-d.tot)<1e-6&&d.gen.n+d.self.n+d.etc.n===d.n)&&Math.abs(L.gen.cap-cap(['발전사업','임대사업','협력사 EPC','PPA 사업']))<1e-6&&Math.abs(L.self.cap-cap(['건물지원사업','환경부사업','자가소비','리스사업']))<1e-6,
+  (sd.match(/class="ct-sd-row/g)||[]).length===D.length&&sd.includes('발전사업 묶음 <strong>'+pc(L.gen.share)+'</strong>'+ctMw(L.gen.cap))&&sd.includes('자가소비 묶음 <strong>'+pc(L.self.share)+'</strong>'+ctMw(L.self.cap))&&sd.includes('= 건물지원사업 · 환경부사업 · 자가소비 · 리스사업'),
+  (()=>{const ds=L.self.share-P.self.share,dg=L.gen.share-P.gen.share,w=ds>=dg?['자가소비',ds]:['발전사업',dg];return w[1]>0&&sd.includes(w[0]+' ▲ '+d1(w[1]*100)+'%p')&&sd.includes('<b>'+L.y+'년</b>에는 <b>'+w[0]+' 묶음</b> 비중이 높아졌습니다');})()
+   &&D.every((d,k)=>{if(!k)return true;const p=D[k-1],ds=d.self.share-p.self.share,dg=d.gen.share-p.gen.share;return !(ds<0&&dg<0)||!d.etc.cap||sd.includes('그 밖 ▲ '+d1((d.etc.share-p.etc.share)*100)+'%p');}),
+  h.indexOf('한눈에 · 해마다 사업별 계약')<h.indexOf('발전사업 vs 자가소비 · 해마다')&&!team.includes('발전사업 vs 자가소비 · 해마다'),!/NaN|undefined|Infinity/.test(sd)].join();})()`),'true,true,true,true,true,true','generation vs self-consumption share by year');
 // 2026-12-17 사용자: "마케팅만 하고 소개는 안 한 이유는?" → "전체로 바꾸길 원한다" — 유입 · 상담 분석을 처음 열 때 유입 = 전체(마케팅 + 소개)
 assert.equal(run('CT_INQ.src'),'전체','inquiry analysis opens with every source');
 // 2026-12-17 사용자: "여기에도 위에 발전사업 건물지원 환경부사업 버튼 눌러서 보이게" — 사업형태별 실적의 한눈에 칸에도 사업 고르기 단추(고른 사업만 쌓고 머리 숫자 · 표도 그 합으로)
@@ -454,9 +468,10 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT
  const rows=ctYearRows(Number(DB.year)),cap=n=>v10Sum(rows.filter(r=>ctBizName(r)===n),'capacity'),names=ctGroups('biz',{loose:true}).map(g=>g[0]).filter(n=>cap(n)>0).sort((a,b)=>cap(b)-cap(a)),A=names[0],B=names[1];
  CT.pick.headBiz=[];const all=head(VIEWS.contractBiz());CT.pick.headBiz=[A];const one=head(VIEWS.contractBiz());CT.pick.headBiz=[B,A];const two=head(VIEWS.contractBiz());
  CT.pick.headBiz=keepP;Object.assign(state,JSON.parse(keepS));CW.unit=keepU;
- return [names.length>=2&&all.includes('class="on" data-ct-pick="headBiz|*"')&&names.every(n=>all.includes('data-ct-pick="headBiz|'+n+'"'))&&all.includes('단추로 사업을 골라'),
+ return [names.length>=2&&all.includes('class="on" data-ct-pick="headBiz|*"')&&names.every(n=>all.includes('data-ct-pick="headBiz|'+n+'"'))&&all.includes('단추로 사업을 골라 볼 수 있습니다(하나씩)'),
   one.includes('class="on" data-ct-pick="headBiz|'+A+'"')&&one.includes('class="" data-ct-pick="headBiz|*"')&&one.includes(A+' 계약 <strong>'+ctMw(cap(A))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 '+B+' '),
-  two.includes(A+' + '+B+' 계약 <strong>'+ctMw(cap(A)+cap(B))+'</strong>')||two.includes(B+' + '+A+' 계약 <strong>'+ctMw(cap(A)+cap(B))+'</strong>'),!/NaN|undefined/.test(all+one+two)].join();})()`),'true,true,true,true','business pick buttons on the yearly business headline');
+  /* 2026-12-18 사용자: "건물지원사업 클릭하고 환경부사업 클릭하면 하나씩만 보이게 · 같이 보이게 하지 말고" — 둘이 들어 있어도 하나만 */
+  two.includes(A+' 계약 <strong>'+ctMw(cap(A))+'</strong>')&&!two.includes(' + ')&&!two.includes('class="on" data-ct-pick="headBiz|'+B+'"'),!/NaN|undefined/.test(all+one+two)].join();})()`),'true,true,true,true','business pick buttons on the yearly business headline');
 // 2026-12-17 사용자: "여기는 미팅은 몇 건 되는지도 추가하자 — 문의 · 미팅 비율 · 계약 비율" — 묶음마다 문의 → 미팅 → 계약 세 칸(건수 먼저 · 비율 옆에 작게), 상담 상태는 문의 · 미팅만
 // 2026-12-15 사용자: "이런 분석은 아주 좋다 · 이런 식으로 더 분석할 게 없나 · 아주 디테일하게" — 상담일지로 보는 두 칸: 단계별 전환(문의 → 미팅 → 계약) · 어떤 문의가 계약이 되나(사업형태 · 용량 · 권역 · 상태)
 assert.equal(run(`(()=>{const keepP=V10.payload,keepF=JSON.stringify(CT_INQ);
