@@ -512,22 +512,32 @@ html[data-theme="dark"] .ct-ib-col.top{background:#3a2f12;border-color:#8a6b22}h
 .ct-fn-steps .st.m{background:#e8f0fd}.ct-fn-steps .st.m strong{color:#1a4fae}.ct-fn-steps .st.c{background:#e3f5ea}.ct-fn-steps .st.c strong{color:#16784f}
 .ct-fn-card p{margin:10px 0 0;font-size:13.5px;color:var(--ink2)}
 .ct-mx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}.ct-mx h4{margin:0 0 8px;font-size:15.5px;font-weight:800}
-.ct-mx table{width:100%}.ct-mx :is(th,td){padding:6px 10px!important;vertical-align:middle}.ct-mx thead th{font-size:12.5px;white-space:nowrap}.ct-mx thead th small{font-weight:500;color:var(--muted)}
-.ct-mx tbody th{text-align:left;font-weight:700;white-space:nowrap}.ct-mx td small{display:block;font-size:11.5px;color:var(--muted)}.ct-mx td b{font-size:14px;font-variant-numeric:tabular-nums}
-.ct-mx-bar{display:block;height:7px;margin-bottom:3px;border-radius:4px;background:var(--plane);overflow:hidden}.ct-mx-bar i{display:block;height:100%;background:#1f9d63;border-radius:4px}
-.ct-mx tr.warn :is(th,td){background:#fff6dd}
+.ct-mx h4{margin:0 0 10px;font-size:16.5px;font-weight:800}.ct-mx h4 small{margin-left:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ct-mxr{padding:10px 14px 11px;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.ct-mxr.good{border-color:#8fd3b0;background:#f3fbf7}.ct-mxr.bad{border-color:#f0c9a0;background:#fff8f0}
+.ct-mxr-head{display:flex;align-items:center;gap:10px;margin-bottom:5px}.ct-mxr-name{font-size:15.5px;font-weight:800;color:var(--ink)}
+.ct-mxr-tag{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}.ct-mxr-tag.good{background:#dff3ea;color:#16784f}.ct-mxr-tag.bad{background:#fde6d2;color:#a4510b}
+.ct-mxr-line{display:grid;grid-template-columns:34px minmax(60px,1fr) 236px;align-items:center;gap:10px;margin-top:4px}
+.ct-mxr-line em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}
+.ct-mxr-bar{display:block;height:12px;border-radius:6px;background:var(--plane);overflow:hidden}.ct-mxr-bar i{display:block;height:100%;min-width:2px;border-radius:6px}
+.ct-mxr-line.q .ct-mxr-bar i{background:#8fb3ea}.ct-mxr-line.c .ct-mxr-bar i{background:#1f9d63}
+.ct-mxr-val{font-size:13px;white-space:nowrap}.ct-mxr-val b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}.ct-mxr-line.c .ct-mxr-val b{color:#0f5e39}.ct-mxr-val small{font-size:12px;color:var(--muted)}
+.ct-mx-read{font-size:15.5px}
+html[data-theme="dark"] .ct-mxr.good{background:#12301f}html[data-theme="dark"] .ct-mxr.bad{background:#3a2a14}
 @media (max-width:1300px){.ct-mx-grid{grid-template-columns:1fr}}
 .ct-sc-how{margin:0 0 12px;padding:11px 16px;border-left:4px solid #e0a100;border-radius:8px;background:#fffaf0;font-size:15px;line-height:1.75;color:var(--ink)}
 .main .ct-sc .tblwrap table{min-width:1280px!important}
 .main .ct-sc .tblwrap :is(th,td):first-child{width:176px;text-align:left!important;padding-left:14px}
 .ct-sc tr.ct-sc-year th{background:#e9eef7!important;color:var(--ink)!important;text-align:left!important;font-size:15.5px;font-weight:800;padding:10px 14px;border-top:2px solid #b8c6dd}
 .ct-sc tr.ct-sc-year th small{margin-left:10px;font-size:12.5px;font-weight:600;color:var(--muted)}
-.ct-sc tbody tr:not(.ct-sc-year) th{font-size:14.5px;font-weight:800;border-left:5px solid transparent}
-.ct-sc tbody tr:not(.ct-sc-year) th small{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}
-.ct-sc tr.r-inq th{border-left-color:#7a8aa3}.ct-sc tr.r-met th{border-left-color:#2364d2}.ct-sc tr.r-won th{border-left-color:#173f8f}.ct-sc tr.r-rate th{border-left-color:#1f9d63}
-.ct-sc td b{font-size:15.5px}.ct-sc tr.r-won td b{font-size:17px}.ct-sc tr.r-inq td b,.ct-sc tr.r-met td b{font-weight:700}
-.ct-sc td.young{opacity:.5}.ct-sc tr.r-rate td b{color:#0f5e39}
-html[data-theme="dark"] .ct-sc-how{background:#3a2f12}html[data-theme="dark"] .ct-mx tr.warn :is(th,td){background:#3a2f12}
+.ct-sc tbody tr:not(.ct-sc-year) th{font-size:15px;font-weight:800;border-left:5px solid transparent}
+.ct-sc tr.r-inq th{border-left-color:#7a8aa3}.ct-sc tr.r-met th{border-left-color:#2364d2}.ct-sc tr.r-won th{border-left-color:#1f9d63}
+.main .ct-sc .tblwrap td{white-space:nowrap}.ct-sc td b{display:inline;font-size:16px}.ct-sc td small{display:inline;margin:0 0 0 6px;font-size:12.5px;font-weight:700}
+.ct-sc tr.r-met td small{color:#1a4fae}.ct-sc tr.r-won td small{color:#0f5e39}.ct-sc tr.r-inq td b{font-weight:700}
+.ct-sc td.ct-sum b{font-size:16px}.ct-sc td.young{opacity:.5}
+html[data-theme="dark"] .ct-sc-how{background:#3a2f12}
 .ct-inq-sub{margin:18px 0 8px;font-size:15px;font-weight:800}.ct-inq-sub small{margin-left:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .ct-fc table{width:100%;max-width:900px}.ct-fc :is(th,td){padding:9px 14px;text-align:center;font-variant-numeric:tabular-nums}.ct-fc tbody th{text-align:left;font-weight:700}
 .ct-fc td.ct-fc-more b{color:#16784f;font-size:16px}.ct-fc tr.ct-fc-sum :is(th,td){border-top:2px solid var(--ink);background:var(--plane)}
+/* 한눈에 · 해마다 팀별 계약 — 팀 고르기 단추(2026-12-17) */
+.ct-head-chips{margin:0 0 12px}
