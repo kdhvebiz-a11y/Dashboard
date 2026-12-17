@@ -433,6 +433,8 @@ assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT
  return [all.includes('class="on" data-ct-pick="headTeam|*"')&&all.includes('data-ct-pick="headTeam|직영"')&&all.includes('data-ct-pick="headTeam|외주"')&&all.includes('data-ct-pick="headTeam|입찰"')&&all.includes('년 직영 '),
   two.includes('class="on" data-ct-pick="headTeam|외주"')&&two.includes('class="on" data-ct-pick="headTeam|입찰"')&&two.includes('class="" data-ct-pick="headTeam|*"')&&two.includes('외주 + 입찰 계약 <strong>'+ctMw(cap('외주')+cap('입찰'))+'</strong>')&&!two.includes('년 직영 ')&&two.includes('팀 구분 없음'),
   one.includes('직영 계약 <strong>'+ctMw(cap('직영'))+'</strong>')&&one.includes('전체의 ')&&!one.includes('년 외주 ')&&!/NaN|undefined/.test(all+two+one)].join();})()`),'true,true,true','team pick buttons on the yearly team headline');
+// 2026-12-17 사용자: "마케팅만 하고 소개는 안 한 이유는?" → "전체로 바꾸길 원한다" — 유입 · 상담 분석을 처음 열 때 유입 = 전체(마케팅 + 소개)
+assert.equal(run('CT_INQ.src'),'전체','inquiry analysis opens with every source');
 // 2026-12-17 사용자: "여기에도 위에 발전사업 건물지원 환경부사업 버튼 눌러서 보이게" — 사업형태별 실적의 한눈에 칸에도 사업 고르기 단추(고른 사업만 쌓고 머리 숫자 · 표도 그 합으로)
 assert.equal(run(`(()=>{const keepS=JSON.stringify(state),keepU=CW.unit,keepP=CT.pick.headBiz;Object.assign(state,{mode:'all',months:[],quarters:[]});CW.unit='year';state.sect='contractBiz';
  const head=h=>(h.split('한눈에 · 해마다 사업별 계약')[1]||'').split('</section>')[0];
