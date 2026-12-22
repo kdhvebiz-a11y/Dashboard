@@ -422,6 +422,10 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .main .cw-ow .tblwrap tr.cw-ow-sum>th,.main .cw-ow .tblwrap tr.cw-ow-grand>th,.main .cw-ow .tblwrap tr.cw-ow-total>th{font-size:14.5px;font-weight:800}
 .main .cw-ow .tblwrap tr.cw-ow-grand>td{background:var(--own);color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.main .cw-ow .tblwrap tr.cw-ow-grand>th{background:color-mix(in srgb,var(--ink2) 9%,var(--surface))}
 .cw-ow tr.cw-ow-grand td>b{font-size:15.5px;font-weight:800;font-variant-numeric:tabular-nums}
+/* 담당자 표 합계 줄의 마케팅 칸 강조(2026-12-23 사용자: "여기서는 마케팅에 강조가 필요하다" — 합계 줄 마케팅 칸에 표시): 진한 파랑 테두리 · 파란 바탕 · 숫자 크게(평평하게). 주간 현황 · 미팅 현황 담당자 표 모두 */
+.main .cw-ow:not(.cw-wt) .tblwrap tr.cw-ow-sum>td.mk{background:#d3e2fb!important;box-shadow:inset 0 0 0 2px #2364d2;color:#0f3a8a}
+.cw-ow:not(.cw-wt) tr.cw-ow-sum td.mk .cw-ow-v{color:#0f3a8a}.cw-ow:not(.cw-wt) tr.cw-ow-sum td.mk .cw-ow-v>span{font-size:15px;font-weight:700}.cw-ow:not(.cw-wt) tr.cw-ow-sum td.mk .cw-ow-v b{font-size:17.5px;font-weight:800}
+html[data-theme="dark"] .main .cw-ow:not(.cw-wt) .tblwrap tr.cw-ow-sum>td.mk{background:#1d3a6b!important;box-shadow:inset 0 0 0 2px #6fa0f2}html[data-theme="dark"] .cw-ow:not(.cw-wt) tr.cw-ow-sum td.mk .cw-ow-v{color:#e3edfc}
 .main .cw-ow .tblwrap tr.cw-ow-total>:is(th,td){background:#1f3f6e!important;color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .cw-ow tr.cw-ow-total td>b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;margin-right:14px}.cw-ow tr.cw-ow-total td>span{font-size:13.5px;color:#cfe0f8}
 .easy-mw.cw-ow-block .cw-ow .tblwrap{border:0;border-radius:0;margin:0}.easy-mw.cw-ow-block .cw-ow-even{margin:12px 14px}
@@ -457,8 +461,14 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 /* 담당자 표 위 주 넘기기 단추(2026-12-14) — 숫자 줄 맨 앞, 조회 바와 같은 모양 · 조금 작게 */
 /* 주차별 총 미팅 · 법인별 마케팅(2026-12-22) — 담당자 표와 같은 모양, 총 미팅 칸만 굵게 */
 .cw-wt{margin:0 0 14px}
-.main .cw-wt .tblwrap thead th.cw-ow-sub.all{background:color-mix(in srgb,#1f3f6e 12%,var(--surface));color:var(--ink)}
-.main .cw-wt .tblwrap tbody td.all{background:color-mix(in srgb,#1f3f6e 6%,var(--surface))}.cw-wt td.all .cw-ow-v b{font-size:15px}
+/* 총 미팅 칸 강조(2026-12-23 사용자: "여기서 총 미팅에 강조가 필요하다"): 머리 = 남색 바탕 흰 글자, 칸 = 옅은 남색 바탕 · 숫자 크게 · 오른쪽 굵은 남색 선, 합계 칸 = 남색 바탕 흰 글자 — 평평하게(그림자 · 번짐 없음) */
+.main .cw-wt .tblwrap thead th.cw-ow-sub.all{background:#1f3f6e;color:#fff;font-size:14.5px;font-weight:800;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.main .cw-wt .tblwrap :is(th,td).all{border-right:3px solid #1f3f6e}
+.main .cw-wt .tblwrap tbody td.all{background:color-mix(in srgb,#1f3f6e 13%,var(--surface))}
+.main .cw-wt .tblwrap tbody tr.on>td.all{background:color-mix(in srgb,#1f3f6e 20%,var(--surface))!important}
+.cw-wt td.all .cw-ow-v{color:var(--ink)}.cw-wt td.all .cw-ow-v>span{font-size:15px;font-weight:700}.cw-wt td.all .cw-ow-v b{font-size:18px;font-weight:800}
+.main .cw-wt .tblwrap tr.cw-ow-sum>td.all{background:#1f3f6e!important;color:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.cw-wt tr.cw-ow-sum td.all .cw-ow-v{color:#fff}.cw-wt tr.cw-ow-sum td.all .cw-ow-v b{font-size:19px}.cw-wt tr.cw-ow-sum td.all .cw-ow-v small{color:#cfe0f8}
 .main .cw-wt .tblwrap :is(th,td).first{border-left:3px solid color-mix(in srgb,#2f6fde 55%,var(--surface))}
 .cw-wt-note{margin:6px 2px 0;font-size:12.5px;color:var(--muted)}
 .cw-ow-pick{align-items:center}.cw-ow-pick .cw-ow-nav .btn{font-size:13.5px;padding:6px 12px}
