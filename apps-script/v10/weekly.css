@@ -444,6 +444,12 @@ html[data-theme="dark"] .ct-up{color:#6fdcae}html[data-theme="dark"] .ct-down{co
 .easy-has-total td.easy-total b{font-weight:800}
 
 /* 담당자 표 위 주 넘기기 단추(2026-12-14) — 숫자 줄 맨 앞, 조회 바와 같은 모양 · 조금 작게 */
+/* 주차별 총 미팅 · 법인별 마케팅(2026-12-22) — 담당자 표와 같은 모양, 총 미팅 칸만 굵게 */
+.cw-wt{margin:0 0 14px}
+.main .cw-wt .tblwrap thead th.cw-ow-sub.all{background:color-mix(in srgb,#1f3f6e 12%,var(--surface));color:var(--ink)}
+.main .cw-wt .tblwrap tbody td.all{background:color-mix(in srgb,#1f3f6e 6%,var(--surface))}.cw-wt td.all .cw-ow-v b{font-size:15px}
+.main .cw-wt .tblwrap :is(th,td).first{border-left:3px solid color-mix(in srgb,#2f6fde 55%,var(--surface))}
+.cw-wt-note{margin:6px 2px 0;font-size:12.5px;color:var(--muted)}
 .cw-ow-pick{align-items:center}.cw-ow-pick .cw-ow-nav .btn{font-size:13.5px;padding:6px 12px}
 /* 유입 · 상담 분석(2026-12-15): 고르기 줄 · 문의 해 × 문의 달 표 · 걸린 기간 */
 .ct-inq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--plane)}

@@ -326,6 +326,29 @@ function cwOwnerWeeks(cols,ledger,totalLabel,opts={}){
   +`<tr class="cw-ow-total"><th colspan="2">전체 합산</th><td colspan="${people.length*2}"><b>${kw(total.cap)}, ${i(total.n)}건</b><span>마케팅 ${kw(total.mkCap)}, ${i(total.mk)}건 · 소개 ${kw(total.refCap)}, ${i(total.ref)}건${total.n-total.mk-total.ref?` · 유입 미분류 ${i(total.n-total.mk-total.ref)}건`:''}${others?` · 표에 없는 담당자 ${i(others)}건 포함`:''}${total.sch?` · 예정 ${i(total.sch)}건 포함`:''}</span></td></tr>`;
  return verdict+`<div class="cw-ow"><div class="tblwrap"><table><colgroup><col class="c-date"><col class="c-wk">${people.map(()=>'<col><col>').join('')}</colgroup><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
 }
+/* 주차별 총 미팅 · 법인별 마케팅(2026-12-22 사용자: "여기에 주차별 총 미팅 건수하고 법인별 마케팅 용량 별도 같이 만들어 줘" — 미팅 현황 시트 위쪽 두 표와 같은 내용):
+   줄 = 주차(날짜 · 주차) + 합계, 칸 = 총 미팅 · 마케팅 · 소개 | 법인별 마케팅(그랜드썬 · SP · 유지에스), 칸 글 = 담당자 표와 같은 "1,398.36 kW, 5건".
+   자료 = 담당자 표와 같은 미팅 원장 미팅날짜(담당자와 상관없이 모두 — 아래 담당자 표의 전체 합산과 같은 숫자). 법인 = 상담번호 앞글자(sp · U · 없음 = 그랜드썬).
+   주차 줄을 누르면 주간 현황이 그 주로 바뀐다(담당자 표와 같은 data-cw-ow-week). */
+const CW_WT_CORP=[['그랜드썬','그랜드썬'],['SP','SP'],['UGS','유지에스']];
+function cwWeekTotals(cols,ledger,opts={}){
+ const today=v10Today(),first=cols[0].start,last=cols[cols.length-1].end,rows=(ledger||[]).filter(x=>x.date&&x.date>=first&&x.date<=last);
+ const cap=l=>l.reduce((s,x)=>s+(Number(x.cap)||0),0),sch=l=>l.filter(x=>x.date>today).length,inCol=(l,c)=>l.filter(x=>x.date>=c.start&&x.date<=c.end);
+ const kw=v=>`${Number(v).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})} kW`;
+ const val=l=>l.length?`<span class="cw-ow-v"><span>${kw(cap(l))},</span> <b>${i(l.length)}건</b>${sch(l)?`<small>예정 ${i(sch(l))}</small>`:''}</span>`:'';
+ const parts=l=>{const mk=l.filter(x=>x.src==='마케팅');return [['all',l],['mk',mk],['ref',l.filter(x=>x.src==='소개')],...CW_WT_CORP.map(([k],j)=>[j?'mk corp':'mk corp first',mk.filter(x=>x.corp===k)])];};
+ const cells=l=>parts(l).map(([cls,x])=>`<td class="${cls}">${val(x)}</td>`).join('');
+ const md=iso=>`${Number(iso.slice(5,7))}/${Number(iso.slice(8,10))}`;
+ const head=`<tr><th class="cw-ow-corner" colspan="2" rowspan="2">주차</th><th class="cw-ow-name" colspan="3" style="--own:#1f3f6e">주차별 미팅</th><th class="cw-ow-name first" colspan="3" style="--own:#2f6fde">법인별 마케팅 미팅</th></tr>`
+  +`<tr><th class="cw-ow-sub all">총 미팅</th><th class="cw-ow-sub mk">마케팅</th><th class="cw-ow-sub ref">소개</th>${CW_WT_CORP.map(([,n],j)=>`<th class="cw-ow-sub mk${j?'':' first'}">${esc(n)}</th>`).join('')}</tr>`;
+ const body=cols.map(c=>{const live=today>=c.start&&today<=c.end,go=opts.go&&c.week;
+  return `<tr class="${[c.pick?'on':'',c.future?'future':'',go?'cw-ow-go':''].filter(Boolean).join(' ')}"${go?` data-cw-ow-week="${c.week}" title="${esc(c.label)}(연간 ${c.week}주차)로 바꾸기"`:''}>`
+   +`<td class="cw-ow-date">${md(c.start)}~${md(c.end)}</td><th class="cw-ow-wk">${esc(c.label)}${live?'<small>진행 중</small>':c.future?'<small>예정</small>':''}</th>${cells(inCol(rows,c))}</tr>`;}).join('')
+  +`<tr class="cw-ow-sum"><th colspan="2">합계</th>${cells(rows)}</tr>`;
+ const mk=rows.filter(x=>x.src==='마케팅'),odd=mk.filter(x=>!CW_WT_CORP.some(([k])=>k===x.corp)).length,un=rows.filter(x=>x.src!=='마케팅'&&x.src!=='소개').length;
+ const note=odd||un?`<p class="cw-wt-note">${[un?`총 미팅에 유입 미분류 ${i(un)}건 포함`:'',odd?`법인을 알 수 없는 마케팅 미팅 ${i(odd)}건은 법인별 칸에서 빠짐`:''].filter(Boolean).join(' · ')}</p>`:'';
+ return `<div class="cw-ow cw-wt"><div class="tblwrap"><table><colgroup><col class="c-date"><col class="c-wk"><col><col><col><col><col><col></colgroup><thead>${head}</thead><tbody>${body}</tbody></table></div>${note}</div>`;
+}
 /* 2026-12-14 사용자: "여기서도 각 주차를 누르면 해당하는 값의 내용으로 변경되게" — 주차 칸을 누르면 주간 현황 전체가 그 주로 바뀌고(위 숫자 칸 · 두 패널),
    표 위 한 줄에 그 주 숫자(미팅 · 문의 · 이어진 미팅)를 적는다. 화면은 이 표 자리에 그대로 둔다. info = cwView 가 이미 센 그 주 숫자. */
 function cwOwnerMonth(year,week,info={}){
@@ -337,18 +360,18 @@ function cwOwnerMonth(year,week,info={}){
  const strip=`<div class="cw-day-pick cw-wide-pick cw-ow-pick" role="status">${nav}<b>${week}주차 · ${cwLabel(r.meetStart,r.meetEnd)} (금~목) · ${m}월 ${rm.nth}주차${now?' · 이번 주':''}</b>`
   +(mt?`<span>미팅 <strong>${i(mt.n)}</strong>건</span><span><i class="easy-key" style="background:${EASY_SRC.마케팅}"></i>마케팅 <strong>${cwShow(mt.marketing.n,'')}</strong>건</span><span><i class="easy-key" style="background:${EASY_SRC.소개}"></i>소개 <strong>${cwShow(mt.referral.n,'')}</strong>건</span>`
   +`<span class="chg">미팅 용량 ${esc(cwShow(mt.cap,' kW'))}${mt.n&&mt.cap?` · 건당 ${d1(mt.cap/mt.n)} kW`:''}${mt.scheduled?` · 예정 ${i(mt.scheduled)}건 포함`:''} · 문의(${cwLabel(r.start,r.end)}) 전체 ${cwShow(tot?tot.total:null)} · 발전사업 ${cwShow(biz?biz.all.total:null)}${link&&cwKnown(link.link)?` · 이어진 미팅 ${i(link.link)}건`:''}</span>`:'')+`</div>`;
- return v10Panel(`${m}월 담당자별 미팅 · 주차별 마케팅 / 소개`,`${year}년 ${m}월 보고 주차(금~목) · 미팅 원장 미팅날짜 · 담당자 = 미팅 담당 · 줄 = 주차, 칸 = 담당자마다 마케팅 | 소개(용량, 건수) · 아래 = 합계 · 총 합계(담당자 월별 실적) · 전체 합산 · 주차 줄을 누르면 주간 현황이 그 주로 바뀝니다 · 파란 줄 = 고른 주`,strip+cwOwnerWeeks(cols,DB.ledger,`${m}월 합계`,{go:true}));
+ return v10Panel(`${m}월 담당자별 미팅 · 주차별 마케팅 / 소개`,`${year}년 ${m}월 보고 주차(금~목) · 미팅 원장 미팅날짜 · 담당자 = 미팅 담당 · 줄 = 주차, 칸 = 담당자마다 마케팅 | 소개(용량, 건수) · 아래 = 합계 · 총 합계(담당자 월별 실적) · 전체 합산 · 주차 줄을 누르면 주간 현황이 그 주로 바뀝니다 · 파란 줄 = 고른 주 · 맨 위 표 = 주차별 총 미팅과 법인별 마케팅 미팅`,strip+cwWeekTotals(cols,DB.ledger,{go:true})+cwOwnerWeeks(cols,DB.ledger,`${m}월 합계`,{go:true}));
 }
 /* 담당자 표의 주차 칸 누르기: 그 주로 바꾸고, 다시 그린 뒤에도 이 표가 화면의 같은 자리에 오게 스크롤을 맞춘다(위에 숫자 칸이 생기거나 없어져도 튀지 않게). */
 if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e.target.closest?.('[data-cw-ow-week],[data-cw-ow-step],[data-cw-ow-now]');if(!b||b.disabled)return;
  const year=Number(DB.year),now=b.hasAttribute('data-cw-ow-now'),w=now?0:b.hasAttribute('data-cw-ow-step')?cwSelected(year)+Number(b.getAttribute('data-cw-ow-step')):Number(b.getAttribute('data-cw-ow-week'));
  if(!now&&!(w>=1&&w<=cwWeekCount(year)))return;
  /* 이전 · 이번 · 다음 주 단추는 그 단추 줄을, 표의 주차 줄은 표를 같은 자리에 둔다. */
- const sel=b.closest('.cw-ow-pick')?'.cw-ow-pick':'.cw-ow',box=b.closest(sel),before=box?box.getBoundingClientRect().top:null,left=document.querySelector('#view .cw-ow .tblwrap')?.scrollLeft||0;
+ const sel=b.closest('.cw-ow-pick')?'.cw-ow-pick':b.closest('.cw-wt')?'.cw-wt':'.cw-ow:not(.cw-wt)',box=b.closest(sel),before=box?box.getBoundingClientRect().top:null,left=document.querySelector('#view .cw-ow:not(.cw-wt) .tblwrap')?.scrollLeft||0;
  if(now){const cy=Number(v10Today().slice(0,4));if(year!==cy&&v10Years().includes(cy))cwGoYear(cy);delete CW.weeks[year];delete CW.weeks[cy];}else CW.weeks[year]=w;
  render();
  const again=document.querySelector('#view '+sel);if(again&&before!==null)window.scrollBy(0,again.getBoundingClientRect().top-before);
- const tw=document.querySelector('#view .cw-ow .tblwrap');if(tw)tw.scrollLeft=left;
+ const tw=document.querySelector('#view .cw-ow:not(.cw-wt) .tblwrap');if(tw)tw.scrollLeft=left;
 });
 /* 미팅 현황 · 월별(분기별): 「N월 주차별 미팅」 표 바로 아래 — 위 조건(담당자 · 사업형태 …)을 따른다. */
 function cwOwnerGroup(group,nav=''){

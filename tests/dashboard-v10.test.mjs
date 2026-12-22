@@ -757,7 +757,8 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
  state.sect='weekly';CW.unit=null;CW.weeks={};const wk=VIEWS.weekly();
  state.sect='meetExe';CW.unit='month';Object.assign(state,{mode:'month',months:[Number(t.slice(5,7))],quarters:[]});EASY_MEET_PICK.key=null;const me=VIEWS.meetExe();
  CW.weeks=keepW;CW.unit=keepU;Object.assign(state,JSON.parse(keepS));
- return [cwThisWeek(2026)===50||y!==2026,r.start+'~'+r.end,
+ /* 「이번 주」 = 오늘이 든 주(월요일부터 7일) — 처음엔 12-14 기준 50주차로 박아 두어 날이 지나면 틀렸다(2026-12-22 고침) */
+ return [y!==2026||(()=>{const s=Date.parse(cwRange(2026,cwThisWeek(2026)).start),n=Date.parse(v10Today());return n>=s&&n<s+7*864e5;})(),r.start+'~'+r.end,
   daily&&daily.src==='daily'&&daily.total===50&&daily.gs===48&&daily.sp===2,none===null&&future===null,viaMal===null,
   nowPast===0&&nowThis===cwThisWeek(y),afterW===cwThisWeek(y)&&afterU===null,
   /* 스프레드시트 모양: 줄 = 주차 + 합계 · 총 합계 · 전체 합산, 칸 = 담당자마다 마케팅 | 소개, 글 = "100.00 kW, 1건" */
@@ -771,6 +772,16 @@ assert.equal(run(`(()=>{const t=v10Today(),y=Number(t.slice(0,4)),pad=n=>String(
   go.includes('<tr class="on cw-ow-go" data-cw-ow-week="49"')&&go.includes('<tr class="cw-ow-go" data-cw-ow-week="48"')&&go.split('data-cw-ow-week=').length===3,
   ow.includes('마케팅 미팅 균등 확인')&&ow.includes('담당자 2명')&&ow.includes('마케팅 평균 수준')&&uneven.includes('class="cw-ow-even warn"')&&uneven.includes('▼ 마케팅 평균보다')&&uneven.includes('>다</th>')&&uneven.includes('<b>0건</b>')].join();})()`),
  'true,2026-12-14~2026-12-18,true,true,true,true,true,true,true,true,true,true,true,true,true','this week = 50 · weekly inquiry from the daily table · today board · owner × week table');
+// 2026-12-22 사용자: "여기에 주차별 총 미팅 건수하고 법인별 마케팅 용량 별도 같이 만들어 줘" — 담당자 표 위에 주차별 총 미팅 · 마케팅 · 소개 | 법인별 마케팅(그랜드썬 · SP · 유지에스)
+assert.equal(run(`(()=>{const cols=[{label:'1주차',start:'2026-11-27',end:'2026-12-03',week:48},{label:'2주차',start:'2026-12-04',end:'2026-12-10',week:49,pick:true}];
+ const L=[{date:'2026-11-27',own:'가',src:'마케팅',corp:'그랜드썬',cap:100},{date:'2026-11-28',own:'나',src:'마케팅',corp:'SP',cap:40},{date:'2026-12-04',own:'가',src:'소개',corp:'그랜드썬',cap:50},{date:'2026-12-05',own:'',src:'마케팅',corp:'UGS',cap:30},{date:'2026-12-06',own:'다',src:'마케팅',corp:'',cap:5},{date:'2026-12-11',own:'가',src:'마케팅',corp:'그랜드썬',cap:999}];
+ const h=cwWeekTotals(cols,L,{go:true}),body=h.split('<tbody>')[1]||'',trs=body.split('<tr').slice(1),v=(c,n)=>'<span class="cw-ow-v"><span>'+c+' kW,</span> <b>'+n+'건</b></span>';
+ const y=Number(v10Today().slice(0,4)),w=cwNowWeek(y)||2,om=cwOwnerMonth(y,w,{});
+ return [h.includes('>주차별 미팅</th>')&&h.includes('>법인별 마케팅 미팅</th>')&&['총 미팅','마케팅','소개','그랜드썬','SP','유지에스'].every(n=>h.includes('">'+n+'</th>'))&&trs.length===3,
+  trs[0].includes('<td class="all">'+v('140.00',2)+'</td><td class="mk">'+v('140.00',2)+'</td><td class="ref"></td><td class="mk corp first">'+v('100.00',1)+'</td><td class="mk corp">'+v('40.00',1)+'</td><td class="mk corp"></td>'),
+  trs[1].startsWith(' class="on cw-ow-go" data-cw-ow-week="49"')&&trs[1].includes('<td class="all">'+v('85.00',3)+'</td>')&&trs[1].includes('<td class="ref">'+v('50.00',1)+'</td>')&&trs[1].includes('<td class="mk corp">'+v('30.00',1)+'</td></tr>'),
+  trs[2].startsWith(' class="cw-ow-sum"')&&trs[2].includes('<td class="all">'+v('225.00',5)+'</td><td class="mk">'+v('175.00',4)+'</td>')&&h.includes('법인을 알 수 없는 마케팅 미팅 1건')&&!h.includes('999'),
+  om.indexOf('class="cw-ow cw-wt"')>0&&om.indexOf('class="cw-ow cw-wt"')<om.indexOf('<div class="cw-ow">')||!om.includes('<div class="cw-ow">'),!/NaN|undefined/.test(h+om)].join();})()`),'true,true,true,true,true,true','weekly totals and marketing meetings by company above the owner table');
 // 2026-12-14 사용자: "이쯤에도 이전 주 · 다음 주 버튼" — 담당자 표 바로 위 숫자 줄 맨 앞에 조회 바와 같은 세 단추(따로 이름을 써서 조회 바 처리와 겹치지 않는다).
 assert.equal(run(`(()=>{const y=Number(v10Today().slice(0,4)),w=cwNowWeek(y)||2,h=cwOwnerMonth(y,w,{}),one=cwOwnerMonth(y,1,{}),last=cwOwnerMonth(y,cwWeekCount(y),{});
  return [h.includes('class="cw-nav cw-ow-nav"')&&h.includes('data-cw-ow-step="-1"')&&h.includes('data-cw-ow-step="1"')&&h.includes('data-cw-ow-now')&&!h.includes('data-cw-step=')&&!h.includes('data-cw-today'),
