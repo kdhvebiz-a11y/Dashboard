@@ -297,7 +297,12 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
   assert.ok(goalWk.includes('<th>계약 (금~목)</th>')&&goalWk.includes('<small>미팅·계약</small>'+period)&&goalWk.includes('<small>문의</small>'+run(`cwLabel(${JSON.stringify(r.start)},${JSON.stringify(r.end)})`))&&goalWk.includes('주차 기간은 항목마다 다릅니다'),'목표관리 weekly table shows both periods (문의 월~금 · 미팅과 계약 금~목)');}
  run("state.sect='weekly'");
  const weekHome=run('VIEWS.weekly()');
- assert.ok(weekHome.includes('컨설팅 주간 실적')&&weekHome.includes('실제 한 미팅')&&weekHome.includes('문의에서 이어진 미팅'),'the weekly page shows both ways of counting meetings');
+ assert.ok(weekHome.includes('컨설팅 주간 실적')&&weekHome.includes('실제 한 미팅')&&weekHome.includes('이어진 미팅'),'the weekly page shows both ways of counting meetings');
+// 2026-12-23 사용자: "이번 주 일자별로 전체 문의 · 발전사업 문의 · 오늘 미팅은 제외 · 이번 주 N주차 합산 · N월 합계 한눈에 · 여기 칸에서는 미팅을 제외" — 맨 위 세 칸은 문의만
+{const board=run('cwTodayBoard(null)'),y=Number(run('v10Today().slice(0,4)')),wk=Number(run('cwThisWeek(Number(v10Today().slice(0,4)))'));
+ if(board){const days=(board.match(/<tbody>([\s\S]*?)<\/tbody>/)||['',''])[1];
+  assert.ok(board.includes('이번 주 일자별 문의')&&board.includes('이번 주 · '+wk+'주차 합계')&&board.includes('월 합계')&&!board.includes('미팅')&&!board.includes('>오늘</b>'),'today board: days of this week · week total · month total, no meetings');
+  assert.ok((days.match(/<tr/g)||[]).length===5&&/\(월\)/.test(days)&&/\(금\)/.test(days)&&!/\((토|일)\)/.test(days)&&board.includes('매일 목표 ')&&board.includes('주 목표 ')&&board.includes('월 목표 ')&&!/NaN|undefined/.test(board),'today board: five weekday rows with daily goal');}}
  run("CW.unit='month'");
  const monthHome=run('VIEWS.weekly()');
  assert.ok(monthHome.includes('컨설팅 월간 실적')&&monthHome.includes('실제 한 미팅')&&monthHome.includes('문의에서 이어진 미팅')&&monthHome.includes('data-cw-month="12"'),'월별 on the same page shows the monthly version');
@@ -365,8 +370,10 @@ assert.ok(weeklyGoalView.includes('월간 목표'),'monthly goals remain selecta
  assert.deepEqual(JSON.parse(run(`(()=>{const y=Number(DB.year),keep=DB.ledger,week=1+Math.floor((Date.parse(y+'-12-07')-Date.parse(cwWeekOne(y)))/604800000),row=(no,src,type)=>({no,date:y+'-12-08',cap:1,src,type});
   DB.ledger=[row('12-0701','마케팅','발전사업 (토지)'),row('12-0702','마케팅','발전사업 (공장, 창고)'),row('12-0803','소개','발전사업 (토지)'),row('12-0904','마케팅','자가소비 (공장, 창고)')];
   const x=cwLinked(y,week,{all:{total:10,ref:4}}),out=JSON.stringify({link:x.link,power:x.power,rate:x.rate,mk:[x.mkMeet,x.mkBase,Math.round(x.rateMk*10)/10],ref:[x.refMeet,x.refBase,x.rateRef],cell:cwRateSplit(x)});DB.ledger=keep;return out;})()`)),{link:4,power:3,rate:30,mk:[2,6,33.3],ref:[1,4,25],cell:'30%<small class="cw-rate-split">마케팅 33.3% · 소개 25%</small>'},'weekly conversion is split into 마케팅 and 소개');
- run("state.sect='weekly';CW.unit='week'");
+ /* 2026-12-23: 이번 주 판(맨 위 세 칸)에서는 미팅 · 전환율을 뺐다 — 다른 주를 고르면 나오는 숫자 칸에 세 비율이 있다 */
+ run("state.sect='weekly';CW.unit='week';CW.keepWk=JSON.stringify(CW.weeks);CW.weeks[Number(DB.year)]=Math.max(1,cwThisWeek(Number(DB.year))-1)");
  assert.ok(/전환율 <b>[^<]*<\/b> · 마케팅 <b>[^<]*<\/b> · 소개 <b>[^<]*<\/b>/.test(run('VIEWS.weekly()')),'the weekly tile shows all three rates');
+ run("CW.weeks=JSON.parse(CW.keepWk);delete CW.keepWk");
  run("CW.unit='month'");
  assert.ok(/전환율 <b>[^<]*<\/b> · 마케팅 <b>[^<]*<\/b> · 소개 <b>[^<]*<\/b>/.test(run('VIEWS.weekly()')),'the monthly tile shows all three rates');
  run("CW.unit=null;state.sect='goal'");
