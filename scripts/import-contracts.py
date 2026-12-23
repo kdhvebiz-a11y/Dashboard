@@ -140,6 +140,8 @@ def old_sheet_kind(title, year):
     """옛 양식(2022~2024) 시트 이름 → (사업, 팀). 사업 이름은 2025년부터의 시트 이름에 맞춘다. None = 읽지 않는 시트.
     · 건물 · 토지 · 소용량 · 외주영업 → 발전사업 (외주영업 시트는 사업 구분이 없다 — 외주 영업 계약은 대부분 발전사업이라 여기에 둔다)
     · 입찰 → 「입찰(구분 없음)」 (사업 구분이 없고, 2025년 입찰은 자가소비 · PPA · 환경부가 대부분이라 발전사업으로 넣지 않는다)
+      다만 행마다 「유입경로 자세히」 칸(2023 = P열, 2024 = R열)에 발전사업 / 자가소비가 적혀 있으면 그 사업으로 담는다
+      (2026-12-23 사용자: "2023년 P열 · 2024년 R열에 발전사업 자가소비 분류해 놨으니 입찰을 제외하고 발전사업 자가소비로 분류"). 팀은 그대로 입찰.
     · 자가 → 자가소비, 임대 · 하이브리드임대 · 일반임대 → 임대사업, 협력사 EPC · 협력 팩토링 → 협력사 EPC
     · 협력사 하도는 읽지 않는다 — 그 해 정리base 합계에 들어 있지 않다(2023 · 2024 확인).
     팀: 외주영업 → 외주, 입찰 → 입찰, 협력사 EPC → 외주(2025년부터의 원장이 협력사 EPC 를 외주로 적는다), 나머지 → 직영.
@@ -166,6 +168,9 @@ def old_sheet_kind(title, year):
     else:
         return None
     return (biz_name(kind[0]), kind[1] if year >= 2023 else '구분 없음')
+
+
+BID_SPLIT = ('발전사업', '자가소비')   # 옛 해 입찰 시트의 「유입경로 자세히」 칸에 적힌 사업 구분
 
 
 def read_old_rows(ws, year, fname, records, issues, kind):
@@ -208,11 +213,18 @@ def read_old_rows(ws, year, fname, records, issues, kind):
             month = int(iso[5:7])
         week = num(cell(c_week))
         source = text(cell(c_source)) if c_source >= 0 else ''
+        biz = business
+        if business == '입찰(구분 없음)' and c_note >= 0:
+            tag = re.sub(r'\s+', '', text(cell(c_note)))
+            if tag in BID_SPLIT:
+                biz = tag
+            else:
+                issues.append({'id': f'{year}:{ws.title}:{row_no}', 'message': '입찰 사업 구분 없음(유입경로 자세히 칸에 발전사업 · 자가소비가 아님)', 'value': f'{ws.title} {row_no}행'})
         records.append({
             'id': f'{year}:{ws.title}:{row_no}', 'sheet': ws.title, 'reportYear': year,
             'reportMonth': int(month) if month and 1 <= month <= 12 else None,
             'reportWeek': int(week) if week and 1 <= week <= 6 else None,
-            'date': iso, 'business': business, 'category': team,
+            'date': iso, 'business': biz, 'category': team,
             'capacity': cap, 'amount': num(cell(c_amount)) if c_amount >= 0 else None,
             'source': src_name(source) or '미분류', 'cancelled': False, 'slim': True,
             'inquiryNo': text(cell(c_inq)) if c_inq >= 0 else '',
@@ -344,9 +356,13 @@ def import_files(files):
                 if kind is None:
                     skipped.append(name)
                     continue
+                n0 = len(records)
                 read_old_rows(wb[name], year, path.name, records, issues, kind)
-                if kind[0] not in businesses:
-                    businesses.append(kind[0])
+                # 입찰 시트는 행마다 발전사업 · 자가소비로 나뉘어 담길 수 있다 — 그 해 사업 목록에도 실제로 담긴 사업을 남긴다
+                used = [r['business'] for r in records[n0:]] if kind[0] == '입찰(구분 없음)' else [kind[0]]
+                for b in (used or [kind[0]]):
+                    if b not in businesses:
+                        businesses.append(b)
             goals, control, weeks, week_warnings = {}, {'count': None, 'capacity': None, 'amount': None}, [], []
             monthly = read_old_summary(wb['정리base']) if '정리base' in wb.sheetnames else []
             teams = year >= 2023
